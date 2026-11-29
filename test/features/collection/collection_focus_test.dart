@@ -102,8 +102,8 @@ class _SilentPlayer implements AudioPlayerPort {
   Future<void> dispose() async {}
 }
 
-/// Long-presses a feed card off its text (the text itself is selectable),
-/// on the bubble's padding, which reaches the row's multi-select gesture.
+/// Long-presses a feed card off its text (the text itself is selectable), in the
+/// bubble's outer margin, which the row's long-press (multi-select) still covers.
 Future<void> longPressCard(WidgetTester tester, String text) async {
   final bubble = find.ancestor(
     of: find.text(text),

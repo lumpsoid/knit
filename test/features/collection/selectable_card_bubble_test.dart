@@ -12,6 +12,8 @@ void main() {
     required String text,
     required VoidCallback onTap,
     VoidCallback? onLinkTap,
+    String? fileName,
+    int? fileSize,
   }) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -20,8 +22,8 @@ void main() {
         cardId: '0192f1a2-3b4c-7def-8123-00000000000b',
         kind: kind,
         text: text,
-        fileName: null,
-        fileSize: null,
+        fileName: fileName,
+        fileSize: fileSize,
         images: const [],
         onTap: onTap,
         onLinkTap: onLinkTap,
@@ -83,5 +85,29 @@ void main() {
     await tester.tap(find.text('example.com'));
     expect(linkTaps, 1);
     expect(taps, 0);
+  });
+
+  testWidgets('a file caption is selectable and its tap opens the actions', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.file,
+        text: 'Boarding pass',
+        fileName: 'pass.pdf',
+        fileSize: 1024,
+        onTap: () {
+          taps++;
+        },
+      ),
+    );
+    expect(
+      find.widgetWithText(SelectableText, 'Boarding pass'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Boarding pass'));
+    expect(taps, 1);
   });
 }
