@@ -295,8 +295,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
 - **Reorder mode** — drag-to-reorder, a *state of this screen*, not a separate screen.
   **Reorder applies only to cards within this collection**; Home has its own collection
   reorder (§4.1).
-- **Multi-select mode** — long-press a card to select it; while selecting, a tap toggles a
-  card, the app bar shows the count, and the bottom bar offers *select all*, **Settle /
+- **Selectable text** — a card's text (note, caption, link label) is selectable in place: a
+  long-press on it selects words to copy; a tap still opens the actions sheet (a link label
+  opens the link).
+- **Multi-select mode** — long-press a card off its text to select it; while selecting, a tap
+  toggles a card, the app bar shows the count, and the bottom bar offers *select all*, **Settle /
   Unsettle**, **Emphasize / Unemphasize** (§3.3), **Link to…** and **Move to collection**.
   **Link to…** opens the link picker (§4.4, both levels, its Recent row and "New
   collection") and links every selected card to the one target picked, in **one

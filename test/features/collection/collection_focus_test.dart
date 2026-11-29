@@ -23,6 +23,7 @@ import 'package:knit/features/collection/presentation/collection_controller.dart
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
+import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
@@ -99,6 +100,16 @@ class _SilentPlayer implements AudioPlayerPort {
   Future<void> stop() async {}
   @override
   Future<void> dispose() async {}
+}
+
+/// Long-presses a feed card off its text (the text itself is selectable), in the
+/// bubble's outer margin, which the row's long-press (multi-select) still covers.
+Future<void> longPressCard(WidgetTester tester, String text) async {
+  final bubble = find.ancestor(
+    of: find.text(text),
+    matching: find.byType(CardBubble),
+  );
+  await tester.longPressAt(tester.getTopLeft(bubble) + const Offset(3, 3));
 }
 
 void main() {
@@ -340,7 +351,7 @@ void main() {
 
     final newest = 'card ${cardCount - 1}';
     final second = 'card ${cardCount - 2}';
-    await tester.longPress(find.text(newest));
+    await longPressCard(tester, newest);
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
     // While selecting, a tap toggles instead of opening the actions sheet.
@@ -370,7 +381,7 @@ void main() {
     routeArgs.open(routeArgs.collectionId);
     await pumpPage(tester);
 
-    await tester.longPress(find.text('card ${cardCount - 1}'));
+    await longPressCard(tester, 'card ${cardCount - 1}');
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
 
@@ -378,6 +389,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsNothing);
     expect(find.byType(CollectionPage), findsOneWidget);
+  });
+
+  testWidgets('a long-press on card text selects the text, not the card', (
+    tester,
+  ) async {
+    await seed(tester);
+    routeArgs.open(routeArgs.collectionId);
+    await pumpPage(tester);
+
+    // The text is selectable, so its long-press doesn't start multi-select.
+    await tester.longPress(find.text('card ${cardCount - 1}'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.byType(SelectableText), findsWidgets);
+
+    // The bubble's padding still reaches the row's long-press.
+    await longPressCard(tester, 'card ${cardCount - 1}');
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
   });
 
   group('outline (§4.2)', () {
