@@ -191,29 +191,37 @@ class CardBubble extends StatelessWidget {
     if (linkTile case final tile?) return tile;
     switch (kind) {
       case CardKind.link:
+        // The label is selectable and its tap opens the link (SelectableText.
+        // onTap, which wins over the bubble's InkWell). A label-less link has
+        // no [onLinkTap], so its tap falls through to [onTap].
+        final onLinkTap = this.onLinkTap;
+        final hasLabel = text?.trim().isNotEmpty == true;
+        final linkStyle = TextStyle(
+          color: theme.colorScheme.primary,
+          decoration: TextDecoration.underline,
+        );
         final link = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.link, size: 18, color: theme.colorScheme.primary),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(
-                text?.trim().isNotEmpty == true
-                    ? text!.trim()
-                    : l10n.collectionCardLink,
-                style: TextStyle(
-                  color: theme.colorScheme.primary,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
+              child: onLinkTap != null && hasLabel
+                  ? SelectableText(
+                      text!.trim(),
+                      onTap: onLinkTap,
+                      style: linkStyle,
+                    )
+                  : Text(
+                      hasLabel ? text!.trim() : l10n.collectionCardLink,
+                      style: linkStyle,
+                    ),
             ),
           ],
         );
-        // Tap the link itself to open it in the browser; the gesture consumes
-        // the tap so it won't bubble to the actions sheet. A label-less link
-        // has no [onLinkTap], so its tap falls through to [onTap].
-        final onLinkTap = this.onLinkTap;
-        if (onLinkTap == null) return link;
+        // A link with a tap but a blank label shows the placeholder as plain
+        // Text, so the gesture wrapper keeps its tap opening the link.
+        if (onLinkTap == null || hasLabel) return link;
         return GestureDetector(onTap: onLinkTap, child: link);
       case CardKind.image:
         final caption = text?.trim();
@@ -258,7 +266,7 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: Text(caption),
+              child: SelectableText(caption, onTap: onTap),
             ),
           ],
         );
@@ -279,7 +287,7 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: Text(audioCaption),
+              child: SelectableText(audioCaption, onTap: onTap),
             ),
           ],
         );
@@ -299,15 +307,19 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: Text(fileCaption),
+              child: SelectableText(fileCaption, onTap: onTap),
             ),
           ],
         );
       case CardKind.text:
       case CardKind.unknown:
-        return Text(
-          text?.trim().isNotEmpty == true ? text!.trim() : l10n.labelEmptyNote,
-        );
+        if (text?.trim().isNotEmpty != true) {
+          return Text(l10n.labelEmptyNote);
+        }
+        // The content text is selectable in place; onTap forwards a tap to the
+        // actions sheet, since the text's own gesture detector wins over the
+        // bubble's InkWell.
+        return SelectableText(text!.trim(), onTap: onTap);
     }
   }
 
