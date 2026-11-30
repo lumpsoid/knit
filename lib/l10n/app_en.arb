@@ -575,6 +575,12 @@
       "title": { "type": "String" }
     }
   },
+  "collectionCardSplit": "{count, plural, =1{Made 1 card} other{Made {count} cards}}",
+  "@collectionCardSplit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "shareCaptureTitle": "Save to Knit",
   "shareCaptureSearchHint": "Find a collection",
   "shareCaptureNewCollection": "New collection",
@@ -754,5 +760,29 @@
     }
   },
   "collectionRemoveAction": "Remove",
-  "collectionRemoveFailed": "Couldn't remove the collection. Please try again."
+  "collectionRemoveFailed": "Couldn't remove the collection. Please try again.",
+  "cardReaderWords": "{count, plural, =1{1 word} other{{count} words}}",
+  "@cardReaderWords": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "cardReaderCopyAll": "Copy all",
+  "cardReaderGone": "This card is gone",
+  "cardReaderFailed": "Couldn't open this card",
+  "collectionActionRead": "Read",
+  "collectionActionSplit": "Split into cards…",
+  "splitSheetTitle": "Split into cards",
+  "splitSheetMerge": "Merge",
+  "splitSheetUnmerge": "Keep apart",
+  "splitSheetConfirm": "{count, plural, =1{Make 1 card} other{Make {count} cards}}",
+  "@splitSheetConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "textEditorExpand": "Open full screen",
+  "textEditorDone": "Done",
+  "textEditorNewCardTitle": "New card",
+  "textEditorEditTitle": "Edit text"
 }

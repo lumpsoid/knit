@@ -1,6 +1,7 @@
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_route_args.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
@@ -38,6 +39,8 @@ abstract final class CollectionScope {
   static SearchController Function({SearchScope? scope, SearchFilter? filter})?
   _searchFactory;
   static PresentRouteArgsWriter? _presentWriter;
+  static CardReaderController Function()? _readerFactory;
+  static CardReaderRouteArgsWriter? _readerWriter;
   static CollectionShareExportController Function(String collectionId)?
   _shareExportFactory;
   static ImportedCollectionController? _importedActions;
@@ -66,6 +69,10 @@ abstract final class CollectionScope {
   ) => _shareExportFactory = factory;
   static void setPresentRouteArgsWriter(PresentRouteArgsWriter writer) =>
       _presentWriter = writer;
+  static void setReaderFactory(CardReaderController Function() factory) =>
+      _readerFactory = factory;
+  static void setReaderRouteArgsWriter(CardReaderRouteArgsWriter writer) =>
+      _readerWriter = writer;
   static void setConnectionsRouteArgsWriter(
     ConnectionsRouteArgsWriter writer,
   ) => _connectionsWriter = writer;
@@ -213,6 +220,19 @@ abstract final class CollectionScope {
     return factory();
   }
 
+  /// Build a card reader controller (§4.10) for one page instance; the reader
+  /// page owns and disposes it.
+  static CardReaderController createReader() {
+    final factory = _readerFactory;
+    if (factory == null) {
+      throw StateError(
+        'CollectionScope is not initialized.\n'
+        'Call CollectionScope.setReaderFactory() before createReader().',
+      );
+    }
+    return factory();
+  }
+
   /// A new Search controller — narrowed to [scope] (the ⋮ menu's search in
   /// this collection, §4.2) or pre-filtered by [filter] (its "Find linked
   /// cards": what links to it, §4.1); the Search page owns and disposes it.
@@ -265,6 +285,18 @@ abstract final class CollectionScope {
       throw StateError(
         'CollectionScope.presentRouteArgsWriter is not initialized.\n'
         'Call CollectionScope.setPresentRouteArgsWriter() during composition.',
+      );
+    }
+    return writer;
+  }
+
+  /// The write side of the card reader carrier — the card to read.
+  static CardReaderRouteArgsWriter get readerRouteArgsWriter {
+    final writer = _readerWriter;
+    if (writer == null) {
+      throw StateError(
+        'CollectionScope.readerRouteArgsWriter is not initialized.\n'
+        'Call CollectionScope.setReaderRouteArgsWriter() during composition.',
       );
     }
     return writer;

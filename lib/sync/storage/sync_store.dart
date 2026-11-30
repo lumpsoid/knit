@@ -759,6 +759,74 @@ class SyncStore {
     });
   }
 
+  /// Split a card (§4.2): keep [cardId] with [text], and create [newCards] —
+  /// each a fresh card in the same collection at its given position — in
+  /// **one** transaction (§8.5): either the split lands whole or not at all.
+  /// The edit stamps content only (text and [kind]); placement is frozen
+  /// (§8.4). The caller computes the ids, kinds and positions; the store does
+  /// no ordering. Returns the edit, then the creates, in [newCards] order.
+  Future<List<PersistedOp>> splitCard(
+    String cardId, {
+    required String text,
+    required String kind,
+    required List<({String id, String kind, String text, String position})>
+    newCards,
+    int? physicalNowMs,
+  }) async {
+    final now = physicalNowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final identity = await _identity();
+    return _unitOfWork.run((ctx) async {
+      final original = _require(
+        await projection.get(EntityType.card, cardId, ctx: ctx),
+        'split',
+        EntityType.card,
+        cardId,
+      );
+      // The new cards join the edited card's collection (§8.4).
+      final collectionId = original.content['collection_id'] as String;
+      final ops = <PersistedOp>[];
+      ops.add(
+        await _writeOne(
+          ctx: ctx,
+          identity: identity,
+          now: now,
+          type: EntityType.card,
+          id: cardId,
+          build: (stamp, prior, author) {
+            final base = _require(prior, 'split', EntityType.card, cardId);
+            return base.copyWith(
+              author: author,
+              createdBy: base.createdBy, // preserve, never restamp (§6.2)
+              hlc: stamp, // new content stamp
+              deleted: false,
+              sig: '',
+              // placement/position frozen (copyWith keeps prior).
+              content: {...base.content, 'text': text, 'kind': kind},
+            );
+          },
+        ),
+      );
+      for (final fresh in newCards) {
+        ops.add(
+          await _writeOne(
+            ctx: ctx,
+            identity: identity,
+            now: now,
+            type: EntityType.card,
+            id: fresh.id,
+            build: _creation(EntityType.card, fresh.id, {
+              'collection_id': collectionId,
+              'kind': fresh.kind,
+              'text': fresh.text,
+            }, fresh.position),
+          ),
+        );
+      }
+      await deviceClock.save(_clock.now, ctx: ctx);
+      return ops;
+    });
+  }
+
   /// Settle (or, with [settled] false, unsettle) cards (§3.3) — a content
   /// write per card that sets `settled_at` to the write's own stamp time, or
   /// clears it. Settling also clears `emphasized_at`: a card is live, settled

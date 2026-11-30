@@ -27,6 +27,7 @@ import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/collection/infra/share_plus_card_share_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_card_move_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_outline_read_repository.dart';
@@ -423,6 +424,16 @@ void bootstrap(AppConfig config) {
   );
   CollectionScope.setPresentRouteArgsWriter(presentRouteArgs);
   CollectionScope.setPresentFactory(createPresent);
+  // The full-screen card reader (§4.10), from a card's actions sheet: the
+  // carrier names the card, and a fresh controller per page loads it.
+  final readerRouteArgs = InMemoryCardReaderRouteArgsStore();
+  CardReaderController createReader() => CardReaderController(
+    readRepository: SyncStoreCardReaderReadRepository(graph: graph),
+    routeArgs: readerRouteArgs,
+    links: const UrlLauncherLinkLauncher(),
+  );
+  CollectionScope.setReaderRouteArgsWriter(readerRouteArgs);
+  CollectionScope.setReaderFactory(createReader);
   // Collection share by file (docs/collection_share.md), from the same ⋮
   // sheet: the collection's signed ops (and media) as a .knitc to send or save.
   CollectionScope.setShareExportFactory(

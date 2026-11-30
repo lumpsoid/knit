@@ -299,6 +299,67 @@ void main() {
     },
   );
 
+  group('split a card (§4.2 long notes)', () {
+    test('the pieces land after the card, then the feed reloads', () async {
+      final col = (await timelineWrite.createCollection('C')).getOrThrow();
+      final card = (await write.addCard(
+        collectionId: col,
+        kind: CardKind.text,
+        position: 'a0',
+        text: 'whole',
+      )).getOrThrow();
+
+      final actions = <CollectionAction>[];
+      await shell.run(
+        SplitCardEffect(
+          cardId: card,
+          text: 'first',
+          kind: 'text',
+          newCards: const [
+            (kind: 'text', text: 'second', position: 'a1'),
+            (kind: 'link', text: 'https://e.com', position: 'a2'),
+          ],
+        ),
+        dispatch: actions.add,
+      );
+
+      final feed = await store.feed(col);
+      expect(feed.map((s) => s.id).first, card);
+      expect(feed.map((s) => s.content['text']), [
+        'first',
+        'second',
+        'https://e.com',
+      ]);
+      expect(feed.map((s) => s.content['kind']), ['text', 'text', 'link']);
+      expect(feed.map((s) => s.position), ['a0', 'a1', 'a2']);
+      expect(actions.single, isA<ReloadRequested>());
+      expect(timelineChannel.emits, 1);
+      expect(
+        (uiEffects.single as CollectionCardSplitUiEffect).count,
+        3,
+        reason: 'the original card plus two new ones',
+      );
+    });
+
+    test('a missing card surfaces a message and resyncs', () async {
+      final actions = <CollectionAction>[];
+      await shell.run(
+        const SplitCardEffect(
+          cardId: 'missing',
+          text: 'x',
+          kind: 'text',
+          newCards: [(kind: 'text', text: 'y', position: 'a1')],
+        ),
+        dispatch: actions.add,
+      );
+      expect(actions.single, isA<ReloadRequested>());
+      expect(
+        (uiEffects.single as CollectionShowMessageUiEffect).message,
+        CollectionMessage.saveFailed,
+      );
+    });
+  });
+
   group('move selected cards to another collection', () {
     test(
       'targets list every live collection; the tail is the last card',

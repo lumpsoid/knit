@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/collection/presentation/widgets/audio_record_bar.dart';
@@ -22,6 +23,7 @@ class CollectionComposer extends StatelessWidget {
     required this.showAudioBar,
     required this.recordingPhase,
     required this.onSend,
+    required this.onExpand,
     required this.onAddBlock,
     required this.onCancelPhotoSources,
     required this.onPickFromGallery,
@@ -71,6 +73,10 @@ class CollectionComposer extends StatelessWidget {
   /// [showAudioBar] it decides whether the recording bar is shown.
   final AudioRecordingPhase? recordingPhase;
   final VoidCallback onSend;
+
+  /// Opens the text in the full-screen editor; the ⤢ button shows once the
+  /// text is long ([ExpandTextButton]).
+  final VoidCallback onExpand;
   final VoidCallback onAddBlock;
 
   /// Leave photo-source mode without picking (the "+" becomes a "✕" in mode).
@@ -176,6 +182,7 @@ class CollectionComposer extends StatelessWidget {
                     ),
                   ),
                 ),
+                ExpandTextButton(controller: controller, onPressed: onExpand),
                 // While the photo is being optimized the send waits; the
                 // button says so instead of silently doing nothing.
                 optimizingImage

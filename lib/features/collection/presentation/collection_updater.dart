@@ -301,6 +301,9 @@ class CollectionUpdater
         if (card == null) return (state, null);
         return (state, _emphasize([card]));
 
+      case CardSplitRequested(:final cardId, :final pieces):
+        return _splitCard(state, cardId, pieces);
+
       case LinkCardOpened(:final cardId):
         return _openLink(state, cardId);
 
@@ -597,6 +600,49 @@ class CollectionUpdater
     ];
   }
 
+  /// Cut the text card [cardId] into [pieces]: the first stays on it, and each
+  /// further piece is a new card placed after the previous one and before the
+  /// next loaded card (§8.7). A missing card, fewer than two pieces, or a card
+  /// that is not plain text is a pure no-op.
+  static (CollectionState, List<CollectionEffect>?) _splitCard(
+    CollectionState state,
+    String cardId,
+    List<String> pieces,
+  ) {
+    final index = state.cards.indexWhere((c) => c.id == cardId);
+    if (index < 0 || pieces.length < 2) return (state, null);
+    final card = state.cards[index];
+    if (!card.plainText) return (state, null);
+    final next = index + 1 < state.cards.length
+        ? state.cards[index + 1].position
+        : null;
+    final upper = next != null && next.compareTo(card.position) > 0
+        ? next
+        : null;
+    final newCards = <({String kind, String text, String position})>[];
+    var previous = card.position;
+    for (final piece in pieces.skip(1)) {
+      final position = FractionalIndex.between(previous, upper);
+      newCards.add((
+        kind: CardKind.forText(piece).tag,
+        text: piece,
+        position: position,
+      ));
+      previous = position;
+    }
+    return (
+      state,
+      [
+        SplitCardEffect(
+          cardId: card.id,
+          text: pieces.first,
+          kind: CardKind.forText(pieces.first).tag,
+          newCards: newCards,
+        ),
+      ],
+    );
+  }
+
   /// A fresh request to reveal [cardId], told apart from the current one.
   static FeedFocus _nextFocus(CollectionState state, String cardId) =>
       FeedFocus(cardId, (state.focus?.serial ?? 0) + 1);
@@ -741,6 +787,7 @@ class CollectionUpdater
     CollectionDeleteRequested() ||
     CardSettleToggled() ||
     CardEmphasisToggled() ||
+    CardSplitRequested() ||
     StartReorder() ||
     CardMoved() ||
     CardSelectionToggled() ||

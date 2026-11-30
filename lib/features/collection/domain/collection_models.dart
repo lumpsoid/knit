@@ -3,6 +3,7 @@
 /// presentation layer and shared widgets never reach into the merge core.
 library;
 
+import 'package:knit/core/notes/notes.dart';
 import 'package:knit/core/ownership/collection_ownership.dart';
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
@@ -108,6 +109,19 @@ class FeedCard {
   /// The images an image card shows, in order; empty for other kinds.
   List<String> get imageIds =>
       kind == CardKind.image ? attachmentIds : const [];
+
+  /// Whether the card's text opens in the card reader (§4.2): non-blank text
+  /// on a card that is not a link (a link card's text is only its URL).
+  bool get readable =>
+      (text?.trim().isNotEmpty ?? false) && kind != CardKind.link;
+
+  /// Whether the card is plain text: a text card with no attachment. Only
+  /// plain text can be split into cards (§4.2).
+  bool get plainText => kind == CardKind.text && attachmentId == null;
+
+  /// Whether the card offers Split (§4.2): plain text whose text cuts into at
+  /// least two cards (see [NoteSplitter]).
+  bool get splittable => plainText && NoteSplitter.canSplit(text ?? '');
 
   /// For a file or audio card, the attachment's original file name and byte size
   /// (§7.4.8), resolved eagerly into the feed read so the chip can label/size it

@@ -1259,6 +1259,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String collectionCardSplit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards',
+      one: 'Made 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get shareCaptureTitle => 'Save to Knit';
 
   @override
@@ -1604,4 +1615,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionRemoveFailed =>
       'Couldn\'t remove the collection. Please try again.';
+
+  @override
+  String cardReaderWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cardReaderCopyAll => 'Copy all';
+
+  @override
+  String get cardReaderGone => 'This card is gone';
+
+  @override
+  String get cardReaderFailed => 'Couldn\'t open this card';
+
+  @override
+  String get collectionActionRead => 'Read';
+
+  @override
+  String get collectionActionSplit => 'Split into cards…';
+
+  @override
+  String get splitSheetTitle => 'Split into cards';
+
+  @override
+  String get splitSheetMerge => 'Merge';
+
+  @override
+  String get splitSheetUnmerge => 'Keep apart';
+
+  @override
+  String splitSheetConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Make $count cards',
+      one: 'Make 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get textEditorExpand => 'Open full screen';
+
+  @override
+  String get textEditorDone => 'Done';
+
+  @override
+  String get textEditorNewCardTitle => 'New card';
+
+  @override
+  String get textEditorEditTitle => 'Edit text';
 }

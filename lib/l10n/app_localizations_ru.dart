@@ -1287,6 +1287,19 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String collectionCardSplit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Создано $count карточки',
+      many: 'Создано $count карточек',
+      few: 'Создано $count карточки',
+      one: 'Создана 1 карточка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get shareCaptureTitle => 'Сохранить в Knit';
 
   @override
@@ -1655,4 +1668,66 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get collectionRemoveFailed =>
       'Не удалось удалить коллекцию. Попробуйте ещё раз.';
+
+  @override
+  String cardReaderWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count слова',
+      many: '$count слов',
+      few: '$count слова',
+      one: '$count слово',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cardReaderCopyAll => 'Копировать всё';
+
+  @override
+  String get cardReaderGone => 'Этой карточки больше нет';
+
+  @override
+  String get cardReaderFailed => 'Не удалось открыть эту карточку';
+
+  @override
+  String get collectionActionRead => 'Читать';
+
+  @override
+  String get collectionActionSplit => 'Разделить на карточки…';
+
+  @override
+  String get splitSheetTitle => 'Разделить на карточки';
+
+  @override
+  String get splitSheetMerge => 'Объединить';
+
+  @override
+  String get splitSheetUnmerge => 'Оставить отдельно';
+
+  @override
+  String splitSheetConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Создать $count карточки',
+      many: 'Создать $count карточек',
+      few: 'Создать $count карточки',
+      one: 'Создать $count карточку',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get textEditorExpand => 'Открыть на весь экран';
+
+  @override
+  String get textEditorDone => 'Готово';
+
+  @override
+  String get textEditorNewCardTitle => 'Новая карточка';
+
+  @override
+  String get textEditorEditTitle => 'Изменить текст';
 }

@@ -523,6 +523,12 @@
       "title": { "type": "String" }
     }
   },
+  "collectionCardSplit": "{count, plural, one{Создана 1 карточка} few{Создано {count} карточки} many{Создано {count} карточек} other{Создано {count} карточки}}",
+  "@collectionCardSplit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "collectionCardsAlreadyLinked": "Уже связано с «{title}»",
   "@collectionCardsAlreadyLinked": {
     "placeholders": {
@@ -621,5 +627,29 @@
   "collectionRemoveTitle": "Удалить эту коллекцию?",
   "collectionRemoveBody": "«{title}» и её медиафайлы будут удалены с устройства. Повторный импорт файла вернёт её.",
   "collectionRemoveAction": "Удалить",
-  "collectionRemoveFailed": "Не удалось удалить коллекцию. Попробуйте ещё раз."
+  "collectionRemoveFailed": "Не удалось удалить коллекцию. Попробуйте ещё раз.",
+  "cardReaderWords": "{count, plural, one{{count} слово} few{{count} слова} many{{count} слов} other{{count} слова}}",
+  "@cardReaderWords": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "cardReaderCopyAll": "Копировать всё",
+  "cardReaderGone": "Этой карточки больше нет",
+  "cardReaderFailed": "Не удалось открыть эту карточку",
+  "collectionActionRead": "Читать",
+  "collectionActionSplit": "Разделить на карточки…",
+  "splitSheetTitle": "Разделить на карточки",
+  "splitSheetMerge": "Объединить",
+  "splitSheetUnmerge": "Оставить отдельно",
+  "splitSheetConfirm": "{count, plural, one{Создать {count} карточку} few{Создать {count} карточки} many{Создать {count} карточек} other{Создать {count} карточки}}",
+  "@splitSheetConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "textEditorExpand": "Открыть на весь экран",
+  "textEditorDone": "Готово",
+  "textEditorNewCardTitle": "Новая карточка",
+  "textEditorEditTitle": "Изменить текст"
 }

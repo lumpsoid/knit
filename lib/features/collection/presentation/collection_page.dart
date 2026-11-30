@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
+import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
+import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
@@ -47,6 +49,7 @@ import 'package:knit/features/collection/presentation/widgets/collection_title_c
 import 'package:knit/features/collection/presentation/widgets/move_target_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/selectable_card_row.dart';
 import 'package:knit/features/collection/presentation/widgets/selection_action_bar.dart';
+import 'package:knit/features/collection/presentation/widgets/split_card_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
 import 'package:knit/features/collection_present/presentation/present_page.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
@@ -172,6 +175,11 @@ class _CollectionPageState extends State<CollectionPage> {
             ),
           ),
         );
+      case CollectionCardSplitUiEffect(:final count):
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.collectionCardSplit(count))),
+        );
       case CollectionComposerTextUsedUiEffect(:final text):
         // Typed on meanwhile: the input is the user's again, so it stays.
         if (_composer.text.trim() == text) _composer.clear();
@@ -194,6 +202,22 @@ class _CollectionPageState extends State<CollectionPage> {
   void _submitComposer() {
     // A send that doesn't go through (e.g. mid-recording) keeps the typed text.
     if (_composerInput.submit(_composer.text)) _composer.clear();
+  }
+
+  /// The composer's text in the full-screen editor; its send button sends it
+  /// from here, and back keeps the typed text in the composer.
+  Future<void> _expandComposer() async {
+    final l10n = AppLocalizations.of(context);
+    final sent = await Navigator.of(context).push<bool>(
+      FullScreenTextEditor.route(
+        controller: _composer,
+        title: l10n.textEditorNewCardTitle,
+        actionIcon: Icons.send,
+        actionLabel: l10n.collectionSendTooltip,
+        hint: l10n.collectionComposerHint,
+      ),
+    );
+    if (sent == true && mounted) _submitComposer();
   }
 
   Future<void> _openAddBlock() async {
@@ -258,8 +282,15 @@ class _CollectionPageState extends State<CollectionPage> {
     final copyText = card.text?.trim() ?? '';
     final action = await showModalBottomSheet<CardAction>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
       builder: (_) => CardActionsSheet(
         canCopy: copyText.isNotEmpty,
+        canRead: card.readable,
+        canSplit: _controller.stateHolder.value.canEdit && card.splittable,
         settled: card.settled,
         emphasized: card.emphasized,
         readOnly: !_controller.stateHolder.value.canEdit,
@@ -269,6 +300,10 @@ class _CollectionPageState extends State<CollectionPage> {
     switch (action) {
       case CardAction.edit:
         await _openCardEdit(card);
+      case CardAction.read:
+        await _openReader(card);
+      case CardAction.split:
+        await _openSplit(card);
       case CardAction.delete:
         _controller.dispatch(CardDeleteRequested(card.id));
       case CardAction.link:
@@ -624,6 +659,41 @@ class _CollectionPageState extends State<CollectionPage> {
     if (mounted) _controller.dispatch(const ReloadRequested());
   }
 
+  /// Open the card in the full-screen reader (§4.10) over the reader carrier
+  /// (cross_feature.md §2). Edit from the reader comes back here and opens Card
+  /// Edit on the same card; Split opens the split sheet on it.
+  Future<void> _openReader(FeedCard card) async {
+    CollectionScope.readerRouteArgsWriter.open(
+      cardId: card.id,
+      canEdit: _controller.stateHolder.value.canEdit,
+    );
+    final exit = await Navigator.of(
+      context,
+    ).push(CardReaderPage.route(CollectionScope.createReader()));
+    if (!mounted) return;
+    switch (exit) {
+      case CardReaderExit.edit:
+        await _openCardEdit(card);
+      case CardReaderExit.split:
+        await _openSplit(card);
+      case null:
+        break;
+    }
+  }
+
+  /// Open the split sheet (§4.2) on [card]'s text and, once confirmed, write
+  /// its parts as cards in place of it.
+  Future<void> _openSplit(FeedCard card) async {
+    final pieces = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SplitCardSheet(text: card.text ?? ''),
+    );
+    if (pieces == null || !mounted) return;
+    _controller.dispatch(CardSplitRequested(card.id, pieces));
+  }
+
   /// Open one of a card's images full-screen in the swipeable zoom gallery
   /// (§4.2), over every loaded image of the feed in order and starting at
   /// [card]'s image [index]. Each feed thumbnail shares a [Hero] with its
@@ -917,6 +987,7 @@ class _CollectionPageState extends State<CollectionPage> {
           showAudioBar: composer.showAudioBar,
           recordingPhase: composer.recordingPhase,
           onSend: _submitComposer,
+          onExpand: () => unawaited(_expandComposer()),
           onAddBlock: _openAddBlock,
           onCancelPhotoSources: input.closePhotoSources,
           onPickFromGallery: () =>

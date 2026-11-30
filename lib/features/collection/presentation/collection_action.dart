@@ -135,6 +135,15 @@ class CardEmphasisToggled extends CollectionAction {
   final String cardId;
 }
 
+/// Split the text card [cardId] into [pieces] (§4.2 long notes): the first
+/// piece stays on it, and each further piece becomes a card after it, in
+/// order.
+class CardSplitRequested extends CollectionAction {
+  const CardSplitRequested(this.cardId, this.pieces);
+  final String cardId;
+  final List<String> pieces;
+}
+
 /// Tapped a link card's URL → open it in the system browser (§4.2). The updater
 /// resolves the card to its stored link text and emits the open effect; the
 /// launch itself lives behind the LinkLauncher port.

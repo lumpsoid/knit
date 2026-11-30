@@ -2204,6 +2204,12 @@ abstract class AppLocalizations {
   /// **'Already linked to “{title}”'**
   String collectionCardsAlreadyLinked(String title);
 
+  /// No description provided for @collectionCardSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Made 1 card} other{Made {count} cards}}'**
+  String collectionCardSplit(int count);
+
   /// No description provided for @shareCaptureTitle.
   ///
   /// In en, this message translates to:
@@ -2695,6 +2701,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t remove the collection. Please try again.'**
   String get collectionRemoveFailed;
+
+  /// No description provided for @cardReaderWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 word} other{{count} words}}'**
+  String cardReaderWords(int count);
+
+  /// No description provided for @cardReaderCopyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all'**
+  String get cardReaderCopyAll;
+
+  /// No description provided for @cardReaderGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This card is gone'**
+  String get cardReaderGone;
+
+  /// No description provided for @cardReaderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this card'**
+  String get cardReaderFailed;
+
+  /// No description provided for @collectionActionRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get collectionActionRead;
+
+  /// No description provided for @collectionActionSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split into cards…'**
+  String get collectionActionSplit;
+
+  /// No description provided for @splitSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split into cards'**
+  String get splitSheetTitle;
+
+  /// No description provided for @splitSheetMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get splitSheetMerge;
+
+  /// No description provided for @splitSheetUnmerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep apart'**
+  String get splitSheetUnmerge;
+
+  /// No description provided for @splitSheetConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Make 1 card} other{Make {count} cards}}'**
+  String splitSheetConfirm(int count);
+
+  /// No description provided for @textEditorExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full screen'**
+  String get textEditorExpand;
+
+  /// No description provided for @textEditorDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get textEditorDone;
+
+  /// No description provided for @textEditorNewCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New card'**
+  String get textEditorNewCardTitle;
+
+  /// No description provided for @textEditorEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit text'**
+  String get textEditorEditTitle;
 }
 
 class _AppLocalizationsDelegate
