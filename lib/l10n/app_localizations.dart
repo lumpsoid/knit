@@ -2695,6 +2695,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t remove the collection. Please try again.'**
   String get collectionRemoveFailed;
+
+  /// No description provided for @cardReaderWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 word} other{{count} words}}'**
+  String cardReaderWords(int count);
+
+  /// No description provided for @cardReaderCopyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all'**
+  String get cardReaderCopyAll;
+
+  /// No description provided for @cardReaderGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This card is gone'**
+  String get cardReaderGone;
+
+  /// No description provided for @cardReaderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this card'**
+  String get cardReaderFailed;
+
+  /// No description provided for @collectionActionRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get collectionActionRead;
 }
 
 class _AppLocalizationsDelegate

@@ -1604,4 +1604,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionRemoveFailed =>
       'Couldn\'t remove the collection. Please try again.';
+
+  @override
+  String cardReaderWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cardReaderCopyAll => 'Copy all';
+
+  @override
+  String get cardReaderGone => 'This card is gone';
+
+  @override
+  String get cardReaderFailed => 'Couldn\'t open this card';
+
+  @override
+  String get collectionActionRead => 'Read';
 }

@@ -621,5 +621,15 @@
   "collectionRemoveTitle": "Удалить эту коллекцию?",
   "collectionRemoveBody": "«{title}» и её медиафайлы будут удалены с устройства. Повторный импорт файла вернёт её.",
   "collectionRemoveAction": "Удалить",
-  "collectionRemoveFailed": "Не удалось удалить коллекцию. Попробуйте ещё раз."
+  "collectionRemoveFailed": "Не удалось удалить коллекцию. Попробуйте ещё раз.",
+  "cardReaderWords": "{count, plural, one{{count} слово} few{{count} слова} many{{count} слов} other{{count} слова}}",
+  "@cardReaderWords": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "cardReaderCopyAll": "Копировать всё",
+  "cardReaderGone": "Этой карточки больше нет",
+  "cardReaderFailed": "Не удалось открыть эту карточку",
+  "collectionActionRead": "Читать"
 }

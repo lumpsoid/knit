@@ -1655,4 +1655,29 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get collectionRemoveFailed =>
       'Не удалось удалить коллекцию. Попробуйте ещё раз.';
+
+  @override
+  String cardReaderWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count слова',
+      many: '$count слов',
+      few: '$count слова',
+      one: '$count слово',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cardReaderCopyAll => 'Копировать всё';
+
+  @override
+  String get cardReaderGone => 'Этой карточки больше нет';
+
+  @override
+  String get cardReaderFailed => 'Не удалось открыть эту карточку';
+
+  @override
+  String get collectionActionRead => 'Читать';
 }
