@@ -9,6 +9,7 @@ import 'package:knit/core/previews/card_preview_label.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
+import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
@@ -260,6 +261,7 @@ class _CollectionPageState extends State<CollectionPage> {
       context: context,
       builder: (_) => CardActionsSheet(
         canCopy: copyText.isNotEmpty,
+        canRead: copyText.isNotEmpty && card.kind != CardKind.link,
         settled: card.settled,
         emphasized: card.emphasized,
         readOnly: !_controller.stateHolder.value.canEdit,
@@ -269,6 +271,8 @@ class _CollectionPageState extends State<CollectionPage> {
     switch (action) {
       case CardAction.edit:
         await _openCardEdit(card);
+      case CardAction.read:
+        await _openReader(card);
       case CardAction.delete:
         _controller.dispatch(CardDeleteRequested(card.id));
       case CardAction.link:
@@ -622,6 +626,26 @@ class _CollectionPageState extends State<CollectionPage> {
     );
     await Navigator.of(context).push(CardEditPage.route());
     if (mounted) _controller.dispatch(const ReloadRequested());
+  }
+
+  /// Open the card in the full-screen reader (§4.10) over the reader carrier
+  /// (cross_feature.md §2). Edit from the reader comes back here and opens Card
+  /// Edit on the same card.
+  Future<void> _openReader(FeedCard card) async {
+    CollectionScope.readerRouteArgsWriter.open(
+      cardId: card.id,
+      canEdit: _controller.stateHolder.value.canEdit,
+    );
+    final exit = await Navigator.of(
+      context,
+    ).push(CardReaderPage.route(CollectionScope.createReader()));
+    if (!mounted) return;
+    switch (exit) {
+      case CardReaderExit.edit:
+        await _openCardEdit(card);
+      case null:
+        break;
+    }
   }
 
   /// Open one of a card's images full-screen in the swipeable zoom gallery

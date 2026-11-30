@@ -3,6 +3,7 @@ import 'package:knit/l10n/app_localizations.dart';
 
 enum CardAction {
   edit,
+  read,
   delete,
   link,
   copy,
@@ -22,11 +23,16 @@ class CardActionsSheet extends StatelessWidget {
     required this.settled,
     required this.emphasized,
     this.readOnly = false,
+    this.canRead = false,
   });
 
   /// A card of an imported collection (docs/collection_share.md): only
   /// Connections, Copy and "Link from my card…" are offered.
   final bool readOnly;
+
+  /// Whether the card can open in the full-screen reader (§4.10); hides the
+  /// Read entry otherwise.
+  final bool canRead;
 
   /// Whether the card has text to copy; hides the Copy entry otherwise.
   final bool canCopy;
@@ -51,6 +57,12 @@ class CardActionsSheet extends StatelessWidget {
             title: Text(l10n.collectionActionEdit),
             onTap: () => Navigator.of(context).pop(CardAction.edit),
           ),
+          if (canRead)
+            ListTile(
+              leading: const Icon(Icons.chrome_reader_mode_outlined),
+              title: Text(l10n.collectionActionRead),
+              onTap: () => Navigator.of(context).pop(CardAction.read),
+            ),
           ListTile(
             leading: const Icon(Icons.link),
             title: Text(l10n.collectionActionMakeLink),
@@ -113,6 +125,12 @@ class CardActionsSheet extends StatelessWidget {
   Widget _readOnly(BuildContext context, AppLocalizations l10n) => SafeArea(
     child: Wrap(
       children: [
+        if (canRead)
+          ListTile(
+            leading: const Icon(Icons.chrome_reader_mode_outlined),
+            title: Text(l10n.collectionActionRead),
+            onTap: () => Navigator.of(context).pop(CardAction.read),
+          ),
         ListTile(
           leading: const Icon(Icons.hub_outlined),
           title: Text(l10n.collectionActionConnections),
