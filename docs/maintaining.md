@@ -27,7 +27,9 @@ For a signed release build on this machine, also put back
 
 The version lives in one place, `pubspec.yaml` (`version: X.Y.Z+N`). `N` is
 the Android `versionCode`, and it must grow with every release, or phones
-refuse the update.
+refuse the update. The per-architecture APKs add their own offset to it
+(`1000+N` armeabi-v7a, `2000+N` arm64-v8a, `4000+N` x86_64), so `N` still must
+grow.
 
 ```sh
 scripts/version.sh show            # 0.1.0+8
@@ -48,11 +50,13 @@ The app shows `0.1.0 (2391c1d)` in Settings → About. The hash comes from
    with the CHANGELOG section as its message. It never pushes.
 3. `git push origin main vX.Y.Z`.
 4. The **Release** workflow checks the tag against `pubspec.yaml`, builds the
-   signed APK, refuses a debug signature, and publishes
-   `knit-X.Y.Z.apk` + `.sha256` with the tag notes.
+   signed APKs, refuses a debug signature, checks every APK's signature, and
+   publishes `knit-X.Y.Z.apk` plus the per-architecture
+   `knit-X.Y.Z-arm64-v8a.apk`, `knit-X.Y.Z-armeabi-v7a.apk` and
+   `knit-X.Y.Z-x86_64.apk`, each with its `.sha256`, and the tag notes.
 
-To build an APK locally: `scripts/release_apk.sh` (prod) or
-`scripts/release_apk.sh dev`. It lands in `dist/` with its checksum.
+To build the APKs locally: `scripts/release_apk.sh` (prod) or
+`scripts/release_apk.sh dev`. They land in `dist/` with their checksums.
 
 To build a test APK on CI: Actions → **APK** → Run workflow (or
 `gh workflow run apk.yml -f flavor=staging`), then download it from the run's

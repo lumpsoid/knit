@@ -40,13 +40,18 @@ Android app has no internet permission.
 
 Knit is released for **Android 7.0 or newer**.
 
-1. Download `knit-<version>.apk` from the
+1. Download `knit-<version>-arm64-v8a.apk` from the
    [latest release](https://github.com/lumpsoid/knit/releases/latest).
+   Most phones use `arm64-v8a`. Older 32-bit phones need `armeabi-v7a`, and
+   emulators and x86 Chromebooks need `x86_64`. `knit-<version>.apk` runs on
+   all of them, but it's bigger.
 2. Optionally check it against the `.sha256` file next to it:
-   `sha256sum -c knit-<version>.apk.sha256`.
+   `sha256sum -c knit-<version>-arm64-v8a.apk.sha256`.
 3. Open the APK on your phone and allow installing from that source.
 
-Updates install over the previous version and keep your data. Back up from
+Updates install over the previous version and keep your data. Keep picking the
+same kind of file when you update: a phone that runs a per-architecture APK
+won't take the all-in-one APK of a later release. Back up from
 Settings → Data now and then: Knit keeps everything on the device, so a
 lost phone loses whatever isn't backed up.
 
@@ -62,7 +67,7 @@ flutter pub get
 flutter run --flavor prod -t lib/main_prod.dart
 ```
 
-`scripts/release_apk.sh` builds a release APK into `dist/`. The code also
+`scripts/release_apk.sh` builds the release APKs into `dist/`. The code also
 targets iOS, macOS, Linux and Windows, but only Android is released and
 tested. Share capture and the widget are Android only.
 
