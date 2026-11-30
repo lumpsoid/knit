@@ -204,6 +204,8 @@ void main() {
     expect(copied, [url]);
     expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
 
+    // A press inside the double-tap window is a second tap, not a long-press.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.longPressAt(_centreOf(tester, note, url));
     expect(copied, [url, url]);
   });
