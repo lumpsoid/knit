@@ -1627,4 +1627,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionActionRead => 'Read';
+
+  @override
+  String get textEditorExpand => 'Open full screen';
+
+  @override
+  String get textEditorDone => 'Done';
+
+  @override
+  String get textEditorNewCardTitle => 'New card';
+
+  @override
+  String get textEditorEditTitle => 'Edit text';
 }

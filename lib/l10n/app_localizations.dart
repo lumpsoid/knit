@@ -2725,6 +2725,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Read'**
   String get collectionActionRead;
+
+  /// No description provided for @textEditorExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full screen'**
+  String get textEditorExpand;
+
+  /// No description provided for @textEditorDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get textEditorDone;
+
+  /// No description provided for @textEditorNewCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New card'**
+  String get textEditorNewCardTitle;
+
+  /// No description provided for @textEditorEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit text'**
+  String get textEditorEditTitle;
 }
 
 class _AppLocalizationsDelegate

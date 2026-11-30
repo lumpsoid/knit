@@ -631,5 +631,9 @@
   "cardReaderCopyAll": "Копировать всё",
   "cardReaderGone": "Этой карточки больше нет",
   "cardReaderFailed": "Не удалось открыть эту карточку",
-  "collectionActionRead": "Читать"
+  "collectionActionRead": "Читать",
+  "textEditorExpand": "Открыть на весь экран",
+  "textEditorDone": "Готово",
+  "textEditorNewCardTitle": "Новая карточка",
+  "textEditorEditTitle": "Изменить текст"
 }

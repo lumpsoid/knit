@@ -764,5 +764,9 @@
   "cardReaderCopyAll": "Copy all",
   "cardReaderGone": "This card is gone",
   "cardReaderFailed": "Couldn't open this card",
-  "collectionActionRead": "Read"
+  "collectionActionRead": "Read",
+  "textEditorExpand": "Open full screen",
+  "textEditorDone": "Done",
+  "textEditorNewCardTitle": "New card",
+  "textEditorEditTitle": "Edit text"
 }

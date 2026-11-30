@@ -1680,4 +1680,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get collectionActionRead => 'Читать';
+
+  @override
+  String get textEditorExpand => 'Открыть на весь экран';
+
+  @override
+  String get textEditorDone => 'Готово';
+
+  @override
+  String get textEditorNewCardTitle => 'Новая карточка';
+
+  @override
+  String get textEditorEditTitle => 'Изменить текст';
 }
