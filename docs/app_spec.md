@@ -274,10 +274,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   backlink-count read for every card, then one read of the collection targets, one summary
   read for the tiles' collection targets, and for the card targets one read each of the
   cards, their collections and their file names.
-- **Tap a card → actions sheet:** edit · link · copy · share · move to collection ·
+- **Tap a card → actions sheet:** edit · link · copy · share · move to collection · select ·
   settle/unsettle · emphasize/unemphasize (§3.3) · delete. **Move to collection…** runs the
-  multi-select Move below for that one card, without entering selection mode. An imported
-  (read-only) collection's sheet doesn't offer it.
+  multi-select Move below for that one card, without entering selection mode. **Select**
+  starts multi-select with that card. An imported (read-only) collection's sheet doesn't
+  offer it.
 - **⋮ menu** in the app bar opens a sheet with **Search in collection**, **Find linked
   cards**, **Present** (§4.9), **Outline** and **Reorder**. **Find linked cards** opens a
   global search (§4.1) with an empty query and a "→ <this collection>" **Linked to…** filter,
@@ -296,9 +297,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   **Reorder applies only to cards within this collection**; Home has its own collection
   reorder (§4.1).
 - **Selectable text** — a card's text (note, caption, link label) is selectable in place: a
-  long-press on it selects words to copy; a tap still opens the actions sheet (a link label
-  opens the link).
-- **Multi-select mode** — long-press a card off its text to select it; while selecting, a tap
+  long-press on it selects words to copy (no double-tap selection on phones). One selection
+  shows at a time; while it shows, the next tap on a card only clears it, and dragging the
+  feed clears it too. Otherwise a tap opens the actions sheet (a link label opens the link).
+- **Multi-select mode** — long-press a card off its text, or pick **Select** in its actions
+  sheet, to select it; while selecting, a tap
   toggles a card, the app bar shows the count, and the bottom bar offers *select all*, **Settle /
   Unsettle**, **Emphasize / Unemphasize** (§3.3), **Link to…** and **Move to collection**.
   **Link to…** opens the link picker (§4.4, both levels, its Recent row and "New
