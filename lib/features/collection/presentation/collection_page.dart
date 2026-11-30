@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
-import 'package:knit/core/notes/notes.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
 import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
@@ -285,8 +284,8 @@ class _CollectionPageState extends State<CollectionPage> {
       context: context,
       builder: (_) => CardActionsSheet(
         canCopy: copyText.isNotEmpty,
-        canRead: copyText.isNotEmpty && card.kind != CardKind.link,
-        canSplit: _canSplit(card),
+        canRead: card.readable,
+        canSplit: _controller.stateHolder.value.canEdit && card.splittable,
         settled: card.settled,
         emphasized: card.emphasized,
         readOnly: !_controller.stateHolder.value.canEdit,
@@ -676,14 +675,6 @@ class _CollectionPageState extends State<CollectionPage> {
         break;
     }
   }
-
-  /// Whether [card] offers Split (§4.2): an own collection's plain text card
-  /// whose text splits into at least two cards.
-  bool _canSplit(FeedCard card) =>
-      _controller.stateHolder.value.canEdit &&
-      card.kind == CardKind.text &&
-      card.attachmentId == null &&
-      NoteSplitter.canSplit(card.text ?? '');
 
   /// Open the split sheet (§4.2) on [card]'s text and, once confirmed, write
   /// its parts as cards in place of it.

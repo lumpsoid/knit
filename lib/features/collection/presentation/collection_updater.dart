@@ -612,9 +612,7 @@ class CollectionUpdater
     final index = state.cards.indexWhere((c) => c.id == cardId);
     if (index < 0 || pieces.length < 2) return (state, null);
     final card = state.cards[index];
-    if (card.kind != CardKind.text || card.attachmentId != null) {
-      return (state, null);
-    }
+    if (!card.plainText) return (state, null);
     final next = index + 1 < state.cards.length
         ? state.cards[index + 1].position
         : null;
