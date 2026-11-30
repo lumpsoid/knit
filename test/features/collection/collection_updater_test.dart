@@ -802,6 +802,27 @@ void main() {
     });
   });
 
+  group('CardUrlOpened', () {
+    test('opens the URL as an open effect, state unchanged', () {
+      final state = ready([card('c1', 'a0')]);
+      final (next, effects) = updater.update(
+        state,
+        const CardUrlOpened('https://example.com/a'),
+      );
+      expect(next, same(state));
+      final effect = effects!.single as OpenLinkEffect;
+      expect(effect.url, 'https://example.com/a');
+    });
+
+    test('a blank URL is a no-op', () {
+      final (_, effects) = updater.update(
+        ready([card('c1', 'a0')]),
+        const CardUrlOpened('  '),
+      );
+      expect(effects, isNull);
+    });
+  });
+
   group('reorder mode', () {
     test('start / end toggles the mode flag', () {
       final (started, _) = updater.update(
