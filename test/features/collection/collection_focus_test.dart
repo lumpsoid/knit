@@ -23,6 +23,7 @@ import 'package:knit/features/collection/presentation/collection_controller.dart
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
+import 'package:knit/features/collection/presentation/widgets/card_actions_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
@@ -406,6 +407,89 @@ void main() {
 
     // The bubble's padding still reaches the row's long-press.
     await longPressCard(tester, 'card ${cardCount - 1}');
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+  });
+
+  testWidgets('a tap while card text is selected only clears the selection', (
+    tester,
+  ) async {
+    await seed(tester);
+    routeArgs.open(routeArgs.collectionId);
+    await pumpPage(tester);
+
+    await tester.longPress(find.text('card ${cardCount - 1}'));
+    await tester.pumpAndSettle();
+    // The next tap on another card clears the selection and opens nothing.
+    await tester.tap(find.text('card ${cardCount - 2}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsNothing);
+
+    // Let the double-tap window pass: a second tap on the same text inside
+    // it is a double-tap (word selection), not a tap.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    // The tap after that acts on the card.
+    await tester.tap(find.text('card ${cardCount - 2}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsOneWidget);
+  });
+
+  testWidgets('a tap on the selected text itself only clears it', (
+    tester,
+  ) async {
+    await seed(tester);
+    routeArgs.open(routeArgs.collectionId);
+    await pumpPage(tester);
+
+    await tester.longPress(find.text('card ${cardCount - 1}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('card ${cardCount - 1}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsNothing);
+
+    // Let the double-tap window pass: a second tap on the same text inside
+    // it is a double-tap (word selection), not a tap.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    await tester.tap(find.text('card ${cardCount - 1}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsOneWidget);
+  });
+
+  testWidgets(
+    'a long-press off the text clears a text selection before selecting',
+    (tester) async {
+      await seed(tester);
+      routeArgs.open(routeArgs.collectionId);
+      await pumpPage(tester);
+
+      await tester.longPress(find.text('card ${cardCount - 1}'));
+      await tester.pumpAndSettle();
+      await longPressCard(tester, 'card ${cardCount - 2}');
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsNothing);
+
+      // Without the clear, the showing selection would have swallowed this tap.
+      await tester.tap(find.text('card ${cardCount - 2}'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CardActionsSheet), findsOneWidget);
+    },
+  );
+
+  testWidgets('Select in the actions sheet starts multi-select', (
+    tester,
+  ) async {
+    await seed(tester);
+    routeArgs.open(routeArgs.collectionId);
+    await pumpPage(tester);
+
+    await tester.tap(find.text('card ${cardCount - 1}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsOneWidget);
+    await tester.tap(find.text('Select'));
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
   });

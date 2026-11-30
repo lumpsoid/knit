@@ -489,6 +489,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionActionMove => 'Переместить в коллекцию…';
 
   @override
+  String get collectionActionSelect => 'Выбрать';
+
+  @override
   String get collectionActionSettle => 'Приглушить';
 
   @override

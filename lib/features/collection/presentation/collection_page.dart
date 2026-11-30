@@ -29,6 +29,7 @@ import 'package:knit/features/collection/presentation/widgets/card_image_grid.da
 import 'package:knit/features/collection/presentation/widgets/card_backlinks_badge.dart';
 import 'package:knit/features/collection/presentation/widgets/card_link_chips.dart';
 import 'package:knit/features/collection/presentation/widgets/card_reorder_row.dart';
+import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_composer.dart';
 import 'package:knit/features/collection/presentation/widgets/composer_previews.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_error_view.dart';
@@ -86,6 +87,15 @@ class _CollectionPageState extends State<CollectionPage> {
   /// Carries the collection name from the title card into the app bar as the
   /// card scrolls under it.
   final TitleMorphLink _titleMorph = TitleMorphLink();
+
+  /// The feed's one showing card-text selection: a card tap while it shows
+  /// only clears it (§4.2).
+  final CardTextSelection _textSelection = CardTextSelection();
+
+  /// [onTap], unless the tap only clears a showing text selection (§4.2).
+  VoidCallback _admitted(VoidCallback onTap) => () {
+    if (_textSelection.admitTap()) onTap();
+  };
 
   @override
   void initState() {
@@ -275,6 +285,8 @@ class _CollectionPageState extends State<CollectionPage> {
         _controller.dispatch(CardShareRequested(card.id));
       case CardAction.move:
         await _pickMoveTarget(CardMoveRequested(card.id));
+      case CardAction.select:
+        _controller.dispatch(CardSelectionToggled(card.id));
       case CardAction.settle:
         _controller.dispatch(CardSettleToggled(card.id));
       case CardAction.emphasize:
@@ -1010,31 +1022,43 @@ class _CollectionPageState extends State<CollectionPage> {
     }
   }
 
-  Widget _feed(CollectionState state) => CollectionFeed(
-    cards: state.cards,
-    hasOlder: state.hasOlder,
-    loadingOlder: state.loadingOlder,
-    reordering: state.reordering,
-    focus: state.focus,
-    header: _titleCard(
-      collectionId: state.collectionId,
-      connectionCount: state.connectionCount,
-      canEdit: state.canEdit,
+  Widget _feed(CollectionState state) => Listener(
+    // Before any card gesture resolves: was a text selection showing?
+    onPointerDown: (_) => _textSelection.pointerDown(),
+    child: NotificationListener<ScrollStartNotification>(
+      // A user drag of the feed clears the selection; programmatic scrolls
+      // (older pages, focus reveal) don't.
+      onNotification: (n) {
+        if (n.dragDetails != null) _textSelection.clear();
+        return false;
+      },
+      child: CollectionFeed(
+        cards: state.cards,
+        hasOlder: state.hasOlder,
+        loadingOlder: state.loadingOlder,
+        reordering: state.reordering,
+        focus: state.focus,
+        header: _titleCard(
+          collectionId: state.collectionId,
+          connectionCount: state.connectionCount,
+          canEdit: state.canEdit,
+        ),
+        cardBuilder: (card) => _cardRow(card, selection: state.selectedCardIds),
+        reorderRowBuilder: (card, index) => CardReorderRow(
+          key: ValueKey(card.id),
+          kind: card.kind,
+          text: card.text,
+          fileName: card.fileName,
+          index: index,
+          imageBytes: _bytesFor(card),
+        ),
+        onLoadOlder: () => _controller.dispatch(const OlderCardsRequested()),
+        onRefresh: () => _controller.dispatch(const ReloadRequested()),
+        onReorder: (oldIndex, newIndex) =>
+            _controller.dispatch(CardMoved(oldIndex, newIndex)),
+        onHeaderMoved: _titleMorph.markMoved,
+      ),
     ),
-    cardBuilder: (card) => _cardRow(card, selection: state.selectedCardIds),
-    reorderRowBuilder: (card, index) => CardReorderRow(
-      key: ValueKey(card.id),
-      kind: card.kind,
-      text: card.text,
-      fileName: card.fileName,
-      index: index,
-      imageBytes: _bytesFor(card),
-    ),
-    onLoadOlder: () => _controller.dispatch(const OlderCardsRequested()),
-    onRefresh: () => _controller.dispatch(const ReloadRequested()),
-    onReorder: (oldIndex, newIndex) =>
-        _controller.dispatch(CardMoved(oldIndex, newIndex)),
-    onHeaderMoved: _titleMorph.markMoved,
   );
 
   /// The title card heading the feed: the collection's header from the shared
@@ -1086,7 +1110,7 @@ class _CollectionPageState extends State<CollectionPage> {
     final l10n = AppLocalizations.of(context);
     final imageId = link.imageAttachmentId;
     final image = imageId == null ? null : CollectionScope.images.of(imageId);
-    void onTap() => _followLink(link.openFrom(_hereId), card);
+    final onTap = _admitted(() => _followLink(link.openFrom(_hereId), card));
     return switch (link) {
       CollectionLinkTile() => CollectionLinkTileView(
         title: link.title,
@@ -1121,7 +1145,7 @@ class _CollectionPageState extends State<CollectionPage> {
   List<LinkChipView> _linkChips(AppLocalizations l10n, FeedCard card) {
     final row = LinkChipRow.of(card.linkChips);
     LinkChipView view(LinkChip chip) {
-      void onTap() => _followLink(chip.openFrom(_hereId), card);
+      final onTap = _admitted(() => _followLink(chip.openFrom(_hereId), card));
       return switch (chip) {
         CollectionLinkChip(:final title, :final archived) => _chipView(
           l10n,
@@ -1150,7 +1174,7 @@ class _CollectionPageState extends State<CollectionPage> {
         LinkChipView(
           label: l10n.linkChipMore(row.more),
           semanticLabel: l10n.linkChipMoreLabel(row.more),
-          onTap: () => _followLink(LinkChipRow.moreOpen, card),
+          onTap: _admitted(() => _followLink(LinkChipRow.moreOpen, card)),
         ),
     ];
   }
@@ -1205,8 +1229,11 @@ class _CollectionPageState extends State<CollectionPage> {
       images: [for (final id in card.imageIds) CollectionScope.images.of(id)],
       settled: card.settled,
       emphasized: card.emphasized,
-      onTap: () => _openCardActions(card),
-      onImageTap: (index) => _openImagePreview(card, index),
+      onTap: _admitted(() => _openCardActions(card)),
+      onImageTap: (index) {
+        if (_textSelection.admitTap()) _openImagePreview(card, index);
+      },
+      textSelection: _textSelection,
       // Tapping a captioned file card shares it through the system sheet
       // (which offers "Open with…"); the same path the actions-sheet Share
       // uses. A caption-less file card has no other tap target, so leave it
@@ -1215,7 +1242,7 @@ class _CollectionPageState extends State<CollectionPage> {
       // Delete to remove the card.
       onFileTap:
           card.kind == CardKind.file && (card.text?.trim().isNotEmpty ?? false)
-          ? () => _controller.dispatch(CardShareRequested(card.id))
+          ? _admitted(() => _controller.dispatch(CardShareRequested(card.id)))
           : null,
       // Tapping a link card opens its URL in the browser (dispatched as an
       // intent — the launch itself lives behind the LinkLauncher port). A
@@ -1223,14 +1250,14 @@ class _CollectionPageState extends State<CollectionPage> {
       // bubble's actions sheet (where Delete still lives).
       onLinkTap:
           card.kind == CardKind.link && (card.text?.trim().isNotEmpty ?? false)
-          ? () => _controller.dispatch(LinkCardOpened(card.id))
+          ? _admitted(() => _controller.dispatch(LinkCardOpened(card.id)))
           : null,
       // A playable audio card gets the shared player snapshot (to flip when
       // it's the one playing) and a tap-to-toggle on its play button.
       playback: audioId == null ? null : _playback.snapshot,
       onToggleAudio: audioId == null
           ? null
-          : () => unawaited(_playback.toggle(card.id, audioId)),
+          : _admitted(() => unawaited(_playback.toggle(card.id, audioId))),
       linkTile: _linkTile(card),
     );
     // Under the bubble (§4.2): a chip per link out (the tile stands for a
@@ -1251,7 +1278,7 @@ class _CollectionPageState extends State<CollectionPage> {
                     ? null
                     : CardBacklinksBadge(
                         count: card.backlinkCount,
-                        onTap: () => _openCardConnections(card),
+                        onTap: _admitted(() => _openCardConnections(card)),
                       ),
               ),
             ],
@@ -1272,9 +1299,16 @@ class _CollectionPageState extends State<CollectionPage> {
     // Inner tap targets (bubble, image, link, badge) still win the arena.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _openCardActions(card),
+      onTap: _admitted(() => _openCardActions(card)),
       // An imported collection has no multi-select: every bulk action writes.
-      onLongPress: _controller.stateHolder.value.canEdit ? toggle : null,
+      // Entering multi-select dismisses a showing text selection: its text
+      // goes inert under the IgnorePointer.
+      onLongPress: _controller.stateHolder.value.canEdit
+          ? () {
+              _textSelection.clear();
+              toggle();
+            }
+          : null,
       child: item,
     );
   }

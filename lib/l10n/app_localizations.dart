@@ -902,6 +902,12 @@ abstract class AppLocalizations {
   /// **'Move to collection…'**
   String get collectionActionMove;
 
+  /// No description provided for @collectionActionSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get collectionActionSelect;
+
   /// No description provided for @collectionActionSettle.
   ///
   /// In en, this message translates to:

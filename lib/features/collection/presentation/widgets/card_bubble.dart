@@ -6,6 +6,8 @@ import 'package:knit/core/emphasized/emphasized_palette.dart';
 import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/presentation/widgets/card_image_grid.dart';
+import 'package:knit/features/collection/presentation/widgets/card_selectable_text.dart';
+import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';
 import 'package:knit/core/settled/settled_palette.dart';
 import 'package:knit/features/collection/presentation/widgets/settled_roots.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -30,6 +32,7 @@ class CardBubble extends StatelessWidget {
     this.playback,
     this.onToggleAudio,
     this.linkTile,
+    this.textSelection,
   });
   final String cardId;
   final CardKind kind;
@@ -81,6 +84,10 @@ class CardBubble extends StatelessWidget {
   /// card whose whole purpose is linking to a collection or a card; null for
   /// every other card.
   final Widget? linkTile;
+
+  /// The feed's card-text selection, so a tap while one shows only clears it
+  /// (§4.2); null outside the feed.
+  final CardTextSelection? textSelection;
 
   @override
   Widget build(BuildContext context) {
@@ -191,9 +198,10 @@ class CardBubble extends StatelessWidget {
     if (linkTile case final tile?) return tile;
     switch (kind) {
       case CardKind.link:
-        // The label is selectable and its tap opens the link (SelectableText.
-        // onTap, which wins over the bubble's InkWell). A label-less link has
-        // no [onLinkTap], so its tap falls through to [onTap].
+        // The label is selectable and its tap opens the link
+        // (CardSelectableText.onTap, which wins over the bubble's InkWell). A
+        // label-less link has no [onLinkTap], so its tap falls through to
+        // [onTap].
         final onLinkTap = this.onLinkTap;
         final hasLabel = text?.trim().isNotEmpty == true;
         final linkStyle = TextStyle(
@@ -207,10 +215,11 @@ class CardBubble extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: onLinkTap != null && hasLabel
-                  ? SelectableText(
+                  ? CardSelectableText(
                       text!.trim(),
                       onTap: onLinkTap,
                       style: linkStyle,
+                      selection: textSelection,
                     )
                   : Text(
                       hasLabel ? text!.trim() : l10n.collectionCardLink,
@@ -266,7 +275,11 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: SelectableText(caption, onTap: onTap),
+              child: CardSelectableText(
+                caption,
+                onTap: onTap,
+                selection: textSelection,
+              ),
             ),
           ],
         );
@@ -287,7 +300,11 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: SelectableText(audioCaption, onTap: onTap),
+              child: CardSelectableText(
+                audioCaption,
+                onTap: onTap,
+                selection: textSelection,
+              ),
             ),
           ],
         );
@@ -307,7 +324,11 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: SelectableText(fileCaption, onTap: onTap),
+              child: CardSelectableText(
+                fileCaption,
+                onTap: onTap,
+                selection: textSelection,
+              ),
             ),
           ],
         );
@@ -319,7 +340,11 @@ class CardBubble extends StatelessWidget {
         // The content text is selectable in place; onTap forwards a tap to the
         // actions sheet, since the text's own gesture detector wins over the
         // bubble's InkWell.
-        return SelectableText(text!.trim(), onTap: onTap);
+        return CardSelectableText(
+          text!.trim(),
+          onTap: onTap,
+          selection: textSelection,
+        );
     }
   }
 

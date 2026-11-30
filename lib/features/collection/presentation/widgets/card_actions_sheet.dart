@@ -8,6 +8,7 @@ enum CardAction {
   copy,
   share,
   move,
+  select,
   settle,
   emphasize,
   connections,
@@ -70,6 +71,11 @@ class CardActionsSheet extends StatelessWidget {
             leading: const Icon(Icons.drive_file_move_outline),
             title: Text(l10n.collectionActionMove),
             onTap: () => Navigator.of(context).pop(CardAction.move),
+          ),
+          ListTile(
+            leading: const Icon(Icons.check_circle_outline),
+            title: Text(l10n.collectionActionSelect),
+            onTap: () => Navigator.of(context).pop(CardAction.select),
           ),
           ListTile(
             leading: Icon(settled ? Icons.eco : Icons.eco_outlined),
