@@ -8,9 +8,11 @@
 #   scripts/release_apk.sh staging    # or dev / staging / prod
 #
 # Output: dist/knit-<version>.apk (prod) or dist/knit-<flavor>-<version>.apk,
-# where <version> is pubspec.yaml's X.Y.Z, plus <apk>.sha256. The build carries
-# the commit hash (About shows `X.Y.Z (abc1234)`). Signed with
-# android/key.properties when present, else with the debug key.
+# where <version> is pubspec.yaml's X.Y.Z, plus <apk>.sha256; and one
+# dist/knit[-<flavor>]-<version>-<abi>.apk per ABI (armeabi-v7a, arm64-v8a,
+# x86_64), each with its .sha256. The build carries the commit hash (About
+# shows `X.Y.Z (abc1234)`). Signed with android/key.properties when present,
+# else with the debug key.
 
 set -euo pipefail
 
@@ -38,6 +40,17 @@ mkdir -p dist
 cp "build/app/outputs/flutter-apk/app-${FLAVOR}-release.apk" "dist/${NAME}"
 (cd dist && sha256sum "${NAME}" > "${NAME}.sha256")
 
+# Per-ABI APKs: a second build with --split-per-abi. The universal APK above is
+# already copied, so its output is not touched.
+"${FLUTTER[@]}" build apk --release --flavor "${FLAVOR}" --target "lib/main_${FLAVOR}.dart" \
+  --dart-define="GIT_COMMIT=${COMMIT}" --split-per-abi
+
+for ABI in armeabi-v7a arm64-v8a x86_64; do
+  SPLIT="${NAME%.apk}-${ABI}.apk"
+  cp "build/app/outputs/flutter-apk/app-${FLAVOR}-${ABI}-release.apk" "dist/${SPLIT}"
+  (cd dist && sha256sum "${SPLIT}" > "${SPLIT}.sha256")
+done
+
 [ -f android/key.properties ] || echo "warning: no android/key.properties, signed with the debug key" >&2
 echo
-echo "Built dist/${NAME}"
+echo "Built dist/${NAME} and its per-ABI APKs"
