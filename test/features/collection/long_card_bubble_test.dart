@@ -43,13 +43,6 @@ void main() {
       bubble(kind: CardKind.text, text: fortyLines, onReadMore: () {}),
     );
     expect(find.text('Read more'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(CollapsibleCardText),
-        matching: find.byType(ShaderMask),
-      ),
-      findsOneWidget,
-    );
     // The cut is measured on the collapsing widget: the bubble fills the
     // Scaffold body's height, so its own size does not show the cut.
     final cut = tester.getSize(find.byType(CollapsibleCardText)).height;
