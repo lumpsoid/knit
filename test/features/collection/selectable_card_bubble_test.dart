@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
@@ -14,6 +15,8 @@ void main() {
     VoidCallback? onLinkTap,
     String? fileName,
     int? fileSize,
+    ValueChanged<String>? onOpenUrl,
+    ValueChanged<String>? onCopyUrl,
   }) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -27,6 +30,8 @@ void main() {
         images: const [],
         onTap: onTap,
         onLinkTap: onLinkTap,
+        onOpenUrl: onOpenUrl,
+        onCopyUrl: onCopyUrl,
       ),
     ),
   );
@@ -110,4 +115,161 @@ void main() {
     await tester.tap(find.text('Boarding pass'));
     expect(taps, 1);
   });
+
+  const note = 'Read https://example.com/a today';
+  const url = 'https://example.com/a';
+
+  testWidgets('a tap on a URL opens it and not the actions', (tester) async {
+    final opened = <String>[];
+    var taps = 0;
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: note,
+        onTap: () {
+          taps++;
+        },
+        onOpenUrl: opened.add,
+      ),
+    );
+
+    await tester.tapAt(_centreOf(tester, note, url));
+    expect(opened, [url]);
+    expect(taps, 0);
+  });
+
+  testWidgets('a tap on the plain words of a note with a URL opens actions', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    var taps = 0;
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: note,
+        onTap: () {
+          taps++;
+        },
+        onOpenUrl: opened.add,
+      ),
+    );
+
+    await tester.tapAt(_centreOf(tester, note, 'Read'));
+    expect(taps, 1);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('a long-press on a URL copies it and not its words', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    final copied = <String>[];
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: note,
+        onTap: () {},
+        onOpenUrl: opened.add,
+        onCopyUrl: copied.add,
+      ),
+    );
+
+    await tester.longPressAt(_centreOf(tester, note, url));
+    expect(copied, [url]);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('a long-press on a plain word does not copy a URL', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    final copied = <String>[];
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: note,
+        onTap: () {},
+        onOpenUrl: opened.add,
+        onCopyUrl: copied.add,
+      ),
+    );
+
+    await tester.longPressAt(_centreOf(tester, note, 'today'));
+    expect(copied, isEmpty);
+  });
+
+  testWidgets('a note without a URL is still a plain selectable text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: 'Pack the tent',
+        onTap: () {},
+        onOpenUrl: (_) {},
+      ),
+    );
+
+    final selectable = tester.widget<SelectableText>(
+      find.byType(SelectableText),
+    );
+    expect(selectable.data, 'Pack the tent');
+    expect(selectable.textSpan, isNull);
+  });
+
+  testWidgets('a URL in a note is an underlined span of its own', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      bubble(kind: CardKind.text, text: note, onTap: () {}, onOpenUrl: (_) {}),
+    );
+
+    final selectable = tester.widget<SelectableText>(
+      find.byType(SelectableText),
+    );
+    final root = selectable.textSpan!;
+    final link = root.children!.whereType<TextSpan>().singleWhere(
+      (span) => span.text == url,
+    );
+    expect(link.style?.decoration, TextDecoration.underline);
+  });
+
+  testWidgets('a link card still opens its link, never a URL in its label', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    var linkTaps = 0;
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.link,
+        text: 'https://example.com',
+        onTap: () {},
+        onLinkTap: () {
+          linkTaps++;
+        },
+        onOpenUrl: opened.add,
+      ),
+    );
+
+    await tester.tap(find.text('https://example.com'));
+    expect(linkTaps, 1);
+    expect(opened, isEmpty);
+  });
+}
+
+/// The centre of [part] in [text]'s selectable text, in global coordinates.
+/// `find.textRange` cannot target a SelectableText (it searches paragraphs,
+/// and SelectableText lays out through a RenderEditable), so the boxes come
+/// from the render object.
+Offset _centreOf(WidgetTester tester, String text, String part) {
+  final editable = tester.renderObject<RenderEditable>(
+    find.byType(EditableText),
+  );
+  final start = text.indexOf(part);
+  final box = editable
+      .getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + part.length),
+      )
+      .first;
+  return editable.localToGlobal(box.toRect().center);
 }

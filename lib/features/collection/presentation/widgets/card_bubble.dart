@@ -33,6 +33,8 @@ class CardBubble extends StatelessWidget {
     this.onToggleAudio,
     this.linkTile,
     this.textSelection,
+    this.onOpenUrl,
+    this.onCopyUrl,
   });
   final String cardId;
   final CardKind kind;
@@ -88,6 +90,14 @@ class CardBubble extends StatelessWidget {
   /// The feed's card-text selection, so a tap while one shows only clears it
   /// (§4.2); null outside the feed.
   final CardTextSelection? textSelection;
+
+  /// Opens a URL tapped in the card's text (§4.2). With neither this nor
+  /// [onCopyUrl], URLs in the text are drawn plain.
+  final ValueChanged<String>? onOpenUrl;
+
+  /// Copies a URL long-pressed in the card's text (§4.2), instead of selecting
+  /// words there.
+  final ValueChanged<String>? onCopyUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +289,8 @@ class CardBubble extends StatelessWidget {
                 caption,
                 onTap: onTap,
                 selection: textSelection,
+                onOpenUrl: onOpenUrl,
+                onCopyUrl: onCopyUrl,
               ),
             ),
           ],
@@ -304,6 +316,8 @@ class CardBubble extends StatelessWidget {
                 audioCaption,
                 onTap: onTap,
                 selection: textSelection,
+                onOpenUrl: onOpenUrl,
+                onCopyUrl: onCopyUrl,
               ),
             ),
           ],
@@ -328,6 +342,8 @@ class CardBubble extends StatelessWidget {
                 fileCaption,
                 onTap: onTap,
                 selection: textSelection,
+                onOpenUrl: onOpenUrl,
+                onCopyUrl: onCopyUrl,
               ),
             ),
           ],
@@ -344,6 +360,8 @@ class CardBubble extends StatelessWidget {
           text!.trim(),
           onTap: onTap,
           selection: textSelection,
+          onOpenUrl: onOpenUrl,
+          onCopyUrl: onCopyUrl,
         );
     }
   }
