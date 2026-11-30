@@ -606,10 +606,10 @@ the `lib/sync/` core below.
 This repo's full gate (the whole test suite, every lint, release builds) is
 too heavy for the machine agents work on. It runs on GitHub Actions instead.
 
-- **Per step, per commit:** only the minimal local gate: format and lint of
-  what changed, plus the tests the step adds or edits
-  (`agent-check -- -p <crate> <filter>`, or this repo's own narrow
-  command). Never the whole suite locally.
+- **Per step, per commit:** at most a compile or analyze of what changed
+  (`agent-gated cargo check -p <crate>`, `flutter analyze <files>`, or this
+  repo's own narrow command). Tests and lints run in the full gate. Never
+  the whole suite locally.
 - **Full gate** (once, before landing; again after a rebase):
   commit, then run `agent-ci`. It pushes the current work branch to GitHub,
   waits for every workflow run on that commit, and prints one line per run.
