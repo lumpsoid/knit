@@ -71,12 +71,14 @@ jobs:
       - name: Check the signature
         run: |
           APKSIGNER="$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)/apksigner"
-          CERT="$("${APKSIGNER}" verify --print-certs dist/*.apk)"
-          echo "${CERT}"
-          if echo "${CERT}" | grep -q 'CN=Android Debug'; then
-            echo "::error::the APK is debug-signed"
-            exit 1
-          fi
+          for APK in dist/*.apk; do
+            CERT="$("${APKSIGNER}" verify --print-certs "${APK}")"
+            echo "${CERT}"
+            if echo "${CERT}" | grep -q 'CN=Android Debug'; then
+              echo "::error::${APK} is debug-signed"
+              exit 1
+            fi
+          done
 
       - name: Publish
         uses: softprops/action-gh-release@v2
