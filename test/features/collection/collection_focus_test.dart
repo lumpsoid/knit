@@ -425,6 +425,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CardActionsSheet), findsNothing);
 
+    // Let the double-tap window pass: a second tap on the same text inside
+    // it is a double-tap (word selection), not a tap.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     // The tap after that acts on the card.
     await tester.tap(find.text('card ${cardCount - 2}'));
     await tester.pumpAndSettle();
@@ -444,6 +447,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CardActionsSheet), findsNothing);
 
+    // Let the double-tap window pass: a second tap on the same text inside
+    // it is a double-tap (word selection), not a tap.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.tap(find.text('card ${cardCount - 1}'));
     await tester.pumpAndSettle();
     expect(find.byType(CardActionsSheet), findsOneWidget);
