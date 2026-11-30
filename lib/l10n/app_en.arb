@@ -208,6 +208,7 @@
   "collectionActionMakeLink": "Make a link",
   "collectionActionCopy": "Copy",
   "collectionCopied": "Copied to clipboard",
+  "collectionLinkCopied": "Link copied",
   "collectionActionShare": "Share",
   "collectionActionMove": "Move to collection…",
   "collectionActionSelect": "Select",

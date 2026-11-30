@@ -890,6 +890,12 @@ abstract class AppLocalizations {
   /// **'Copied to clipboard'**
   String get collectionCopied;
 
+  /// No description provided for @collectionLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get collectionLinkCopied;
+
   /// No description provided for @collectionActionShare.
   ///
   /// In en, this message translates to:

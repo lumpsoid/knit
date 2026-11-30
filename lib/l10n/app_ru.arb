@@ -188,6 +188,7 @@
   "collectionActionMakeLink": "Создать связь",
   "collectionActionCopy": "Копировать",
   "collectionCopied": "Скопировано в буфер обмена",
+  "collectionLinkCopied": "Ссылка скопирована",
   "collectionActionShare": "Поделиться",
   "collectionActionMove": "Переместить в коллекцию…",
   "collectionActionSelect": "Выбрать",

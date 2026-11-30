@@ -455,6 +455,51 @@ void main() {
     expect(find.byType(CardActionsSheet), findsOneWidget);
   });
 
+  testWidgets('a tap on a URL while card text is selected only clears it', (
+    tester,
+  ) async {
+    await seed(tester);
+    // A collection of its own, so the shared fixture's cards stay as they are.
+    const ids = UuidIdGenerator();
+    const url = 'https://example.com/notes';
+    final linksId = (await tester.runAsync(() async {
+      final colId = (await SyncStoreTimelineWriteRepository(
+        graph: graph,
+        ids: ids,
+      ).createCollection('Links')).getOrThrow();
+      final write = SyncStoreCollectionWriteRepository(graph: graph, ids: ids);
+      final first = FractionalIndex.first();
+      await write.addCard(
+        collectionId: colId,
+        kind: CardKind.text,
+        position: first,
+        text: 'pick me',
+      );
+      await write.addCard(
+        collectionId: colId,
+        kind: CardKind.text,
+        position: FractionalIndex.keyAfter(first),
+        text: url,
+      );
+      return colId;
+    }))!;
+    routeArgs.open(linksId);
+    await pumpPage(tester);
+
+    await tester.longPress(find.text('pick me'));
+    await tester.pumpAndSettle();
+    // The tap on the URL clears the selection and opens no actions sheet.
+    await tester.tap(find.text(url));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsNothing);
+
+    // Let the double-tap window pass: the tap after that acts on the card.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    await tester.tap(find.text('pick me'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsOneWidget);
+  });
+
   testWidgets(
     'a long-press off the text clears a text selection before selecting',
     (tester) async {

@@ -483,6 +483,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionCopied => 'Скопировано в буфер обмена';
 
   @override
+  String get collectionLinkCopied => 'Ссылка скопирована';
+
+  @override
   String get collectionActionShare => 'Поделиться';
 
   @override
