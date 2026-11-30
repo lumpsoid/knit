@@ -96,12 +96,14 @@ abstract interface class CollectionWriteRepository {
   );
 
   /// Split the text card [cardId] into cards (§4.2 long notes): it keeps
-  /// [text], and each of [newCards] (kind, text and position, in order) is
-  /// appended after it in the same collection, all in one transaction. The
-  /// new card ids are minted here. Returns the original card's id.
+  /// [text] and [kind], and each of [newCards] (kind, text and position, in
+  /// order) is appended after it in the same collection, all in one
+  /// transaction. The new card ids are minted here. Returns the original
+  /// card's id.
   Future<Result<String, CollectionFailure>> splitCard(
     String cardId, {
     required String text,
+    required String kind,
     required List<({String kind, String text, String position})> newCards,
   });
 }

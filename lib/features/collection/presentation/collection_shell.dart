@@ -493,9 +493,19 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
           },
         );
 
-      case SplitCardEffect(:final cardId, :final text, :final newCards):
+      case SplitCardEffect(
+        :final cardId,
+        :final text,
+        :final kind,
+        :final newCards,
+      ):
         await _runWrite(
-          () => _write.splitCard(cardId, text: text, newCards: newCards),
+          () => _write.splitCard(
+            cardId,
+            text: text,
+            kind: kind,
+            newCards: newCards,
+          ),
           'split card',
           dispatch,
           onSuccess: () async => _effectEmitter.push(

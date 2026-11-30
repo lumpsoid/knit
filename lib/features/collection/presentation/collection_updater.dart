@@ -636,6 +636,7 @@ class CollectionUpdater
         SplitCardEffect(
           cardId: card.id,
           text: pieces.first,
+          kind: CardKind.forText(pieces.first).tag,
           newCards: newCards,
         ),
       ],

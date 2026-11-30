@@ -41,6 +41,7 @@ void main() {
     final ops = await store.splitCard(
       'c1',
       text: 'p1',
+      kind: 'text',
       newCards: [
         (id: 'n1', kind: 'text', text: 'p2', position: p1),
         (id: 'n2', kind: 'text', text: 'p3', position: p2),
@@ -71,10 +72,25 @@ void main() {
     ]);
   });
 
+  test('the first part takes the kind it is given', () async {
+    await store.splitCard(
+      'c1',
+      text: 'https://e.com',
+      kind: 'link',
+      newCards: [(id: 'n1', kind: 'text', text: 'p2', position: p1)],
+      physicalNowMs: 2000,
+    );
+
+    final c1 = (await store.get(EntityType.card, 'c1'))!;
+    expect(c1.content['text'], 'https://e.com');
+    expect(c1.content['kind'], 'link');
+  });
+
   test('rebuild-from-log reproduces the split projection (§8.9)', () async {
     await store.splitCard(
       'c1',
       text: 'p1',
+      kind: 'text',
       newCards: [(id: 'n1', kind: 'text', text: 'p2', position: p1)],
       physicalNowMs: 2000,
     );
@@ -98,6 +114,7 @@ void main() {
       store.splitCard(
         'missing',
         text: 'x',
+        kind: 'text',
         newCards: [(id: 'n1', kind: 'text', text: 'y', position: p1)],
       ),
       throwsStateError,

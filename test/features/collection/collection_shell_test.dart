@@ -314,6 +314,7 @@ void main() {
         SplitCardEffect(
           cardId: card,
           text: 'first',
+          kind: 'text',
           newCards: const [
             (kind: 'text', text: 'second', position: 'a1'),
             (kind: 'link', text: 'https://e.com', position: 'a2'),
@@ -346,6 +347,7 @@ void main() {
         const SplitCardEffect(
           cardId: 'missing',
           text: 'x',
+          kind: 'text',
           newCards: [(kind: 'text', text: 'y', position: 'a1')],
         ),
         dispatch: actions.add,

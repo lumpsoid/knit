@@ -762,12 +762,13 @@ class SyncStore {
   /// Split a card (§4.2): keep [cardId] with [text], and create [newCards] —
   /// each a fresh card in the same collection at its given position — in
   /// **one** transaction (§8.5): either the split lands whole or not at all.
-  /// The edit stamps content only; placement is frozen (§8.4). The caller
-  /// computes the ids, kinds and positions; the store does no ordering.
-  /// Returns the edit, then the creates, in [newCards] order.
+  /// The edit stamps content only (text and [kind]); placement is frozen
+  /// (§8.4). The caller computes the ids, kinds and positions; the store does
+  /// no ordering. Returns the edit, then the creates, in [newCards] order.
   Future<List<PersistedOp>> splitCard(
     String cardId, {
     required String text,
+    required String kind,
     required List<({String id, String kind, String text, String position})>
     newCards,
     int? physicalNowMs,
@@ -800,7 +801,7 @@ class SyncStore {
               deleted: false,
               sig: '',
               // placement/position frozen (copyWith keeps prior).
-              content: {...base.content, 'text': text},
+              content: {...base.content, 'text': text, 'kind': kind},
             );
           },
         ),

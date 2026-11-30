@@ -1518,6 +1518,7 @@ void main() {
       final effect = effects!.single as SplitCardEffect;
       expect(effect.cardId, 'c2');
       expect(effect.text, 'x');
+      expect(effect.kind, 'text');
       expect(effect.newCards.map((c) => c.kind), ['text', 'link']);
       expect(effect.newCards.map((c) => c.text), ['y', 'https://e.com']);
       final first = effect.newCards[0].position;
@@ -1526,6 +1527,18 @@ void main() {
       expect(first.compareTo('a2'), lessThan(0));
       expect(second.compareTo(first), greaterThan(0));
       expect(second.compareTo('a2'), lessThan(0));
+    });
+
+    test('a URL first piece makes the kept card a link too', () {
+      final (_, effects) = updater.update(
+        ready(cards),
+        const CardSplitRequested('c2', ['https://e.com', 'more']),
+      );
+      final effect = effects!.single as SplitCardEffect;
+      expect(effect.text, 'https://e.com');
+      expect(effect.kind, 'link');
+      expect(effect.newCards.single.kind, 'text');
+      expect(effect.newCards.single.text, 'more');
     });
 
     test('splitting the last card places the new cards after it', () {
