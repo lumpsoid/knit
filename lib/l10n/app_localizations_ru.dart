@@ -1695,6 +1695,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionActionRead => 'Читать';
 
   @override
+  String get collectionCardReadMore => 'Читать дальше';
+
+  @override
   String get collectionActionSplit => 'Разделить на карточки…';
 
   @override

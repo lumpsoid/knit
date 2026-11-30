@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   (most phones), `armeabi-v7a` (older 32-bit phones) and `x86_64` (emulators,
   x86 Chromebooks), next to the all-in-one APK. Keep updating with the same
   kind of file.
+- Long cards in a collection show their first 12 lines, faded out, with
+  **Read more** to open the whole card.
 
 ## [0.3.0] — 2026-11-30
 

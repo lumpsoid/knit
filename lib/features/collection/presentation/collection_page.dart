@@ -1335,6 +1335,9 @@ class _CollectionPageState extends State<CollectionPage> {
           card.kind == CardKind.link && (card.text?.trim().isNotEmpty ?? false)
           ? _admitted(() => _controller.dispatch(LinkCardOpened(card.id)))
           : null,
+      onReadMore: card.readable
+          ? _admitted(() => unawaited(_openReader(card)))
+          : null,
       // A URL inside the card's text opens in the browser, under the same tap
       // rule as the rest of the bubble. A long-press on it copies the URL: the
       // showing text selection (if any) is dismissed first, since the copy

@@ -1,5 +1,6 @@
-/// When a text is long enough for the full-screen editor and how big it reads
-/// (§4.2/§4.3): the one threshold the composer, Card Edit and the reader share.
+/// When a text is long enough for the full-screen editor, how many lines it
+/// shows in the feed, and how big it reads (§4.2/§4.3): the thresholds the
+/// composer, Card Edit, the feed and the reader share.
 library;
 
 /// Long-note measures for a text. Stateless, so it is a class of static rules.
@@ -9,6 +10,10 @@ abstract final class LongText {
 
   /// Characters from which the full-screen editor is offered.
   static const int editorChars = 280;
+
+  /// Laid-out lines a card's text shows in the Collection feed (§4.2); a
+  /// longer text is cut there, faded, and offers the reader (§4.10).
+  static const int feedLines = 12;
 
   static final RegExp _word = RegExp(r'\S+');
 

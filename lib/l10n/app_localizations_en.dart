@@ -1640,6 +1640,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionActionRead => 'Read';
 
   @override
+  String get collectionCardReadMore => 'Read more';
+
+  @override
   String get collectionActionSplit => 'Split into cards…';
 
   @override

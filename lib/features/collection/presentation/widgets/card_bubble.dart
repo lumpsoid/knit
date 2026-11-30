@@ -8,6 +8,7 @@ import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/presentation/widgets/card_image_grid.dart';
 import 'package:knit/features/collection/presentation/widgets/card_selectable_text.dart';
 import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';
+import 'package:knit/features/collection/presentation/widgets/collapsible_card_text.dart';
 import 'package:knit/core/settled/settled_palette.dart';
 import 'package:knit/features/collection/presentation/widgets/settled_roots.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -29,6 +30,7 @@ class CardBubble extends StatelessWidget {
     this.onImageTap,
     this.onFileTap,
     this.onLinkTap,
+    this.onReadMore,
     this.playback,
     this.onToggleAudio,
     this.linkTile,
@@ -72,6 +74,10 @@ class CardBubble extends StatelessWidget {
   /// label-less link cards (a tap then falls through to [onTap], the
   /// card-actions sheet, so Delete stays reachable).
   final VoidCallback? onLinkTap;
+
+  /// Opens the card's whole text in the reader (§4.10); a text longer than the
+  /// feed shows (§4.2) is cut and offers it. Null never cuts.
+  final VoidCallback? onReadMore;
 
   /// The shared player snapshot for a playable audio card, so its chip flips to
   /// a now-playing state when this card is the one in the player. Null for every
@@ -285,12 +291,16 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: CardSelectableText(
-                caption,
-                onTap: onTap,
-                selection: textSelection,
-                onOpenUrl: onOpenUrl,
-                onCopyUrl: onCopyUrl,
+              child: CollapsibleCardText(
+                text: caption,
+                onReadMore: onReadMore,
+                child: CardSelectableText(
+                  caption,
+                  onTap: onTap,
+                  selection: textSelection,
+                  onOpenUrl: onOpenUrl,
+                  onCopyUrl: onCopyUrl,
+                ),
               ),
             ),
           ],
@@ -312,12 +322,16 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: CardSelectableText(
-                audioCaption,
-                onTap: onTap,
-                selection: textSelection,
-                onOpenUrl: onOpenUrl,
-                onCopyUrl: onCopyUrl,
+              child: CollapsibleCardText(
+                text: audioCaption,
+                onReadMore: onReadMore,
+                child: CardSelectableText(
+                  audioCaption,
+                  onTap: onTap,
+                  selection: textSelection,
+                  onOpenUrl: onOpenUrl,
+                  onCopyUrl: onCopyUrl,
+                ),
               ),
             ),
           ],
@@ -338,12 +352,16 @@ class CardBubble extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
-              child: CardSelectableText(
-                fileCaption,
-                onTap: onTap,
-                selection: textSelection,
-                onOpenUrl: onOpenUrl,
-                onCopyUrl: onCopyUrl,
+              child: CollapsibleCardText(
+                text: fileCaption,
+                onReadMore: onReadMore,
+                child: CardSelectableText(
+                  fileCaption,
+                  onTap: onTap,
+                  selection: textSelection,
+                  onOpenUrl: onOpenUrl,
+                  onCopyUrl: onCopyUrl,
+                ),
               ),
             ),
           ],
@@ -356,12 +374,16 @@ class CardBubble extends StatelessWidget {
         // The content text is selectable in place; onTap forwards a tap to the
         // actions sheet, since the text's own gesture detector wins over the
         // bubble's InkWell.
-        return CardSelectableText(
-          text!.trim(),
-          onTap: onTap,
-          selection: textSelection,
-          onOpenUrl: onOpenUrl,
-          onCopyUrl: onCopyUrl,
+        return CollapsibleCardText(
+          text: text!.trim(),
+          onReadMore: onReadMore,
+          child: CardSelectableText(
+            text!.trim(),
+            onTap: onTap,
+            selection: textSelection,
+            onOpenUrl: onOpenUrl,
+            onCopyUrl: onCopyUrl,
+          ),
         );
     }
   }

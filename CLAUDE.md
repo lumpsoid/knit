@@ -251,7 +251,8 @@ the `lib/sync/` core below.
   keys are compared; controllers, updaters and repositories ask it.
 - `notes/` — pure long-note rules: `NoteSplitter` (cuts at blank-line runs;
   `canSplit` = 2+ parts), `SplitPlan` (merge neighbours back; `pieces`), `LongText`
-  (`wantsEditor`: 5+ lines or 280+ chars; `wordCount`).
+  (`wantsEditor`: 5+ lines or 280+ chars; `feedLines` (12): the feed cut;
+  `wordCount`).
 - `text_editor/` — `FullScreenTextEditor` (edits a caller-owned
   `TextEditingController` in place; pops `true` for its action) and `ExpandTextButton`
   (⤢, shown once `LongText.wantsEditor`). The composer sends from it; Card Edit's Done
@@ -454,7 +455,8 @@ the `lib/sync/` core below.
   the narrow `CardReaderReadRepository` (one card by id) and the `CardReaderRouteArgs`
   carrier (`cardId`, `canEdit`). Actions sheet **Read** opens it
   (`CollectionScope.createReader`). It is a leaf: Edit and Split pop a `CardReaderExit` and
-  the Collection page runs its own flows.
+  the Collection page runs its own flows. A long card's feed "Read more"
+  (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
 - `collection_share` (lightweight; design `docs/collection_share.md`, spec
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →

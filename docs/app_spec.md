@@ -316,6 +316,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   applies: with a selection showing, it only clears it); a long-press on it copies the URL and
   says "Link copied" instead of selecting words. A link card's label is already the link and is
   drawn whole.
+- **Long cards:** a card's text (a note, or a media card's caption) that lays out to more
+  than 12 lines in the feed shows its first 12, fading out, with a **Read more** under it
+  that opens the card in the reader (§4.10), like the actions sheet's Read. A link card's
+  label is never cut. The text stays selectable, and the tap rule above applies to Read
+  more.
 - **Multi-select mode** — long-press a card off its text, or pick **Select** in its actions
   sheet, to select it; while selecting, a tap
   toggles a card, the app bar shows the count, and the bottom bar offers *select all*, **Settle /
@@ -478,8 +483,8 @@ each place. **Present** in the Collection screen's ⋮ sheet opens it from the s
 
 ### 4.10 Reading a long card
 **Read** (§4.2) opens one card's text on its own page, for notes too long to read in the
-feed. The text is plain, selectable, and set at a comfortable line length; http(s) URLs in
-it open and copy as in the feed. The app bar shows the word count, **Copy all**, and — on
+feed. A long card's **Read more** in the feed opens it too. The text is plain, selectable,
+and set at a comfortable line length; http(s) URLs in it open and copy as in the feed. The app bar shows the word count, **Copy all**, and — on
 an own collection — **Edit** (Card Edit, §4.3) and, when the text splits, **Split into
 cards…** (§4.2); both close the reader first. A settled card reads faded and an emphasized
 one carries its amber mark (§3.3). The reader reads the card when it opens; if it is gone
