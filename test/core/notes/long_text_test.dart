@@ -20,6 +20,12 @@ void main() {
     });
   });
 
+  group('LongText.feedLines', () {
+    test('is more lines than the editor threshold', () {
+      expect(LongText.feedLines, greaterThan(LongText.editorLines));
+    });
+  });
+
   group('LongText.wordCount', () {
     test('counts runs of non-whitespace characters', () {
       expect(LongText.wordCount('  one two\nthree  '), 3);
