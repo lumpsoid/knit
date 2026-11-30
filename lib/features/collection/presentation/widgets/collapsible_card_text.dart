@@ -5,9 +5,9 @@ import 'package:knit/core/notes/notes.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// A card's text in the Collection feed (§4.2). A text that lays out to more
-/// than [LongText.feedLines] lines is cut there, faded at the bottom, and
-/// offers "Read more", which opens the whole text in the reader (§4.10). A
-/// shorter text, or one with no [onReadMore], shows [child] whole.
+/// than [LongText.feedLines] lines is cut there and offers "Read more", which
+/// opens the whole text in the reader (§4.10). A shorter text, or one with no
+/// [onReadMore], shows [child] whole.
 ///
 /// The cut is by laid-out lines, not newlines: a single long paragraph has
 /// none. [child] is clipped rather than given `maxLines`, so a selectable text
@@ -60,22 +60,13 @@ class CollapsibleCardText extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white, Colors.white, Colors.transparent],
-                stops: [0, 0.7, 1],
-              ).createShader(bounds),
-              child: SizedBox(
-                height: height,
-                child: UnconstrainedBox(
-                  constrainedAxis: Axis.horizontal,
-                  alignment: AlignmentDirectional.topStart,
-                  clipBehavior: Clip.hardEdge,
-                  child: child,
-                ),
+            SizedBox(
+              height: height,
+              child: UnconstrainedBox(
+                constrainedAxis: Axis.horizontal,
+                alignment: AlignmentDirectional.topStart,
+                clipBehavior: Clip.hardEdge,
+                child: child,
               ),
             ),
             TextButton(

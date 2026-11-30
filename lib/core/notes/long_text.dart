@@ -12,7 +12,7 @@ abstract final class LongText {
   static const int editorChars = 280;
 
   /// Laid-out lines a card's text shows in the Collection feed (§4.2); a
-  /// longer text is cut there, faded, and offers the reader (§4.10).
+  /// longer text is cut there and offers the reader (§4.10).
   static const int feedLines = 12;
 
   static final RegExp _word = RegExp(r'\S+');

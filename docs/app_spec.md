@@ -317,7 +317,7 @@ deleted. Archiving takes it off the home timeline without losing anything.
   says "Link copied" instead of selecting words. A link card's label is already the link and is
   drawn whole.
 - **Long cards:** a card's text (a note, or a media card's caption) that lays out to more
-  than 12 lines in the feed shows its first 12, fading out, with a **Read more** under it
+  than 12 lines in the feed shows its first 12 with a **Read more** under it
   that opens the card in the reader (§4.10), like the actions sheet's Read. A link card's
   label is never cut. The text stays selectable, and the tap rule above applies to Read
   more.
