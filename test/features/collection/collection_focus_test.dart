@@ -556,6 +556,8 @@ void main() {
     await tester.tap(find.text('card ${cardCount - 1}'));
     await tester.pumpAndSettle();
     expect(find.byType(CardActionsSheet), findsOneWidget);
+    await tester.ensureVisible(find.text('Select'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Select'));
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);

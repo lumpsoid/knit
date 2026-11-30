@@ -282,6 +282,11 @@ class _CollectionPageState extends State<CollectionPage> {
     final copyText = card.text?.trim() ?? '';
     final action = await showModalBottomSheet<CardAction>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
       builder: (_) => CardActionsSheet(
         canCopy: copyText.isNotEmpty,
         canRead: card.readable,
