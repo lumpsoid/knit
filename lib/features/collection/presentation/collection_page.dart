@@ -285,6 +285,8 @@ class _CollectionPageState extends State<CollectionPage> {
         _controller.dispatch(CardShareRequested(card.id));
       case CardAction.move:
         await _pickMoveTarget(CardMoveRequested(card.id));
+      case CardAction.select:
+        _controller.dispatch(CardSelectionToggled(card.id));
       case CardAction.settle:
         _controller.dispatch(CardSettleToggled(card.id));
       case CardAction.emphasize:

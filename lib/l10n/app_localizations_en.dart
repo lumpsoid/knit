@@ -482,6 +482,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionActionMove => 'Move to collection…';
 
   @override
+  String get collectionActionSelect => 'Select';
+
+  @override
   String get collectionActionSettle => 'Settle';
 
   @override
