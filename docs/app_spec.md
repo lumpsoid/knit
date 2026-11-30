@@ -277,8 +277,8 @@ deleted. Archiving takes it off the home timeline without losing anything.
 - **Tap a card → actions sheet:** edit · link · copy · share · move to collection · select ·
   settle/unsettle · emphasize/unemphasize (§3.3) · delete. **Move to collection…** runs the
   multi-select Move below for that one card, without entering selection mode. **Select**
-  starts multi-select with that card. An imported (read-only) collection's sheet doesn't
-  offer it.
+  starts multi-select with that card. An imported (read-only) collection's sheet offers
+  neither.
 - **⋮ menu** in the app bar opens a sheet with **Search in collection**, **Find linked
   cards**, **Present** (§4.9), **Outline** and **Reorder**. **Find linked cards** opens a
   global search (§4.1) with an empty query and a "→ <this collection>" **Linked to…** filter,

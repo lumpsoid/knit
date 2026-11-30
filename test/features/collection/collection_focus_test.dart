@@ -449,6 +449,30 @@ void main() {
     expect(find.byType(CardActionsSheet), findsOneWidget);
   });
 
+  testWidgets(
+    'a long-press off the text clears a text selection before selecting',
+    (tester) async {
+      await seed(tester);
+      routeArgs.open(routeArgs.collectionId);
+      await pumpPage(tester);
+
+      await tester.longPress(find.text('card ${cardCount - 1}'));
+      await tester.pumpAndSettle();
+      await longPressCard(tester, 'card ${cardCount - 2}');
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsNothing);
+
+      // Without the clear, the showing selection would have swallowed this tap.
+      await tester.tap(find.text('card ${cardCount - 2}'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CardActionsSheet), findsOneWidget);
+    },
+  );
+
   testWidgets('Select in the actions sheet starts multi-select', (
     tester,
   ) async {

@@ -8,6 +8,7 @@ class CardTextSelection {
   Object? _owner;
   VoidCallback? _clear;
   bool _showingAtPointerDown = false;
+  VoidCallback? _clearAtPointerDown;
 
   /// Whether some card's text selection is showing.
   bool get isShowing => _owner != null;
@@ -27,9 +28,13 @@ class CardTextSelection {
     }
   }
 
-  /// A pointer went down in the feed: remember whether a selection showed,
-  /// before the gesture changes it.
-  void pointerDown() => _showingAtPointerDown = isShowing;
+  /// A pointer went down in the feed: remember whether a selection showed and
+  /// its clear callback, before the gesture changes them. A tap that collapses
+  /// the selection first still unfocuses the text through that callback.
+  void pointerDown() {
+    _showingAtPointerDown = isShowing;
+    _clearAtPointerDown = _clear;
+  }
 
   /// Whether a card tap may act. A tap that began while a selection showed
   /// only clears it and returns false.
@@ -37,10 +42,18 @@ class CardTextSelection {
     final tap = TextSelectionTap.of(
       selectionShowing: _showingAtPointerDown || isShowing,
     );
+    final clearAtDown = _clearAtPointerDown;
     _showingAtPointerDown = false;
+    _clearAtPointerDown = null;
     switch (tap) {
       case TextSelectionTap.clearOnly:
-        clear();
+        // The tap may already have collapsed the selection (`_clear` is then
+        // null), so clear through the callback kept at pointer-down.
+        if (isShowing) {
+          clear();
+        } else {
+          clearAtDown?.call();
+        }
         return false;
       case TextSelectionTap.act:
         return true;

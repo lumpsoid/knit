@@ -1301,7 +1301,14 @@ class _CollectionPageState extends State<CollectionPage> {
       behavior: HitTestBehavior.opaque,
       onTap: _admitted(() => _openCardActions(card)),
       // An imported collection has no multi-select: every bulk action writes.
-      onLongPress: _controller.stateHolder.value.canEdit ? toggle : null,
+      // Entering multi-select dismisses a showing text selection: its text
+      // goes inert under the IgnorePointer.
+      onLongPress: _controller.stateHolder.value.canEdit
+          ? () {
+              _textSelection.clear();
+              toggle();
+            }
+          : null,
       child: item,
     );
   }

@@ -40,8 +40,24 @@ void main() {
       selection.hidden(a);
 
       expect(selection.admitTap(), isFalse);
-      expect(clearedA, 0);
+      expect(clearedA, 1);
       expect(selection.admitTap(), isTrue);
+    });
+
+    test('a long-press selected during the gesture, then the tap only '
+        'clears it', () {
+      final selection = CardTextSelection();
+      final a = Object();
+      var clearedA = 0;
+
+      selection.pointerDown();
+      selection.showing(a, () {
+        clearedA++;
+      });
+
+      expect(selection.admitTap(), isFalse);
+      expect(clearedA, 1);
+      expect(selection.isShowing, isFalse);
     });
 
     test('a tap that began with nothing showing acts', () {
