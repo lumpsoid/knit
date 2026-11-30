@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-11-30
+
+### Added
+- Card text in a collection is selectable: long-press to select and copy.
+  While text is selected, a tap only clears the selection. The card actions
+  sheet gets **Select** to start multi-select.
+- Web addresses in card text show as links: tap to open, long-press to copy.
+- Long notes: **Read** in the card actions sheet opens a card full screen,
+  and long text opens in a full-screen editor (⤢) from the composer and Card
+  Edit.
+- **Split into cards…** cuts a long card at its blank lines, with a preview
+  where you can merge parts back before splitting.
+
+### Fixed
+- The card actions sheet scrolls when its actions don't fit the screen.
+
 ## [0.2.0] — 2026-11-18
 
 ### Added
