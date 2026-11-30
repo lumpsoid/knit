@@ -174,6 +174,11 @@ class _CollectionPageState extends State<CollectionPage> {
             ),
           ),
         );
+      case CollectionCardSplitUiEffect(:final count):
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.collectionCardSplit(count))),
+        );
       case CollectionComposerTextUsedUiEffect(:final text):
         // Typed on meanwhile: the input is the user's again, so it stays.
         if (_composer.text.trim() == text) _composer.clear();

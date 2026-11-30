@@ -45,6 +45,13 @@ class CollectionCardsLinkedUiEffect extends CollectionUiEffect {
   final String targetTitle;
 }
 
+/// A text card was split into [count] cards (§4.2 long notes): a snackbar
+/// naming the count.
+class CollectionCardSplitUiEffect extends CollectionUiEffect {
+  const CollectionCardSplitUiEffect({required this.count});
+  final int count;
+}
+
 /// The composer's [text] became a saved Connection card's label (§4.2):
 /// clear the input, if it still holds that text.
 class CollectionComposerTextUsedUiEffect extends CollectionUiEffect {

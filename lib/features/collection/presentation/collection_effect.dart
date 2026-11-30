@@ -323,3 +323,17 @@ class MoveCardsEffect extends CollectionEffect {
   final MoveTarget target;
   final Map<String, String> positions;
 }
+
+/// Split the text card [cardId] in one transaction (§4.2 long notes): it
+/// keeps [text], and each of [newCards] (kind, text and position, in order)
+/// is appended after it. The shell mints no ids; the write repo does.
+class SplitCardEffect extends CollectionEffect {
+  const SplitCardEffect({
+    required this.cardId,
+    required this.text,
+    required this.newCards,
+  });
+  final String cardId;
+  final String text;
+  final List<({String kind, String text, String position})> newCards;
+}

@@ -523,6 +523,12 @@
       "title": { "type": "String" }
     }
   },
+  "collectionCardSplit": "{count, plural, one{Создана 1 карточка} few{Создано {count} карточки} many{Создано {count} карточек} other{Создано {count} карточки}}",
+  "@collectionCardSplit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "collectionCardsAlreadyLinked": "Уже связано с «{title}»",
   "@collectionCardsAlreadyLinked": {
     "placeholders": {

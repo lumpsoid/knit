@@ -1506,6 +1506,74 @@ void main() {
     });
   });
 
+  group('split a card (§4.2 long notes)', () {
+    final cards = [card('c1', 'a0'), card('c2', 'a1'), card('c3', 'a2')];
+
+    test('the first piece stays and each further one is a card after it', () {
+      final (next, effects) = updater.update(
+        ready(cards),
+        const CardSplitRequested('c2', ['x', 'y', 'https://e.com']),
+      );
+      expect(next.cards.map((c) => c.id), ['c1', 'c2', 'c3']);
+      final effect = effects!.single as SplitCardEffect;
+      expect(effect.cardId, 'c2');
+      expect(effect.text, 'x');
+      expect(effect.newCards.map((c) => c.kind), ['text', 'link']);
+      expect(effect.newCards.map((c) => c.text), ['y', 'https://e.com']);
+      final first = effect.newCards[0].position;
+      final second = effect.newCards[1].position;
+      expect(first.compareTo('a1'), greaterThan(0));
+      expect(first.compareTo('a2'), lessThan(0));
+      expect(second.compareTo(first), greaterThan(0));
+      expect(second.compareTo('a2'), lessThan(0));
+    });
+
+    test('splitting the last card places the new cards after it', () {
+      final (_, effects) = updater.update(
+        ready(cards),
+        const CardSplitRequested('c3', ['x', 'y']),
+      );
+      final effect = effects!.single as SplitCardEffect;
+      expect(effect.newCards.single.position.compareTo('a2'), greaterThan(0));
+    });
+
+    test('one piece, a missing card, or an image card is no split', () {
+      final image = ready([
+        card('c1', 'a0'),
+        const FeedCard(
+          id: 'c2',
+          kind: CardKind.image,
+          position: 'a1',
+          attachmentId: 'att-1',
+        ),
+      ]);
+      expect(
+        updater.update(ready(cards), const CardSplitRequested('c2', ['x'])).$2,
+        isNull,
+      );
+      expect(
+        updater
+            .update(ready(cards), const CardSplitRequested('gone', ['x', 'y']))
+            .$2,
+        isNull,
+      );
+      expect(
+        updater.update(image, const CardSplitRequested('c2', ['x', 'y'])).$2,
+        isNull,
+      );
+    });
+
+    test('a read-only (imported) collection is not split', () {
+      final imported = ready(
+        cards,
+      ).copyWith(ownership: CollectionOwnership.imported);
+      expect(
+        updater.update(imported, const CardSplitRequested('c2', ['x', 'y'])).$2,
+        isNull,
+      );
+    });
+  });
+
   group('selection copy text', () {
     test('joins the selected texts in feed order, one per line', () {
       final state = ready([

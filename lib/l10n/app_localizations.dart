@@ -2204,6 +2204,12 @@ abstract class AppLocalizations {
   /// **'Already linked to “{title}”'**
   String collectionCardsAlreadyLinked(String title);
 
+  /// No description provided for @collectionCardSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Made 1 card} other{Made {count} cards}}'**
+  String collectionCardSplit(int count);
+
   /// No description provided for @shareCaptureTitle.
   ///
   /// In en, this message translates to:

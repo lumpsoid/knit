@@ -156,6 +156,23 @@ class SyncStoreCollectionWriteRepository implements CollectionWriteRepository {
     return collectionId;
   });
 
+  @override
+  Future<Result<String, CollectionFailure>> splitCard(
+    String cardId, {
+    required String text,
+    required List<({String kind, String text, String position})> newCards,
+  }) => _write(() async {
+    await _graph.store.splitCard(
+      cardId,
+      text: text,
+      newCards: [
+        for (final c in newCards)
+          (id: _ids.newId(), kind: c.kind, text: c.text, position: c.position),
+      ],
+    );
+    return cardId;
+  });
+
   Future<Result<String, CollectionFailure>> _write(
     Future<String> Function() op,
   ) async {

@@ -575,6 +575,12 @@
       "title": { "type": "String" }
     }
   },
+  "collectionCardSplit": "{count, plural, =1{Made 1 card} other{Made {count} cards}}",
+  "@collectionCardSplit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "shareCaptureTitle": "Save to Knit",
   "shareCaptureSearchHint": "Find a collection",
   "shareCaptureNewCollection": "New collection",

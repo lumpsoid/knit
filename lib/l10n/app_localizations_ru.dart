@@ -1287,6 +1287,19 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String collectionCardSplit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Создано $count карточки',
+      many: 'Создано $count карточек',
+      few: 'Создано $count карточки',
+      one: 'Создана 1 карточка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get shareCaptureTitle => 'Сохранить в Knit';
 
   @override

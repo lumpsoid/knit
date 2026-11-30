@@ -1259,6 +1259,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String collectionCardSplit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards',
+      one: 'Made 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get shareCaptureTitle => 'Save to Knit';
 
   @override
