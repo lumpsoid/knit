@@ -304,6 +304,11 @@ class CollectionUpdater
       case LinkCardOpened(:final cardId):
         return _openLink(state, cardId);
 
+      case CardUrlOpened(:final url):
+        final trimmed = url.trim();
+        if (trimmed.isEmpty) return (state, null);
+        return (state, [OpenLinkEffect(trimmed)]);
+
       case LinkRequested(:final cardId, :final targetKind, :final targetId):
         return (
           state,

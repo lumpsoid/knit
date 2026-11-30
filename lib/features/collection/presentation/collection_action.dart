@@ -143,6 +143,12 @@ class LinkCardOpened extends CollectionAction {
   final String cardId;
 }
 
+/// Tapped a URL inside a card's text → open it in the system browser (§4.2).
+class CardUrlOpened extends CollectionAction {
+  const CardUrlOpened(this.url);
+  final String url;
+}
+
 /// Finder → link this card to a collection or another card (§4.4).
 class LinkRequested extends CollectionAction {
   const LinkRequested({

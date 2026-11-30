@@ -476,6 +476,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionCopied => 'Copied to clipboard';
 
   @override
+  String get collectionLinkCopied => 'Link copied';
+
+  @override
   String get collectionActionShare => 'Share';
 
   @override

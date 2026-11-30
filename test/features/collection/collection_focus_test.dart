@@ -73,10 +73,14 @@ class _UnusedShare implements CardShareRepository {
       throw UnimplementedError();
 }
 
-class _UnusedLinkLauncher implements LinkLauncher {
+class _RecordingLinkLauncher implements LinkLauncher {
+  final List<String> opened = [];
+
   @override
-  Future<Result<void, CollectionFailure>> open(String url) =>
-      throw UnimplementedError();
+  Future<Result<void, CollectionFailure>> open(String url) async {
+    opened.add(url);
+    return const Ok<void, CollectionFailure>(null);
+  }
 }
 
 class _NoopTimelineChannel implements TimelineChannelEmitter {
@@ -117,10 +121,13 @@ void main() {
   const cardCount = 60;
   late List<String> cardIds;
   late InMemoryCollectionRouteArgsStore routeArgs;
+  late _RecordingLinkLauncher linkLauncher;
   late AppGraph graph;
+  const linkUrl = 'https://example.com/notes';
 
   Future<void> seed(WidgetTester tester) async {
     graph = AppGraph();
+    linkLauncher = _RecordingLinkLauncher();
     const ids = UuidIdGenerator();
     await tester.runAsync(() async {
       final store = SyncStore.inMemory();
@@ -194,7 +201,7 @@ void main() {
         audioRecorder: _UnusedAudioRecorder(),
         filePicker: _UnusedFilePicker(),
         shareRepository: _UnusedShare(),
-        linkLauncher: _UnusedLinkLauncher(),
+        linkLauncher: linkLauncher,
         collectionDetails: details,
         cardLinks: CardLinksController(
           readRepository: SyncStoreLinkTargetsReadRepository(graph: graph),
@@ -238,6 +245,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.pumpAndSettle();
+  }
+
+  /// A collection of its own, so the shared fixture's cards stay as they are:
+  /// a plain card, then a URL card, opened in the page.
+  Future<void> openUrlCollection(WidgetTester tester) async {
+    const ids = UuidIdGenerator();
+    final linksId = (await tester.runAsync(() async {
+      final colId = (await SyncStoreTimelineWriteRepository(
+        graph: graph,
+        ids: ids,
+      ).createCollection('Links')).getOrThrow();
+      final write = SyncStoreCollectionWriteRepository(graph: graph, ids: ids);
+      final first = FractionalIndex.first();
+      await write.addCard(
+        collectionId: colId,
+        kind: CardKind.text,
+        position: first,
+        text: 'pick me',
+      );
+      await write.addCard(
+        collectionId: colId,
+        kind: CardKind.text,
+        position: FractionalIndex.keyAfter(first),
+        text: linkUrl,
+      );
+      return colId;
+    }))!;
+    routeArgs.open(linksId);
+    await pumpPage(tester);
   }
 
   testWidgets('scrolls an old focused card into view', (tester) async {
@@ -453,6 +489,37 @@ void main() {
     await tester.tap(find.text('card ${cardCount - 1}'));
     await tester.pumpAndSettle();
     expect(find.byType(CardActionsSheet), findsOneWidget);
+  });
+
+  testWidgets('a tap on a URL while card text is selected only clears it', (
+    tester,
+  ) async {
+    await seed(tester);
+    await openUrlCollection(tester);
+
+    await tester.longPress(find.text('pick me'));
+    await tester.pumpAndSettle();
+    // The tap on the URL clears the selection and opens no actions sheet.
+    await tester.tap(find.text(linkUrl));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsNothing);
+    expect(linkLauncher.opened, isEmpty);
+
+    // Let the double-tap window pass: the tap after that acts on the card.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    await tester.tap(find.text('pick me'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardActionsSheet), findsOneWidget);
+  });
+
+  testWidgets('a tap on a URL with no selection opens it', (tester) async {
+    await seed(tester);
+    await openUrlCollection(tester);
+
+    await tester.tap(find.text(linkUrl));
+    await tester.pumpAndSettle();
+    expect(linkLauncher.opened, equals([linkUrl]));
+    expect(find.byType(CardActionsSheet), findsNothing);
   });
 
   testWidgets(

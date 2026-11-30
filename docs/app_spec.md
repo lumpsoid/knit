@@ -300,6 +300,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   long-press on it selects words to copy (no double-tap selection on phones). One selection
   shows at a time; while it shows, the next tap on a card only clears it, and dragging the
   feed clears it too. Otherwise a tap opens the actions sheet (a link label opens the link).
+- **Links in text** — an http(s) URL inside a note or caption is drawn as a link (underlined,
+  in the primary colour). A tap on it opens it in the system browser (the tap rule above
+  applies: with a selection showing, it only clears it); a long-press on it copies the URL and
+  says "Link copied" instead of selecting words. A link card's label is already the link and is
+  drawn whole.
 - **Multi-select mode** — long-press a card off its text, or pick **Select** in its actions
   sheet, to select it; while selecting, a tap
   toggles a card, the app bar shows the count, and the bottom bar offers *select all*, **Settle /

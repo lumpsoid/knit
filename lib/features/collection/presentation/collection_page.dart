@@ -505,6 +505,18 @@ class _CollectionPageState extends State<CollectionPage> {
     );
   }
 
+  /// Put a link [url] from a card's text on the clipboard and confirm with a
+  /// snackbar (§4.2). Unlike [_copySelection] it leaves no selection to clear.
+  Future<void> _copyUrl(String url) async {
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).collectionLinkCopied),
+      ),
+    );
+  }
+
   /// Ask before deleting the [count] selected cards, then delete them.
   Future<void> _confirmDeleteSelection(int count) async {
     final l10n = AppLocalizations.of(context);
@@ -1252,6 +1264,20 @@ class _CollectionPageState extends State<CollectionPage> {
           card.kind == CardKind.link && (card.text?.trim().isNotEmpty ?? false)
           ? _admitted(() => _controller.dispatch(LinkCardOpened(card.id)))
           : null,
+      // A URL inside the card's text opens in the browser, under the same tap
+      // rule as the rest of the bubble. A long-press on it copies the URL: the
+      // showing text selection (if any) is dismissed first, since the copy
+      // replaces word selection there (§4.2). Read-only collections get both:
+      // opening and copying write nothing.
+      onOpenUrl: (url) {
+        if (_textSelection.admitTap()) {
+          _controller.dispatch(CardUrlOpened(url));
+        }
+      },
+      onCopyUrl: (url) {
+        _textSelection.clear();
+        unawaited(_copyUrl(url));
+      },
       // A playable audio card gets the shared player snapshot (to flip when
       // it's the one playing) and a tap-to-toggle on its play button.
       playback: audioId == null ? null : _playback.snapshot,
