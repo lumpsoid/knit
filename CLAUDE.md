@@ -33,6 +33,9 @@ write). Two shared primitives back the write
 path: `newUuidV7`
 (`lib/core/ids/`) and `FractionalIndex` (`lib/core/ordering/`, the §8.7 card
 position keys). Cross-page data uses the route-args carrier (cross_feature §2).
+The lightweight **card reader** (§4.10) shows one long card's text full screen
+(the Collection's Read); its Edit and Split return to the Collection page, which
+runs them. It is not in the seven-feature count.
 See `lib/app/` (composition) + `lib/features/`.
 
 **Not yet built:** the rest of §4 and the relay. The reactive,
@@ -196,7 +199,8 @@ the `lib/sync/` core below.
   Collection share by file: `shareSet` (a collection's winning signed ops +
   its authors' profiles), `purgeCollection` (an imported collection's rows
   *and* log ops in one txn, so rebuild agrees; refuses an own one) and
-  `forkCollection` (a `ForkPlan` as own entities in one txn).
+  `forkCollection` (a `ForkPlan` as own entities in one txn) and `splitCard` (the card
+  keeps its id and first part; the new cards in one txn).
 - `share/` — the pure halves of that: `ShareScope` (which entities a
   collection's share covers), `ShareSetSelector` (content + placement winner
   per entity, by the merge comparators), `ShareSet`, `ForkPlan`.
@@ -245,6 +249,13 @@ the `lib/sync/` core below.
 - `ownership/` — `CollectionOwnership.of(createdBy, me)` (own vs imported,
   read-only) and `ArchiveTarget` (signed vs local archive). The one place
   keys are compared; controllers, updaters and repositories ask it.
+- `notes/` — pure long-note rules: `NoteSplitter` (cuts at blank-line runs;
+  `canSplit` = 2+ parts), `SplitPlan` (merge neighbours back; `pieces`), `LongText`
+  (`wantsEditor`: 5+ lines or 280+ chars; `wordCount`).
+- `text_editor/` — `FullScreenTextEditor` (edits a caller-owned
+  `TextEditingController` in place; pops `true` for its action) and `ExpandTextButton`
+  (⤢, shown once `LongText.wantsEditor`). The composer sends from it; Card Edit's Done
+  returns to the field.
 
 ### `lib/features/<feature>/` — features
 - `domain/` (ports + models + failures) + `infra/` (impls over `AppGraph.store`)
@@ -338,6 +349,12 @@ the `lib/sync/` core below.
   serial, which the search-hit entry now sets too) and, for an unloaded card,
   reloads `FeedWindow.through` it. `CollectionFeed` reveals each new focus once
   its card is loaded. Imported collections offer it too.
+- Collection split (§4.2): actions sheet / reader **Split into cards…** → `SplitCardSheet`
+  (`SplitPlan` preview) → `CardSplitRequested` → the updater chains positions between the
+  card and the next loaded card (`FractionalIndex.between`), new parts' kinds by
+  `CardKind.forText` → `SplitCardEffect` → `CollectionWriteRepository.splitCard` →
+  `SyncStore.splitCard` (the card keeps its id + first part; new cards in one transaction)
+  → `CollectionCardSplitUiEffect` (`count` = total cards made, new + original).
 - Collections as hubs (§3, read-side only, no new field). `collection` feed:
   the pure `LinkTile.targetOf` (`domain/link_tile.dart`) picks a card whose
   whole purpose is linking to a collection or a card (no attachment, one link
@@ -433,6 +450,11 @@ the `lib/sync/` core below.
   outside or an empty title shrink it back. The pure `SimilarCollectionFinder`
   (search's folding) flags a title like an existing collection, and the line
   then offers that one instead ("Open" / "Save there").
+- `card_reader` (§4.10, lightweight): `CardReaderController` + `CardReaderState` + page over
+  the narrow `CardReaderReadRepository` (one card by id) and the `CardReaderRouteArgs`
+  carrier (`cardId`, `canEdit`). Actions sheet **Read** opens it
+  (`CollectionScope.createReader`). It is a leaf: Edit and Split pop a `CardReaderExit` and
+  the Collection page runs its own flows.
 - `collection_share` (lightweight; design `docs/collection_share.md`, spec
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →
