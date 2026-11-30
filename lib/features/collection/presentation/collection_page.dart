@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
+import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
@@ -195,6 +196,22 @@ class _CollectionPageState extends State<CollectionPage> {
   void _submitComposer() {
     // A send that doesn't go through (e.g. mid-recording) keeps the typed text.
     if (_composerInput.submit(_composer.text)) _composer.clear();
+  }
+
+  /// The composer's text in the full-screen editor; its send button sends it
+  /// from here, and back keeps the typed text in the composer.
+  Future<void> _expandComposer() async {
+    final l10n = AppLocalizations.of(context);
+    final sent = await Navigator.of(context).push<bool>(
+      FullScreenTextEditor.route(
+        controller: _composer,
+        title: l10n.textEditorNewCardTitle,
+        actionIcon: Icons.send,
+        actionLabel: l10n.collectionSendTooltip,
+        hint: l10n.collectionComposerHint,
+      ),
+    );
+    if (sent == true && mounted) _submitComposer();
   }
 
   Future<void> _openAddBlock() async {
@@ -941,6 +958,7 @@ class _CollectionPageState extends State<CollectionPage> {
           showAudioBar: composer.showAudioBar,
           recordingPhase: composer.recordingPhase,
           onSend: _submitComposer,
+          onExpand: () => unawaited(_expandComposer()),
           onAddBlock: _openAddBlock,
           onCancelPhotoSources: input.closePhotoSources,
           onPickFromGallery: () =>

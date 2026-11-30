@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/presentation/attachment_image.dart';
+import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_action.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_controller.dart';
@@ -116,6 +117,21 @@ class _CardEditPageState extends State<CardEditPage> {
     });
   }
 
+  /// The text field in the full-screen editor. Done only closes it: the text
+  /// is already in [_field], and Save is still the way to keep it.
+  void _expandField() {
+    final l10n = AppLocalizations.of(context);
+    Navigator.of(context).push<bool>(
+      FullScreenTextEditor.route(
+        controller: _field,
+        title: l10n.textEditorEditTitle,
+        actionIcon: Icons.check,
+        actionLabel: l10n.textEditorDone,
+        hint: l10n.cardEditHint,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -166,6 +182,17 @@ class _CardEditPageState extends State<CardEditPage> {
                     _controller.dispatch(const RemoveAttachmentRequested()),
               ),
               const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ExpandTextButton(
+                    controller: _field,
+                    onPressed: () {
+                      if (!saving) _expandField();
+                    },
+                  ),
+                ],
+              ),
               TextField(
                 controller: _field,
                 enabled: !saving,
