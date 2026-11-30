@@ -113,6 +113,67 @@ void main() {
       );
     });
 
+    test('a trailing closing square bracket is left out of the URL', () {
+      expect(
+        TextLinks.split('[https://a.com]'),
+        equals([
+          const PlainTextRun('['),
+          const UrlTextRun('https://a.com'),
+          const PlainTextRun(']'),
+        ]),
+      );
+    });
+
+    test('a trailing greater-than sign is left out of the URL', () {
+      expect(
+        TextLinks.split('<https://a.com>'),
+        equals([
+          const PlainTextRun('<'),
+          const UrlTextRun('https://a.com'),
+          const PlainTextRun('>'),
+        ]),
+      );
+    });
+
+    test('a closing parenthesis with no opener in the URL is left out', () {
+      expect(
+        TextLinks.split('(see https://a.com/x)'),
+        equals([
+          const PlainTextRun('(see '),
+          const UrlTextRun('https://a.com/x'),
+          const PlainTextRun(')'),
+        ]),
+      );
+    });
+
+    test('two URLs separated by a space are two URL runs', () {
+      expect(
+        TextLinks.split('https://a.com https://b.com'),
+        equals([
+          const UrlTextRun('https://a.com'),
+          const PlainTextRun(' '),
+          const UrlTextRun('https://b.com'),
+        ]),
+      );
+    });
+
+    test('a non-Latin letter glued before the scheme stays plain', () {
+      expect(
+        TextLinks.split('жhttps://a.com'),
+        equals([const PlainTextRun('жhttps://a.com')]),
+      );
+    });
+
+    test('a URL after a colon in non-Latin text is a URL run', () {
+      expect(
+        TextLinks.split('привет:https://a.com'),
+        equals([
+          const PlainTextRun('привет:'),
+          const UrlTextRun('https://a.com'),
+        ]),
+      );
+    });
+
     test('empty text gives no runs', () {
       expect(TextLinks.split(''), equals(<TextRun>[]));
     });
@@ -131,6 +192,12 @@ void main() {
         'ftp://example.com',
         'https://',
         'xhttps://a.com',
+        '[https://a.com]',
+        '<https://a.com>',
+        '(see https://a.com/x)',
+        'https://a.com https://b.com',
+        'жhttps://a.com',
+        'привет:https://a.com',
         '',
       ];
       for (final input in inputs) {
