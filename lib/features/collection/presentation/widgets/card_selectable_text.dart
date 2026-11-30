@@ -51,6 +51,9 @@ class _CardSelectableTextState extends State<CardSelectableText> {
   /// copy nothing more. Cleared on the next pointer-down.
   bool _urlCopiedThisPress = false;
 
+  /// Bumped to rebuild a fresh SelectableText after a URL copy (see [build]).
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -154,9 +157,11 @@ class _CardSelectableTextState extends State<CardSelectableText> {
     final linked =
         (widget.onOpenUrl != null || widget.onCopyUrl != null) &&
         TextLinks.hasLinks(widget.text);
+    // SelectableText keeps the copied URL selected, and a rekey clears it.
     final Widget text;
     if (!linked) {
       text = SelectableText(
+        key: ValueKey(_generation),
         widget.text,
         focusNode: _focus,
         style: widget.style,
@@ -170,6 +175,7 @@ class _CardSelectableTextState extends State<CardSelectableText> {
         decoration: TextDecoration.underline,
       );
       text = SelectableText.rich(
+        key: ValueKey(_generation),
         TextSpan(
           children: [
             for (final span in _spans)
@@ -189,8 +195,19 @@ class _CardSelectableTextState extends State<CardSelectableText> {
     }
     return Listener(
       onPointerDown: (_) => _urlCopiedThisPress = false,
+      onPointerUp: (_) => _rekeyAfterUrlCopy(),
+      onPointerCancel: (_) => _rekeyAfterUrlCopy(),
       child: text,
     );
+  }
+
+  /// Rebuilds the SelectableText once the press that copied a URL ends, so the
+  /// next press starts from no selection. Not done mid-press, so the gesture
+  /// in progress is not torn down.
+  void _rekeyAfterUrlCopy() {
+    if (mounted && _urlCopiedThisPress) {
+      setState(() => _generation++);
+    }
   }
 
   /// SelectableText's default toolbar, except that a press which copied a URL
