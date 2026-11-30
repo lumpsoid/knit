@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Releases also ship a smaller APK for each phone architecture: `arm64-v8a`
+  (most phones), `armeabi-v7a` (older 32-bit phones) and `x86_64` (emulators,
+  x86 Chromebooks), next to the all-in-one APK. Keep updating with the same
+  kind of file.
+
 ## [0.3.0] — 2026-11-30
 
 ### Added
