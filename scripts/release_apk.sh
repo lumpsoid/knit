@@ -47,7 +47,7 @@ cp "build/app/outputs/flutter-apk/app-${FLAVOR}-release.apk" "dist/${NAME}"
 
 for ABI in armeabi-v7a arm64-v8a x86_64; do
   SPLIT="${NAME%.apk}-${ABI}.apk"
-  cp "build/app/outputs/flutter-apk/app-${FLAVOR}-${ABI}-release.apk" "dist/${SPLIT}"
+  cp "build/app/outputs/flutter-apk/app-${ABI}-${FLAVOR}-release.apk" "dist/${SPLIT}"
   (cd dist && sha256sum "${SPLIT}" > "${SPLIT}.sha256")
 done
 

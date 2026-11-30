@@ -71,7 +71,12 @@ jobs:
       - name: Check the signature
         run: |
           APKSIGNER="$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)/apksigner"
-          for APK in dist/*.apk; do
+          APKS=(dist/*.apk)
+          if [ "${#APKS[@]}" -ne 4 ]; then
+            echo "::error::expected 4 APKs in dist/, found ${#APKS[@]}: ${APKS[*]}"
+            exit 1
+          fi
+          for APK in "${APKS[@]}"; do
             CERT="$("${APKSIGNER}" verify --print-certs "${APK}")"
             echo "${CERT}"
             if echo "${CERT}" | grep -q 'CN=Android Debug'; then
