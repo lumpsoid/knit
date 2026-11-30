@@ -1,5 +1,5 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
@@ -179,6 +179,35 @@ void main() {
     expect(opened, isEmpty);
   });
 
+  testWidgets('a long-press that moves over a URL copies it once', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: note,
+        onTap: () {},
+        onOpenUrl: (_) {},
+        onCopyUrl: copied.add,
+      ),
+    );
+
+    final gesture = await tester.startGesture(_centreOf(tester, note, url));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(4, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(4, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(copied, [url]);
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+
+    await tester.longPressAt(_centreOf(tester, note, url));
+    expect(copied, [url, url]);
+  });
+
   testWidgets('a long-press on a plain word does not copy a URL', (
     tester,
   ) async {
@@ -262,9 +291,9 @@ void main() {
 /// and SelectableText lays out through a RenderEditable), so the boxes come
 /// from the render object.
 Offset _centreOf(WidgetTester tester, String text, String part) {
-  final editable = tester.renderObject<RenderEditable>(
-    find.byType(EditableText),
-  );
+  final editable = tester
+      .state<EditableTextState>(find.byType(EditableText))
+      .renderEditable;
   final start = text.indexOf(part);
   final box = editable
       .getBoxesForSelection(

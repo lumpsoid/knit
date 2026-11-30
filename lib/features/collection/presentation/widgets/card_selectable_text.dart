@@ -47,6 +47,10 @@ class _CardSelectableTextState extends State<CardSelectableText> {
   final FocusNode _focus = FocusNode();
   late List<_Span> _spans;
 
+  /// Set once a press copies a URL, so the long-press moves of that same press
+  /// copy nothing more. Cleared on the next pointer-down.
+  bool _urlCopiedThisPress = false;
+
   @override
   void initState() {
     super.initState();
@@ -123,8 +127,15 @@ class _CardSelectableTextState extends State<CardSelectableText> {
   ) {
     final onCopyUrl = widget.onCopyUrl;
     if (cause == SelectionChangedCause.longPress && onCopyUrl != null) {
+      // Flutter reports a long-press again on every move of the same press.
+      if (_urlCopiedThisPress) {
+        widget.selection?.hidden(this);
+        _focus.unfocus();
+        return;
+      }
       final url = _urlAt(selection.baseOffset);
       if (url != null) {
+        _urlCopiedThisPress = true;
         widget.selection?.hidden(this);
         _focus.unfocus();
         onCopyUrl(url);
@@ -143,34 +154,53 @@ class _CardSelectableTextState extends State<CardSelectableText> {
     final linked =
         (widget.onOpenUrl != null || widget.onCopyUrl != null) &&
         TextLinks.hasLinks(widget.text);
+    final Widget text;
     if (!linked) {
-      return SelectableText(
+      text = SelectableText(
         widget.text,
         focusNode: _focus,
         style: widget.style,
         onTap: widget.onTap,
         onSelectionChanged: _selectionChanged,
+        contextMenuBuilder: _contextMenu,
+      );
+    } else {
+      final linkStyle = TextStyle(
+        color: Theme.of(context).colorScheme.primary,
+        decoration: TextDecoration.underline,
+      );
+      text = SelectableText.rich(
+        TextSpan(
+          children: [
+            for (final span in _spans)
+              TextSpan(
+                text: span.run.text,
+                style: span.tap == null ? null : linkStyle,
+                recognizer: span.tap,
+              ),
+          ],
+        ),
+        focusNode: _focus,
+        style: widget.style,
+        onTap: widget.onTap,
+        onSelectionChanged: _selectionChanged,
+        contextMenuBuilder: _contextMenu,
       );
     }
-    final linkStyle = TextStyle(
-      color: Theme.of(context).colorScheme.primary,
-      decoration: TextDecoration.underline,
-    );
-    return SelectableText.rich(
-      TextSpan(
-        children: [
-          for (final span in _spans)
-            TextSpan(
-              text: span.run.text,
-              style: span.tap == null ? null : linkStyle,
-              recognizer: span.tap,
-            ),
-        ],
-      ),
-      focusNode: _focus,
-      style: widget.style,
-      onTap: widget.onTap,
-      onSelectionChanged: _selectionChanged,
+    return Listener(
+      onPointerDown: (_) => _urlCopiedThisPress = false,
+      child: text,
     );
   }
+
+  /// SelectableText's default toolbar, except that a press which copied a URL
+  /// shows none.
+  Widget _contextMenu(
+    BuildContext context,
+    EditableTextState editableTextState,
+  ) => _urlCopiedThisPress
+      ? const SizedBox.shrink()
+      : AdaptiveTextSelectionToolbar.editableText(
+          editableTextState: editableTextState,
+        );
 }
