@@ -771,6 +771,16 @@
   "cardReaderGone": "This card is gone",
   "cardReaderFailed": "Couldn't open this card",
   "collectionActionRead": "Read",
+  "collectionActionSplit": "Split into cards…",
+  "splitSheetTitle": "Split into cards",
+  "splitSheetMerge": "Merge",
+  "splitSheetUnmerge": "Keep apart",
+  "splitSheetConfirm": "{count, plural, =1{Make 1 card} other{Make {count} cards}}",
+  "@splitSheetConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "textEditorExpand": "Open full screen",
   "textEditorDone": "Done",
   "textEditorNewCardTitle": "New card",

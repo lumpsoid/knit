@@ -12,14 +12,17 @@ import 'package:knit/l10n/app_localizations.dart';
 
 /// Full-screen reader for one card (§4.10): the whole text, selectable, with
 /// the links in it tappable. The app bar shows the word count and copies the
-/// whole text; Edit (own collections only) pops with [CardReaderExit.edit].
-/// Takes ownership of [controller] and disposes it with the page.
+/// whole text; Edit (own collections only) pops with [CardReaderExit.edit],
+/// and Split (where [CardReaderController.canSplit]) with
+/// [CardReaderExit.split]. Takes ownership of [controller] and disposes it
+/// with the page.
 class CardReaderPage extends StatefulWidget {
   const CardReaderPage({super.key, required this.controller});
 
   final CardReaderController controller;
 
-  /// Pops with [CardReaderExit.edit] when Edit is chosen; Back pops with null.
+  /// Pops with [CardReaderExit.edit] or [CardReaderExit.split] when chosen;
+  /// Back pops with null.
   static Route<CardReaderExit> route(CardReaderController controller) =>
       MaterialPageRoute<CardReaderExit>(
         builder: (_) => CardReaderPage(controller: controller),
@@ -94,6 +97,12 @@ class _CardReaderPageState extends State<CardReaderPage> {
               icon: const Icon(Icons.edit_outlined),
               tooltip: l10n.collectionActionEdit,
               onPressed: () => Navigator.of(context).pop(CardReaderExit.edit),
+            ),
+          if (_controller.canSplit)
+            IconButton(
+              icon: const Icon(Icons.call_split),
+              tooltip: l10n.collectionActionSplit,
+              onPressed: () => Navigator.of(context).pop(CardReaderExit.split),
             ),
         ],
       ],

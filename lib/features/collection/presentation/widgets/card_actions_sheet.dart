@@ -4,6 +4,7 @@ import 'package:knit/l10n/app_localizations.dart';
 enum CardAction {
   edit,
   read,
+  split,
   delete,
   link,
   copy,
@@ -24,6 +25,7 @@ class CardActionsSheet extends StatelessWidget {
     required this.emphasized,
     this.readOnly = false,
     this.canRead = false,
+    this.canSplit = false,
   });
 
   /// A card of an imported collection (docs/collection_share.md): only
@@ -33,6 +35,10 @@ class CardActionsSheet extends StatelessWidget {
   /// Whether the card can open in the full-screen reader (§4.10); hides the
   /// Read entry otherwise.
   final bool canRead;
+
+  /// Whether the card can be split into cards (§4.2); hides the Split entry
+  /// otherwise.
+  final bool canSplit;
 
   /// Whether the card has text to copy; hides the Copy entry otherwise.
   final bool canCopy;
@@ -109,6 +115,12 @@ class CardActionsSheet extends StatelessWidget {
             ),
             onTap: () => Navigator.of(context).pop(CardAction.emphasize),
           ),
+          if (canSplit)
+            ListTile(
+              leading: const Icon(Icons.call_split),
+              title: Text(l10n.collectionActionSplit),
+              onTap: () => Navigator.of(context).pop(CardAction.split),
+            ),
           ListTile(
             leading: Icon(Icons.delete_outline, color: theme.colorScheme.error),
             title: Text(

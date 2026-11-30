@@ -1695,6 +1695,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionActionRead => 'Читать';
 
   @override
+  String get collectionActionSplit => 'Разделить на карточки…';
+
+  @override
+  String get splitSheetTitle => 'Разделить на карточки';
+
+  @override
+  String get splitSheetMerge => 'Объединить';
+
+  @override
+  String get splitSheetUnmerge => 'Оставить отдельно';
+
+  @override
+  String splitSheetConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Создать $count карточки',
+      many: 'Создать $count карточек',
+      few: 'Создать $count карточки',
+      one: 'Создать $count карточку',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get textEditorExpand => 'Открыть на весь экран';
 
   @override

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
+import 'package:knit/core/notes/notes.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
 import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
@@ -49,6 +50,7 @@ import 'package:knit/features/collection/presentation/widgets/collection_title_c
 import 'package:knit/features/collection/presentation/widgets/move_target_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/selectable_card_row.dart';
 import 'package:knit/features/collection/presentation/widgets/selection_action_bar.dart';
+import 'package:knit/features/collection/presentation/widgets/split_card_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
 import 'package:knit/features/collection_present/presentation/present_page.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
@@ -284,6 +286,7 @@ class _CollectionPageState extends State<CollectionPage> {
       builder: (_) => CardActionsSheet(
         canCopy: copyText.isNotEmpty,
         canRead: copyText.isNotEmpty && card.kind != CardKind.link,
+        canSplit: _canSplit(card),
         settled: card.settled,
         emphasized: card.emphasized,
         readOnly: !_controller.stateHolder.value.canEdit,
@@ -295,6 +298,8 @@ class _CollectionPageState extends State<CollectionPage> {
         await _openCardEdit(card);
       case CardAction.read:
         await _openReader(card);
+      case CardAction.split:
+        await _openSplit(card);
       case CardAction.delete:
         _controller.dispatch(CardDeleteRequested(card.id));
       case CardAction.link:
@@ -652,7 +657,7 @@ class _CollectionPageState extends State<CollectionPage> {
 
   /// Open the card in the full-screen reader (§4.10) over the reader carrier
   /// (cross_feature.md §2). Edit from the reader comes back here and opens Card
-  /// Edit on the same card.
+  /// Edit on the same card; Split opens the split sheet on it.
   Future<void> _openReader(FeedCard card) async {
     CollectionScope.readerRouteArgsWriter.open(
       cardId: card.id,
@@ -665,9 +670,32 @@ class _CollectionPageState extends State<CollectionPage> {
     switch (exit) {
       case CardReaderExit.edit:
         await _openCardEdit(card);
+      case CardReaderExit.split:
+        await _openSplit(card);
       case null:
         break;
     }
+  }
+
+  /// Whether [card] offers Split (§4.2): an own collection's plain text card
+  /// whose text splits into at least two cards.
+  bool _canSplit(FeedCard card) =>
+      _controller.stateHolder.value.canEdit &&
+      card.kind == CardKind.text &&
+      card.attachmentId == null &&
+      NoteSplitter.canSplit(card.text ?? '');
+
+  /// Open the split sheet (§4.2) on [card]'s text and, once confirmed, write
+  /// its parts as cards in place of it.
+  Future<void> _openSplit(FeedCard card) async {
+    final pieces = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SplitCardSheet(text: card.text ?? ''),
+    );
+    if (pieces == null || !mounted) return;
+    _controller.dispatch(CardSplitRequested(card.id, pieces));
   }
 
   /// Open one of a card's images full-screen in the swipeable zoom gallery

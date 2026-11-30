@@ -638,6 +638,16 @@
   "cardReaderGone": "Этой карточки больше нет",
   "cardReaderFailed": "Не удалось открыть эту карточку",
   "collectionActionRead": "Читать",
+  "collectionActionSplit": "Разделить на карточки…",
+  "splitSheetTitle": "Разделить на карточки",
+  "splitSheetMerge": "Объединить",
+  "splitSheetUnmerge": "Оставить отдельно",
+  "splitSheetConfirm": "{count, plural, one{Создать {count} карточку} few{Создать {count} карточки} many{Создать {count} карточек} other{Создать {count} карточки}}",
+  "@splitSheetConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "textEditorExpand": "Открыть на весь экран",
   "textEditorDone": "Готово",
   "textEditorNewCardTitle": "Новая карточка",

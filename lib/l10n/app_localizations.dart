@@ -2732,6 +2732,36 @@ abstract class AppLocalizations {
   /// **'Read'**
   String get collectionActionRead;
 
+  /// No description provided for @collectionActionSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split into cards…'**
+  String get collectionActionSplit;
+
+  /// No description provided for @splitSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split into cards'**
+  String get splitSheetTitle;
+
+  /// No description provided for @splitSheetMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get splitSheetMerge;
+
+  /// No description provided for @splitSheetUnmerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep apart'**
+  String get splitSheetUnmerge;
+
+  /// No description provided for @splitSheetConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Make 1 card} other{Make {count} cards}}'**
+  String splitSheetConfirm(int count);
+
   /// No description provided for @textEditorExpand.
   ///
   /// In en, this message translates to:

@@ -1640,6 +1640,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionActionRead => 'Read';
 
   @override
+  String get collectionActionSplit => 'Split into cards…';
+
+  @override
+  String get splitSheetTitle => 'Split into cards';
+
+  @override
+  String get splitSheetMerge => 'Merge';
+
+  @override
+  String get splitSheetUnmerge => 'Keep apart';
+
+  @override
+  String splitSheetConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Make $count cards',
+      one: 'Make 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get textEditorExpand => 'Open full screen';
 
   @override

@@ -53,6 +53,15 @@ CardReaderController _controller({
   );
 }
 
+/// Whether the reader offers Split once [note] is loaded.
+Future<bool> _splitOffered(ReaderNote note, {bool canEdit = true}) async {
+  final controller = _controller(read: _FakeRead(Ok(note)), canEdit: canEdit);
+  await controller.load();
+  final offered = controller.canSplit;
+  controller.dispose();
+  return offered;
+}
+
 void main() {
   test('load shows the card with its word count', () async {
     final read = _FakeRead(const Ok(_note));
@@ -100,6 +109,50 @@ void main() {
     expect(imported.canEdit, isFalse);
     own.dispose();
     imported.dispose();
+  });
+
+  test('canSplit: own, plain, two or more paragraphs', () async {
+    const twoParagraphs = ReaderNote(
+      cardId: 'card-1',
+      text: 'one\n\ntwo',
+      plainText: true,
+      settled: false,
+      emphasized: false,
+    );
+    expect(await _splitOffered(twoParagraphs), isTrue);
+  });
+
+  test('canSplit is false when read-only', () async {
+    const twoParagraphs = ReaderNote(
+      cardId: 'card-1',
+      text: 'one\n\ntwo',
+      plainText: true,
+      settled: false,
+      emphasized: false,
+    );
+    expect(await _splitOffered(twoParagraphs, canEdit: false), isFalse);
+  });
+
+  test('canSplit is false when the card is not plain text', () async {
+    const withAttachment = ReaderNote(
+      cardId: 'card-1',
+      text: 'one\n\ntwo',
+      plainText: false,
+      settled: false,
+      emphasized: false,
+    );
+    expect(await _splitOffered(withAttachment), isFalse);
+  });
+
+  test('canSplit is false for one paragraph', () async {
+    const oneParagraph = ReaderNote(
+      cardId: 'card-1',
+      text: 'one\ntwo',
+      plainText: true,
+      settled: false,
+      emphasized: false,
+    );
+    expect(await _splitOffered(oneParagraph), isFalse);
   });
 
   test('openUrl hands the url to the launcher', () async {

@@ -6,8 +6,8 @@ import 'package:knit/features/collection/domain/link_launcher.dart';
 import 'package:logging/logging.dart';
 
 /// What the reader hands back to its origin when it closes (§4.10): Edit
-/// opens Card Edit on the card. Split comes with the split sheet.
-enum CardReaderExit { edit }
+/// opens Card Edit on the card, Split opens the split sheet (§4.2).
+enum CardReaderExit { edit, split }
 
 /// The card reader's input object (§4.10): loads the card the Collection
 /// carrier named, through the [CardReaderReadRepository], and keeps the result
@@ -38,6 +38,16 @@ class CardReaderController {
 
   /// The words in the card's text, for the app bar.
   int get wordCount => LongText.wordCount(state.note?.text ?? '');
+
+  /// Whether the reader offers Split (§4.2): the card is own, a plain text
+  /// card, and its text splits into at least two cards.
+  bool get canSplit {
+    final note = state.note;
+    return _canEdit &&
+        note != null &&
+        note.plainText &&
+        NoteSplitter.canSplit(note.text);
+  }
 
   /// Read the card. A missing or deleted card shows as gone; any other read
   /// failure is logged and shows as failed.
