@@ -98,6 +98,28 @@ void main() {
     expect(find.text('Read more'), findsNothing);
   });
 
+  testWidgets('twelve lines are whole', (tester) async {
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: List.generate(12, (i) => 'line $i').join('\n'),
+        onReadMore: () {},
+      ),
+    );
+    expect(find.text('Read more'), findsNothing);
+  });
+
+  testWidgets('thirteen lines are cut', (tester) async {
+    await tester.pumpWidget(
+      bubble(
+        kind: CardKind.text,
+        text: List.generate(13, (i) => 'line $i').join('\n'),
+        onReadMore: () {},
+      ),
+    );
+    expect(find.text('Read more'), findsOneWidget);
+  });
+
   testWidgets('without a reader the note is whole', (tester) async {
     await tester.pumpWidget(bubble(kind: CardKind.text, text: fortyLines));
     expect(find.text('Read more'), findsNothing);
@@ -126,5 +148,6 @@ void main() {
       ),
     );
     expect(find.text('Read more'), findsNothing);
+    expect(find.byType(CollapsibleCardText), findsNothing);
   });
 }

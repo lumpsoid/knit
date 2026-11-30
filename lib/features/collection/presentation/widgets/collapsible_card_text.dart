@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:knit/core/notes/notes.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -31,6 +33,10 @@ class CollapsibleCardText extends StatelessWidget {
   /// The text widget itself (a `CardSelectableText`).
   final Widget child;
 
+  /// How much narrower a [SelectableText] lays out its text than its box: its
+  /// default cursor width (2) plus the caret gap (1).
+  static const double _caretMargin = 3;
+
   @override
   Widget build(BuildContext context) {
     if (onReadMore == null) return child;
@@ -44,7 +50,7 @@ class CollapsibleCardText extends StatelessWidget {
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
           maxLines: LongText.feedLines,
-        )..layout(maxWidth: constraints.maxWidth);
+        )..layout(maxWidth: math.max(0, constraints.maxWidth - _caretMargin));
         final exceeded = painter.didExceedMaxLines;
         final height = painter.height;
         painter.dispose();
