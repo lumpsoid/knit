@@ -202,7 +202,10 @@ deleted. Archiving takes it off the home timeline without losing anything.
 - **Bottom composer:** quick text → card. Behaves like a messenger — quick text goes in
   fast. A send that is nothing but one http(s) URL makes a **link card** (`kind=link`, the
   URL as its text) that opens in the browser; pasting a URL can fire an async
-  metadata/thumbnail fetch that fills the card a moment later.
+  metadata/thumbnail fetch that fills the card a moment later. Once the text runs to five
+  lines or 280 characters, a **⤢** button opens it in a full-screen editor on the same
+  text; sending from there sends the card, and back returns to the composer with the text
+  kept.
 - **"+" add-block menu** (bottom sheet: Connection · photo · audio · file). **Connection**
   opens the link picker (§4.4) at its collections level, with its "Recent" row
   (collections only): link a collection directly, or drill into one, this collection
@@ -274,11 +277,19 @@ deleted. Archiving takes it off the home timeline without losing anything.
   backlink-count read for every card, then one read of the collection targets, one summary
   read for the tiles' collection targets, and for the card targets one read each of the
   cards, their collections and their file names.
-- **Tap a card → actions sheet:** edit · link · copy · share · move to collection · select ·
-  settle/unsettle · emphasize/unemphasize (§3.3) · delete. **Move to collection…** runs the
-  multi-select Move below for that one card, without entering selection mode. **Select**
-  starts multi-select with that card. An imported (read-only) collection's sheet offers
-  neither.
+- **Tap a card → actions sheet:** edit · read · link · copy · share · move to collection ·
+  select · settle/unsettle · emphasize/unemphasize (§3.3) · split into cards · delete.
+  **Move to collection…** runs the multi-select Move below for that one card, without
+  entering selection mode. **Select** starts multi-select with that card. An imported
+  (read-only) collection's sheet offers neither. **Read** opens the card's text full screen
+  (§4.10); a card without text and a link card don't offer it, and an imported collection's
+  sheet does. **Split into cards…** is offered on a text card (no attachment) whose text has
+  two or more parts separated by blank lines. It shows the parts as a preview, where any two
+  neighbours can be merged back, and turns them into cards in **one transaction**: the card
+  keeps its id — so its links, backlinks and marks stay with it — and the first part; each
+  further part becomes a new card right after it, in order (a part that is nothing but one
+  http(s) URL becomes a link card). A snackbar says how many cards it made. Imported
+  collections don't offer it.
 - **⋮ menu** in the app bar opens a sheet with **Search in collection**, **Find linked
   cards**, **Present** (§4.9), **Outline** and **Reorder**. **Find linked cards** opens a
   global search (§4.1) with an empty query and a "→ <this collection>" **Linked to…** filter,
@@ -342,6 +353,10 @@ the composer's *Optimize size* (§4.2) swap each image for a smaller copy (a new
 in the same place; the original is dropped; the section shows the same "Optimizing photo…"
 phase while it runs), and a snackbar says what it saved — or that the photos can't be made
 smaller, leaving them as they are.
+
+The text field has the same **⤢** as the composer (§4.2): it opens the text in a
+full-screen editor, and **Done** brings it back into the field; saving is still Card
+Edit's.
 
 ### 4.4 Connections view
 A card's links-out + linked-from (backlinks), each tappable to jump; breadcrumb back-stack
@@ -460,6 +475,15 @@ each place. **Present** in the Collection screen's ⋮ sheet opens it from the s
   slide leaves the remembered slide alone until the viewer turns a slide.
 - **While presenting** the system bars are hidden and the screen stays on, until the last
   stacked presentation closes.
+
+### 4.10 Reading a long card
+**Read** (§4.2) opens one card's text on its own page, for notes too long to read in the
+feed. The text is plain, selectable, and set at a comfortable line length; http(s) URLs in
+it open and copy as in the feed. The app bar shows the word count, **Copy all**, and — on
+an own collection — **Edit** (Card Edit, §4.3) and, when the text splits, **Split into
+cards…** (§4.2); both close the reader first. A settled card reads faded and an emphasized
+one carries its amber mark (§3.3). The reader reads the card when it opens; if it is gone
+it says so.
 
 ## 5. Identity
 
