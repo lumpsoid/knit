@@ -2732,6 +2732,12 @@ abstract class AppLocalizations {
   /// **'Read'**
   String get collectionActionRead;
 
+  /// No description provided for @collectionCardReadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Read more'**
+  String get collectionCardReadMore;
+
   /// No description provided for @collectionActionSplit.
   ///
   /// In en, this message translates to:

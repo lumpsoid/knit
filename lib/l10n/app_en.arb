@@ -771,6 +771,7 @@
   "cardReaderGone": "This card is gone",
   "cardReaderFailed": "Couldn't open this card",
   "collectionActionRead": "Read",
+  "collectionCardReadMore": "Read more",
   "collectionActionSplit": "Split into cards…",
   "splitSheetTitle": "Split into cards",
   "splitSheetMerge": "Merge",

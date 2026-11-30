@@ -638,6 +638,7 @@
   "cardReaderGone": "Этой карточки больше нет",
   "cardReaderFailed": "Не удалось открыть эту карточку",
   "collectionActionRead": "Читать",
+  "collectionCardReadMore": "Читать дальше",
   "collectionActionSplit": "Разделить на карточки…",
   "splitSheetTitle": "Разделить на карточки",
   "splitSheetMerge": "Объединить",
