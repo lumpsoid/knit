@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:effect_emitter/effect_emitter.dart';
@@ -75,7 +76,13 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
         dispatch(const RestorePickCancelled());
         return;
       case Ok(:final value?):
-        bytes = value;
+        try {
+          bytes = await File(value).readAsBytes();
+        } catch (e, st) {
+          _log.severe('Backup pick failed', e, st);
+          dispatch(const RestoreRejected(OnboardRestoreError.failed));
+          return;
+        }
       case Failure(:final error):
         _log.severe('Backup pick failed', error.error, error.stackTrace);
         dispatch(const RestoreRejected(OnboardRestoreError.failed));

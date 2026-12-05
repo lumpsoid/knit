@@ -44,7 +44,7 @@ class CollectionShareImportController {
     switch (await _source.pick()) {
       case Ok(:final value):
         if (value == null) return false;
-        await read(value);
+        await open(value);
         return true;
       case Failure(:final error):
         _log.severe(

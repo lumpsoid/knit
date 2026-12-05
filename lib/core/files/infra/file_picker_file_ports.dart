@@ -29,25 +29,28 @@ class FilePickerFileSavePort implements FileSavePort {
   }
 }
 
-/// [FileSourcePort] over `package:file_picker`. Reads the picked file into
-/// memory via [PlatformFile.readAsBytes], so it behaves the same whether the
-/// platform returns a path or in-memory data. A cancel returns `null`.
+/// [FileSourcePort] over `package:file_picker`. Returns the picked file's local
+/// path, without reading it. A cancel returns `null`.
 class FilePickerFileSourcePort implements FileSourcePort {
   const FilePickerFileSourcePort();
 
   @override
-  Future<Result<Uint8List?, FileFailure>> pick({
-    List<String>? extensions,
-  }) async {
+  Future<Result<String?, FileFailure>> pick({List<String>? extensions}) async {
     try {
       final result = await FilePicker.pickFiles(
         type: extensions == null ? FileType.any : FileType.custom,
         allowedExtensions: extensions,
       );
       if (result == null || result.files.isEmpty) {
-        return const Ok<Uint8List?, FileFailure>(null);
+        return const Ok<String?, FileFailure>(null);
       }
-      return Ok(await result.files.first.readAsBytes());
+      final path = result.files.first.path;
+      if (path == null) {
+        return Failure(
+          FileSourceFailure(StateError('the picked file has no local path')),
+        );
+      }
+      return Ok(path);
     } catch (e, st) {
       return Failure(FileSourceFailure(e, st));
     }

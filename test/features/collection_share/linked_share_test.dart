@@ -299,13 +299,17 @@ void main() {
     late SyncStore recipient;
     late SyncStoreCollectionShareImportRepository importer;
 
-    Future<Uint8List> exportIndex({bool linked = true}) async {
+    Future<String> exportIndexPath({bool linked = true}) async {
       final file =
           (await SyncStoreCollectionShareExportRepository(
                 graph: senderGraph,
               ).export('index', includeMedia: true, includeLinked: linked))
               .getOrThrow();
-      return File(file.path).readAsBytesSync();
+      return file.path;
+    }
+
+    Future<Uint8List> exportIndex({bool linked = true}) async {
+      return File(await exportIndexPath(linked: linked)).readAsBytesSync();
     }
 
     setUp(() async {
@@ -319,7 +323,7 @@ void main() {
       'applies every collection, read-only, and opens the primary',
       () async {
         final routeArgs = InMemoryCollectionRouteArgsStore();
-        final source = StubFileSourcePort()..bytes = await exportIndex();
+        final source = StubFileSourcePort(await exportIndexPath());
         final controller = CollectionShareImportController(
           importRepository: importer,
           sourcePort: source,

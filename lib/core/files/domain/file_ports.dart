@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:knit/core/files/domain/file_failure.dart';
 import 'package:knit/core/files/domain/outgoing_file.dart';
 import 'package:result_dart/result_dart.dart';
@@ -17,9 +15,10 @@ abstract interface class FileSavePort {
   Future<Result<bool, FileFailure>> save(OutgoingFile file);
 }
 
-/// Lets the user pick one file and reads its bytes (the file picker). Pass
-/// [extensions] (without dots) to filter, or null for any file. Returns
-/// `null` when the user cancels — a cancel is not a failure.
+/// Lets the user pick one file and returns a local path to it (a copy in
+/// the app cache on Android). Pass [extensions] (without dots) to filter, or
+/// null for any file. Returns `null` when the user cancels — a cancel is not
+/// a failure.
 abstract interface class FileSourcePort {
-  Future<Result<Uint8List?, FileFailure>> pick({List<String>? extensions});
+  Future<Result<String?, FileFailure>> pick({List<String>? extensions});
 }

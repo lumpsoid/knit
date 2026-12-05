@@ -29,11 +29,15 @@ void main() {
   late AppGraph recipientGraph;
   late SyncStoreCollectionShareImportRepository importer;
 
-  Future<Uint8List> exportFile({bool media = true}) async {
+  Future<String> exportPath({bool media = true}) async {
     final file = (await SyncStoreCollectionShareExportRepository(
       graph: senderGraph,
     ).export('trip', includeMedia: media)).getOrThrow();
-    return File(file.path).readAsBytesSync();
+    return file.path;
+  }
+
+  Future<Uint8List> exportFile({bool media = true}) async {
+    return File(await exportPath(media: media)).readAsBytesSync();
   }
 
   final imageBytes = Uint8List.fromList([1, 2, 3]);
@@ -211,9 +215,6 @@ void main() {
           sourcePort: source,
           collectionRouteArgs: routeArgs,
           timelineChannel: channel,
-          readFile: (path) async => path == 'trip.knitc'
-              ? exportFile()
-              : throw StateError('no such file'),
           logger: Logger('test'),
         );
 
@@ -230,7 +231,7 @@ void main() {
     });
 
     test('pick → preview → confirm opens the collection', () async {
-      source.bytes = await exportFile();
+      source.path = await exportPath();
       final c = controller();
       expect(await c.pick(), isTrue);
       expect(c.state.status, ShareImportStatus.ready);
@@ -244,7 +245,7 @@ void main() {
 
     test('an opened file is read from its path', () async {
       final c = controller();
-      await c.open('trip.knitc');
+      await c.open(await exportPath());
       expect(c.state.status, ShareImportStatus.ready);
 
       final missing = controller();
@@ -255,7 +256,7 @@ void main() {
 
     test('a refused file says so and cannot be confirmed', () async {
       await recipient.create(EntityType.collection, 'trip', {'title': 'Mine'});
-      source.bytes = await exportFile();
+      source.path = await exportPath();
       final c = controller();
       await c.pick();
       expect(c.state.problem, ShareImportProblem.refused);
