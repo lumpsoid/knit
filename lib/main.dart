@@ -10,6 +10,7 @@ import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
 import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
@@ -154,6 +155,11 @@ void bootstrap(AppConfig config) {
   // The temp files the backup and collection-share exports write before they
   // are shared or saved: one scratch space for both.
   final scratch = DirectoryScratchSpace(getTemporaryDirectory);
+  // Saving an export: on Android the native streaming save (the system dialog
+  // and a chunked copy); desktop's file picker copies the finished file.
+  final FileSavePort savePort = Platform.isAndroid
+      ? MethodChannelFileSavePort()
+      : const FilePickerFileSavePort();
   // A backup bundle carries the keypair sealed under a passphrase (§5): one
   // cipher for the export (Settings) and both restores (Settings, onboarding).
   final identityCipher = Argon2IdentityKeyCipher();
@@ -228,7 +234,7 @@ void bootstrap(AppConfig config) {
       ),
       backupImportRepository: backupImportRepository,
       backupDeliveryPort: const SharePlusFileDeliveryPort(),
-      backupSavePort: const FilePickerFileSavePort(),
+      backupSavePort: savePort,
       backupSourcePort: const FilePickerFileSourcePort(),
       // A restore or wipe changes the home feed — emit into the Timeline channel.
       timelineChannel: timelineChannel,
@@ -450,7 +456,7 @@ void bootstrap(AppConfig config) {
         scratch: scratch,
       ),
       deliveryPort: const SharePlusFileDeliveryPort(),
-      savePort: const FilePickerFileSavePort(),
+      savePort: savePort,
     ),
   );
   // An imported collection's ⋮ sheet: Save a copy (§10.5 fork) and Remove
