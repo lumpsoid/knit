@@ -20,6 +20,15 @@ void main() {
   final bytes = Uint8List.fromList([1, 2, 3, 4, 5]);
   const hash = 'abc123';
 
+  /// A temp file holding [data], removed when the test ends.
+  String sourceFile(List<int> data) {
+    final dir = Directory.systemTemp.createTempSync('knit_blob_src');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    return (File('${dir.path}/src.bin')..writeAsBytesSync(data)).path;
+  }
+
   for (final (name, open) in <(String, Future<AttachmentBlobStore> Function())>[
     ('InMemoryAttachmentBlobStore', inMemory),
     ('FilesystemAttachmentBlobStore', filesystem),
@@ -55,6 +64,38 @@ void main() {
       test('delete of an absent hash is a no-op', () async {
         await store.delete(hash); // must not throw
         expect(await store.exists(hash), isFalse);
+      });
+
+      test('sizeOf is the stored length, null when absent', () async {
+        expect(await store.sizeOf(hash), isNull);
+        await store.put(hash, bytes);
+        expect(await store.sizeOf(hash), bytes.length);
+      });
+
+      test(
+        'pathOf is a readable copy of the bytes, null when absent',
+        () async {
+          expect(await store.pathOf(hash), isNull);
+          await store.put(hash, bytes);
+          final path = await store.pathOf(hash);
+          expect(path, isNotNull);
+          expect(File(path!).readAsBytesSync(), bytes);
+        },
+      );
+
+      test('putFile moves the file in', () async {
+        final source = sourceFile(bytes);
+        await store.putFile(hash, source);
+        expect(await store.readBytes(hash), bytes);
+        expect(File(source).existsSync(), isFalse);
+      });
+
+      test('putFile over a stored blob keeps it and drops the file', () async {
+        await store.put(hash, bytes);
+        final source = sourceFile([9, 9]);
+        await store.putFile(hash, source);
+        expect(await store.readBytes(hash), bytes);
+        expect(File(source).existsSync(), isFalse);
       });
     });
   }

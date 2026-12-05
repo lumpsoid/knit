@@ -23,4 +23,17 @@ abstract class AttachmentBlobStore {
   /// Remove the blob for [contentHash]. A no-op if it is already absent — the
   /// caller is responsible for ref-counting before deleting a shared blob.
   Future<void> delete(String contentHash);
+
+  /// The byte length of the blob for [contentHash], or `null` if absent. Lets
+  /// a size estimate avoid reading the bytes.
+  Future<int?> sizeOf(String contentHash);
+
+  /// A file holding the blob's bytes that another isolate can read, or `null`
+  /// if absent. The file belongs to the store: callers only read it.
+  Future<String?> pathOf(String contentHash);
+
+  /// Takes the file at [path] in as the blob's bytes. The file is moved in, or
+  /// deleted when a blob is already stored under [contentHash]; the caller must
+  /// not use [path] afterwards. Like [put], it does not check the hash.
+  Future<void> putFile(String contentHash, String path);
 }
