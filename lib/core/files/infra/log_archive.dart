@@ -100,11 +100,12 @@ abstract final class LogArchive {
     Set<String> extras = const {},
     String? blobDir,
   }) async {
-    InputFileStream? input;
+    // Opened outside the decode try: InputFileStream opens the file eagerly, so
+    // a missing or unreadable file is a FileSystemException, not a bad archive.
+    final input = InputFileStream(zipPath);
     try {
       final Archive archive;
       try {
-        input = InputFileStream(zipPath);
         archive = ZipDecoder().decodeStream(input);
       } catch (e) {
         throw const FormatException('not a valid zip archive');
@@ -164,7 +165,7 @@ abstract final class LogArchive {
         mismatchedBlobs: mismatched,
       );
     } finally {
-      input?.closeSync();
+      input.closeSync();
     }
   }
 }

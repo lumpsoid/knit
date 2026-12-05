@@ -96,6 +96,15 @@ void main() {
       'blobs/$photoHash',
       'blobs/$noteHash',
     ]);
+    // A decoded entry's compression is the zip method it was stored with.
+    final methods = {
+      for (final file in archive.files) file.name: file.compression,
+    };
+    expect(methods['manifest.json'], CompressionType.deflate);
+    expect(methods['log.jsonl'], CompressionType.deflate);
+    expect(methods['identity.json'], CompressionType.deflate);
+    expect(methods['blobs/$photoHash'], CompressionType.none);
+    expect(methods['blobs/$noteHash'], CompressionType.deflate);
   });
 
   test(
@@ -199,14 +208,27 @@ void main() {
     final zipBytes = ZipEncoder().encode(
       Archive()
         ..addFile(ArchiveFile.string('manifest.json', '{}'))
+        ..addFile(ArchiveFile.bytes('blobs/ok', [2]))
         ..addFile(ArchiveFile.bytes('blobs/../evil', [1])),
     );
     File(zipPath()).writeAsBytesSync(zipBytes);
 
-    final contents = await LogArchive.read(zipPath(), blobDir: stagingDir());
-    expect(contents.blobs, isEmpty);
+    final staged = stagingDir();
+    final contents = await LogArchive.read(zipPath(), blobDir: staged);
+    expect(contents.blobs.keys, ['ok']);
+    expect(File(contents.blobs['ok']!).readAsBytesSync(), [2]);
     expect(File('${dir.path}/evil').existsSync(), isFalse);
   });
+
+  test(
+    'a missing file is a FileSystemException, not a corrupt archive',
+    () async {
+      await expectLater(
+        LogArchive.read(zipPath()),
+        throwsA(isA<FileSystemException>()),
+      );
+    },
+  );
 
   test('junk and a missing manifest are FormatExceptions', () async {
     File(zipPath()).writeAsBytesSync([1, 2, 3, 4]);
