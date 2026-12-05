@@ -180,6 +180,36 @@ void main() {
     expect(result.error, isA<BackupCorruptArchiveFailure>());
   });
 
+  test('a refused backup leaves no staged blobs', () async {
+    // The blob is staged before the manifest's format is checked.
+    final blob = File('${tmp.path}/blob.src')..writeAsBytesSync(blobBytes);
+    final hash = await sha256Hex(blobBytes);
+    final foreign = '${tmp.path}/foreign.zip';
+    const BackupArchiveCodec().write(
+      foreign,
+      manifest: BackupManifest(
+        createdAtMs: 0,
+        author: 'x',
+        opCount: 0,
+        blobCount: 1,
+        format: 'not-knit',
+      ),
+      opLines: const [],
+      blobs: [LogArchiveBlob(hash: hash, path: blob.path)],
+    );
+
+    final staging = Directory('${tmp.path}/knit-backup-import');
+    final repo = SyncStoreBackupImportRepository(
+      graph: await emptyGraph(),
+      cipher: testCipher,
+      scratch: DirectoryScratchSpace(() async => tmp),
+    );
+    final result = await repo.plan(foreign);
+
+    expect(result.error, isA<BackupCorruptArchiveFailure>());
+    expect(staging.existsSync(), isFalse);
+  });
+
   test("a deleted attachment's blob is left out", () async {
     final src = await seededGraph();
     final gone = Uint8List.fromList([7, 7, 7]);

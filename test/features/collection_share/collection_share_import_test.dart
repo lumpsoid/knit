@@ -193,6 +193,30 @@ void main() {
       );
     });
 
+    test('a refused file leaves no staged blobs', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+
+      // A file that plans fine keeps its image blob staged until apply.
+      (await staged.plan(await exportPath())).getOrThrow();
+      expect(File('${staging.path}/$imageHash').existsSync(), isTrue);
+
+      // Kai already has a card with id c1 (his own), so the file is refused
+      // and its staged image goes with it.
+      await recipient.create(EntityType.collection, 'kai-col', {'title': 'K'});
+      await recipient.create(EntityType.card, 'c1', {
+        'collection_id': 'kai-col',
+        'kind': 'text',
+        'text': 'mine',
+      }, position: 'a0');
+      final refused = await staged.plan(await exportPath());
+      expect(refused.error, isA<CollectionShareRejectedFailure>());
+      expect(staging.existsSync(), isFalse);
+    });
+
     test('a blob whose bytes do not match its hash is skipped', () async {
       final bundle = await const CollectionShareCodec().read(
         await exportPath(),
@@ -257,10 +281,12 @@ void main() {
       await c.open(await exportPath());
       expect(c.state.status, ShareImportStatus.ready);
 
+      // A missing file is an IO error now, not a corrupt archive: it maps to
+      // the apply-failure problem (its copy reads "stopped part-way").
       final missing = controller();
       await missing.open('gone.knitc');
       expect(missing.state.status, ShareImportStatus.failed);
-      expect(missing.state.problem, ShareImportProblem.unreadable);
+      expect(missing.state.problem, ShareImportProblem.importFailed);
     });
 
     test('a refused file says so and cannot be confirmed', () async {

@@ -61,13 +61,16 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
 
   @override
   Future<Result<RestorePlan, BackupFailure>> plan(String path) async {
+    String? dir;
     final BackupBundle bundle;
     try {
-      final dir = await _scratch.fresh('backup-import');
+      dir = await _scratch.fresh('backup-import');
       bundle = (await _readBackup(_codec, path, dir)).toBundle();
     } on FormatException catch (e, st) {
+      await _dropStaged(dir);
       return Failure(BackupCorruptArchiveFailure(e, st));
     } catch (e, st) {
+      await _dropStaged(dir);
       return Failure(BackupImportFailure(e, st));
     }
     try {
@@ -82,6 +85,7 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
         ),
       );
     } catch (e, st) {
+      await _dropStaged(dir);
       return Failure(BackupImportFailure(e, st));
     }
   }
@@ -174,6 +178,17 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
   static Future<void> _discard(String path) async {
     try {
       await File(path).delete();
+    } on FileSystemException {
+      // Left in the scratch space; the next import clears it.
+    }
+  }
+
+  /// Deletes the staging directory of a bundle that failed to plan, so its
+  /// blobs do not linger until the next import. Best effort.
+  static Future<void> _dropStaged(String? dir) async {
+    if (dir == null) return;
+    try {
+      await Directory(dir).delete(recursive: true);
     } on FileSystemException {
       // Left in the scratch space; the next import clears it.
     }
