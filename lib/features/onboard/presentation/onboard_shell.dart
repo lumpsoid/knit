@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
@@ -70,26 +67,20 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
 
   Future<void> _pickBackup(void Function(OnboardAction) dispatch) async {
     final picked = await _source.pick(extensions: const ['zip']);
-    final Uint8List bytes;
+    final String path;
     switch (picked) {
       case Ok(value: null):
         dispatch(const RestorePickCancelled());
         return;
       case Ok(:final value?):
-        try {
-          bytes = await File(value).readAsBytes();
-        } catch (e, st) {
-          _log.severe('Backup pick failed', e, st);
-          dispatch(const RestoreRejected(OnboardRestoreError.failed));
-          return;
-        }
+        path = value;
       case Failure(:final error):
         _log.severe('Backup pick failed', error.error, error.stackTrace);
         dispatch(const RestoreRejected(OnboardRestoreError.failed));
         return;
     }
 
-    final planned = await _import.plan(bytes);
+    final planned = await _import.plan(path);
     switch (planned) {
       case Ok(value: RestorePlan(:final bundle, :final kind)):
         dispatch(switch (kind) {

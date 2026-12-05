@@ -1,11 +1,27 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/features/backup/infra/backup_archive_codec.dart';
 
 void main() {
   const codec = BackupArchiveCodec();
+
+  late Directory tmp;
+  late Directory staged;
+  late String zipPath;
+
+  setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('backup-codec-');
+    staged = await Directory('${tmp.path}/staged').create();
+    zipPath = '${tmp.path}/bundle.zip';
+  });
+
+  tearDown(() async {
+    await tmp.delete(recursive: true);
+  });
 
   BackupManifest manifest({
     String format = kBackupFormat,
@@ -19,70 +35,86 @@ void main() {
     blobCount: 1,
   );
 
-  test('round-trips manifest, op lines, and blobs', () {
+  test('round-trips manifest, op lines, and blobs', () async {
     final opLines = ['{"a":1}', '{"b":2}'];
-    final blobs = {
-      'hash1': Uint8List.fromList([1, 2, 3, 4]),
-    };
+    final blobSource = '${tmp.path}/source-hash1';
+    File(blobSource).writeAsBytesSync([1, 2, 3, 4]);
 
-    final bytes = codec.encode(
+    codec.write(
+      zipPath,
       manifest: manifest(),
       opLines: opLines,
-      blobs: blobs,
+      blobs: [LogArchiveBlob(hash: 'hash1', path: blobSource)],
     );
-    final parsed = codec.decode(bytes);
+    final parsed = await codec.read(zipPath, blobDir: staged.path);
 
     expect(parsed.manifest.format, kBackupFormat);
     expect(parsed.manifest.version, kBackupVersion);
     expect(parsed.manifest.author, 'abcd1234');
     expect(parsed.opLines, opLines);
     expect(parsed.blobs.keys, ['hash1']);
-    expect(parsed.blobs['hash1'], [1, 2, 3, 4]);
+    expect(File(parsed.blobs['hash1']!).readAsBytesSync(), [1, 2, 3, 4]);
   });
 
-  test('round-trips an empty bundle (no ops, no blobs)', () {
-    final bytes = codec.encode(
+  test('round-trips an empty bundle (no ops, no blobs)', () async {
+    codec.write(
+      zipPath,
       manifest: manifest(),
       opLines: const [],
-      blobs: const {},
+      blobs: const [],
     );
-    final parsed = codec.decode(bytes);
+    final parsed = await codec.read(zipPath, blobDir: staged.path);
 
     expect(parsed.opLines, isEmpty);
     expect(parsed.blobs, isEmpty);
   });
 
-  test('decode rejects bytes that are not a zip', () {
-    expect(
-      () => codec.decode(Uint8List.fromList([1, 2, 3, 4, 5])),
+  test('read rejects bytes that are not a zip', () async {
+    File(zipPath).writeAsBytesSync([1, 2, 3, 4, 5]);
+
+    await expectLater(
+      codec.read(zipPath, blobDir: staged.path),
       throwsFormatException,
     );
   });
 
-  test('decode rejects a zip without a manifest', () {
+  test('read rejects a zip without a manifest', () async {
     final archive = Archive()..addFile(ArchiveFile.string('log.jsonl', 'x'));
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+    File(
+      zipPath,
+    ).writeAsBytesSync(Uint8List.fromList(ZipEncoder().encode(archive)));
 
-    expect(() => codec.decode(bytes), throwsFormatException);
+    await expectLater(
+      codec.read(zipPath, blobDir: staged.path),
+      throwsFormatException,
+    );
   });
 
-  test('decode rejects an unrecognized format', () {
-    final bytes = codec.encode(
+  test('read rejects an unrecognized format', () async {
+    codec.write(
+      zipPath,
       manifest: manifest(format: 'something-else'),
       opLines: const [],
-      blobs: const {},
+      blobs: const [],
     );
 
-    expect(() => codec.decode(bytes), throwsFormatException);
+    await expectLater(
+      codec.read(zipPath, blobDir: staged.path),
+      throwsFormatException,
+    );
   });
 
-  test('decode rejects a future bundle version', () {
-    final bytes = codec.encode(
+  test('read rejects a future bundle version', () async {
+    codec.write(
+      zipPath,
       manifest: manifest(version: kBackupVersion + 1),
       opLines: const [],
-      blobs: const {},
+      blobs: const [],
     );
 
-    expect(() => codec.decode(bytes), throwsFormatException);
+    await expectLater(
+      codec.read(zipPath, blobDir: staged.path),
+      throwsFormatException,
+    );
   });
 }

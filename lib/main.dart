@@ -160,6 +160,7 @@ void bootstrap(AppConfig config) {
   final backupImportRepository = SyncStoreBackupImportRepository(
     graph: graph,
     cipher: identityCipher,
+    scratch: scratch,
   );
 
   OnboardScope.setFactory(
