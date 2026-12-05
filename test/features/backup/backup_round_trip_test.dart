@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/features/backup/domain/backup_failure.dart';
 import 'package:knit/features/backup/domain/backup_models.dart';
 import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
@@ -24,19 +27,40 @@ SyncStoreBackupExportRepository exporter(AppGraph graph) =>
 SyncStoreBackupImportRepository importer(AppGraph graph) =>
     SyncStoreBackupImportRepository(graph: graph, cipher: testCipher);
 
-/// Plan [bytes] onto [graph] and merge them (the same-identity restore).
-Future<ImportSummary> mergeInto(AppGraph graph, Uint8List bytes) async {
+/// Plan the bundle file at [path] onto [graph] and merge it (the same-identity
+/// restore).
+Future<ImportSummary> mergeInto(AppGraph graph, String path) async {
   final repo = importer(graph);
-  final plan = (await repo.plan(bytes)).getOrThrow();
+  final plan = (await repo.plan(path)).getOrThrow();
   expect(plan.kind, RestoreKind.merge);
   return (await repo.merge(plan.bundle)).getOrThrow();
 }
+
+/// The staged blobs of a read bundle, as the codec's write takes them.
+List<LogArchiveBlob> _blobsOf(ParsedBackup parsed) => [
+  for (final entry in parsed.blobs.entries)
+    LogArchiveBlob(hash: entry.key, path: entry.value),
+];
 
 void main() {
   const colId = 'col-1';
   const cardId = 'card-1';
   const attId = 'att-1';
   final blobBytes = Uint8List.fromList([10, 20, 30, 40, 50]);
+
+  late Directory tmp;
+
+  setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('backup-round-trip-');
+  });
+
+  tearDown(() async {
+    await tmp.delete(recursive: true);
+  });
+
+  /// Read the bundle file at [path], its blobs staged under [tmp].
+  Future<ParsedBackup> readBackup(String path) =>
+      const BackupArchiveCodec().read(path, blobDir: tmp.path);
 
   /// A fresh in-memory graph (store + blob store), with identity provisioned.
   Future<AppGraph> emptyGraph({String identity = 'fake'}) async {
@@ -80,7 +104,7 @@ void main() {
     final archive = export.getOrThrow();
 
     final dst = await emptyGraph();
-    final summary = await mergeInto(dst, archive.bytes);
+    final summary = await mergeInto(dst, archive.path);
 
     // Three signed ops (collection, card, attachment), all applied; one blob.
     expect(summary.opsApplied, 3);
@@ -107,8 +131,8 @@ void main() {
     final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
 
     final dst = await emptyGraph();
-    await mergeInto(dst, archive.bytes);
-    final second = await mergeInto(dst, archive.bytes);
+    await mergeInto(dst, archive.path);
+    final second = await mergeInto(dst, archive.path);
 
     expect(second.opsApplied, 0);
     expect(second.opsDeduped, 3);
@@ -122,14 +146,19 @@ void main() {
 
       // Corrupt the blob bytes but keep its (now wrong) content-hash name.
       const codec = BackupArchiveCodec();
-      final parsed = codec.decode(archive.bytes);
-      final tampered = codec.encode(
+      final parsed = await codec.read(archive.path, blobDir: tmp.path);
+      final blobs = <LogArchiveBlob>[];
+      for (final e in parsed.blobs.entries) {
+        final path = '${tmp.path}/tampered-${e.key}';
+        File(path).writeAsBytesSync([...File(e.value).readAsBytesSync(), 99]);
+        blobs.add(LogArchiveBlob(hash: e.key, path: path));
+      }
+      final tampered = '${tmp.path}/tampered.zip';
+      codec.write(
+        tampered,
         manifest: parsed.manifest,
         opLines: parsed.opLines,
-        blobs: {
-          for (final e in parsed.blobs.entries)
-            e.key: Uint8List.fromList([...e.value, 99]),
-        },
+        blobs: blobs,
       );
 
       final dst = await emptyGraph();
@@ -141,14 +170,96 @@ void main() {
     },
   );
 
+  test('the export stores a jpeg as is and deflates a pdf', () async {
+    final photo = Uint8List.fromList(List.filled(64, 3));
+    final doc = Uint8List.fromList(List.filled(64, 5));
+    final photoHash = await sha256Hex(photo);
+    final docHash = await sha256Hex(doc);
+    final graph = await emptyGraph();
+    await graph.store.create(EntityType.attachment, 'att-jpeg', {
+      'kind': 'image',
+      'mime': 'image/jpeg',
+      'content_hash': photoHash,
+      'size': photo.length,
+      'name': null,
+    });
+    await graph.store.create(EntityType.attachment, 'att-pdf', {
+      'kind': 'file',
+      'mime': 'application/pdf',
+      'content_hash': docHash,
+      'size': doc.length,
+      'name': 'doc.pdf',
+    });
+    await graph.blobStore.put(photoHash, photo);
+    await graph.blobStore.put(docHash, doc);
+
+    final archive = (await exporter(graph).exportAll(passphrase)).getOrThrow();
+    final zip = ZipDecoder().decodeBytes(File(archive.path).readAsBytesSync());
+    final methods = {for (final file in zip.files) file.name: file.compression};
+    expect(methods['blobs/$photoHash'], CompressionType.none);
+    expect(methods['blobs/$docHash'], CompressionType.deflate);
+  });
+
   test('a non-archive input fails with BackupCorruptArchiveFailure', () async {
+    final junk = '${tmp.path}/junk.zip';
+    File(junk).writeAsBytesSync([1, 2, 3, 4, 5]);
+
     final dst = await emptyGraph();
-    final result = await importer(
-      dst,
-    ).plan(Uint8List.fromList([1, 2, 3, 4, 5]));
+    final result = await importer(dst).plan(junk);
 
     expect(result.isFailure, isTrue);
     expect(result.error, isA<BackupCorruptArchiveFailure>());
+  });
+
+  test('a refused backup leaves no staged blobs', () async {
+    // The blob is staged before the manifest's format is checked.
+    final blob = File('${tmp.path}/blob.src')..writeAsBytesSync(blobBytes);
+    final hash = await sha256Hex(blobBytes);
+    final foreign = '${tmp.path}/foreign.zip';
+    const BackupArchiveCodec().write(
+      foreign,
+      manifest: BackupManifest(
+        createdAtMs: 0,
+        author: 'x',
+        opCount: 0,
+        blobCount: 1,
+        format: 'not-knit',
+      ),
+      opLines: const [],
+      blobs: [LogArchiveBlob(hash: hash, path: blob.path)],
+    );
+
+    final staging = Directory('${tmp.path}/knit-backup-import');
+    final repo = SyncStoreBackupImportRepository(
+      graph: await emptyGraph(),
+      cipher: testCipher,
+      scratch: DirectoryScratchSpace(() async => tmp),
+    );
+    final result = await repo.plan(foreign);
+
+    expect(result.error, isA<BackupCorruptArchiveFailure>());
+    expect(staging.existsSync(), isFalse);
+  });
+
+  test("a deleted attachment's blob is left out", () async {
+    final src = await seededGraph();
+    final gone = Uint8List.fromList([7, 7, 7]);
+    final goneHash = await sha256Hex(gone);
+    await src.store.create(EntityType.attachment, 'att-gone', {
+      'kind': 'image',
+      'mime': 'image/png',
+      'content_hash': goneHash,
+      'size': gone.length,
+      'name': null,
+    });
+    await src.blobStore.put(goneHash, gone);
+    await src.store.delete(EntityType.attachment, 'att-gone');
+
+    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final blobs = (await readBackup(archive.path)).blobs;
+
+    expect(blobs.containsKey(goneHash), isFalse);
+    expect(blobs.keys, unorderedEquals([await sha256Hex(blobBytes)]));
   });
 
   group('the bundle carries the keypair', () {
@@ -156,7 +267,7 @@ void main() {
       final src = await seededGraph();
       final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
 
-      final sealed = const BackupArchiveCodec().decode(archive.bytes).identity!;
+      final sealed = (await readBackup(archive.path)).identity!;
       final keypair = await src.store.exportKeypair();
       expect(sealed.publicKeyHex, keypair.publicKeyHex);
       expect(sealed.cipherText, isNot(equals(keypair.secretKey)));
@@ -167,7 +278,7 @@ void main() {
       final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
 
       final dst = await emptyGraph(identity: 'other');
-      final plan = (await importer(dst).plan(archive.bytes)).getOrThrow();
+      final plan = (await importer(dst).plan(archive.path)).getOrThrow();
       expect(plan.kind, RestoreKind.replaceDevice);
     });
 
@@ -179,7 +290,7 @@ void main() {
       final dst = await emptyGraph(identity: 'other');
       await dst.store.create(EntityType.collection, 'mine', {'title': 'Old'});
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.bytes)).getOrThrow();
+      final plan = (await repo.plan(archive.path)).getOrThrow();
 
       final summary = (await repo.replaceDevice(
         plan.bundle,
@@ -206,7 +317,7 @@ void main() {
       final authorBefore = await dst.store.authorPubkey();
       await dst.store.create(EntityType.collection, 'mine', {'title': 'Old'});
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.bytes)).getOrThrow();
+      final plan = (await repo.plan(archive.path)).getOrThrow();
 
       final result = await repo.replaceDevice(plan.bundle, 'wrong horse');
 
@@ -224,7 +335,7 @@ void main() {
         ..bindBlobStore(InMemoryAttachmentBlobStore());
       await dst.store.open(provisionIdentity: false);
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.bytes)).getOrThrow();
+      final plan = (await repo.plan(archive.path)).getOrThrow();
       expect(plan.kind, RestoreKind.replaceDevice);
 
       (await repo.replaceDevice(plan.bundle, passphrase)).getOrThrow();
@@ -237,11 +348,13 @@ void main() {
       final src = await seededGraph();
       final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
       const codec = BackupArchiveCodec();
-      final parsed = codec.decode(archive.bytes);
-      final v1 = codec.encode(
+      final parsed = await readBackup(archive.path);
+      final v1 = '${tmp.path}/v1.zip';
+      codec.write(
+        v1,
         manifest: parsed.manifest,
         opLines: parsed.opLines,
-        blobs: parsed.blobs,
+        blobs: _blobsOf(parsed),
       );
 
       final dst = AppGraph()

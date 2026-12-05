@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -27,16 +28,20 @@ void main() {
   late SyncStore recipient;
   late AppGraph recipientGraph;
   late SyncStoreCollectionShareImportRepository importer;
+  late Directory tmp;
 
-  Future<Uint8List> exportFile({bool media = true}) async =>
-      (await SyncStoreCollectionShareExportRepository(
-        graph: senderGraph,
-      ).export('trip', includeMedia: media)).getOrThrow().bytes;
+  Future<String> exportPath({bool media = true}) async {
+    final file = (await SyncStoreCollectionShareExportRepository(
+      graph: senderGraph,
+    ).export('trip', includeMedia: media)).getOrThrow();
+    return file.path;
+  }
 
   final imageBytes = Uint8List.fromList([1, 2, 3]);
   late String imageHash;
 
   setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('share-import-');
     imageHash = await sha256Hex(imageBytes);
     sender = await device('mira');
     await seedTrip(sender, imageHash: imageHash);
@@ -50,9 +55,13 @@ void main() {
     importer = SyncStoreCollectionShareImportRepository(graph: recipientGraph);
   });
 
+  tearDown(() async {
+    await tmp.delete(recursive: true);
+  });
+
   group('SyncStoreCollectionShareImportRepository', () {
     test('plans a preview from the verified ops, then imports', () async {
-      final plan = (await importer.plan(await exportFile())).getOrThrow();
+      final plan = (await importer.plan(await exportPath())).getOrThrow();
       expect(plan.title, 'Trip to Kyoto');
       expect(plan.cardCount, 3);
       expect(plan.ownerNickname, 'mira');
@@ -80,11 +89,11 @@ void main() {
     test(
       'a newer file updates the copy; an older one changes nothing',
       () async {
-        final older = await exportFile(media: false);
+        final older = await exportPath(media: false);
         await importer.apply((await importer.plan(older)).getOrThrow());
 
         await sender.edit(EntityType.card, 'c1', {'text': 'c1 v2'});
-        final newer = await exportFile(media: false);
+        final newer = await exportPath(media: false);
         final update = (await importer.plan(newer)).getOrThrow();
         expect(update.isUpdate, isTrue);
         await importer.apply(update);
@@ -105,11 +114,11 @@ void main() {
       'a file without media leaves the blob out until one brings it',
       () async {
         await importer.apply(
-          (await importer.plan(await exportFile(media: false))).getOrThrow(),
+          (await importer.plan(await exportPath(media: false))).getOrThrow(),
         );
         expect(await recipientGraph.blobStore.exists(imageHash), isFalse);
         await importer.apply(
-          (await importer.plan(await exportFile())).getOrThrow(),
+          (await importer.plan(await exportPath())).getOrThrow(),
         );
         expect(await recipientGraph.blobStore.exists(imageHash), isTrue);
       },
@@ -117,7 +126,7 @@ void main() {
 
     test('your own file is a mini-restore', () async {
       final own = SyncStoreCollectionShareImportRepository(graph: senderGraph);
-      final plan = (await own.plan(await exportFile())).getOrThrow();
+      final plan = (await own.plan(await exportPath())).getOrThrow();
       expect(plan.isOwn, isTrue);
       expect(plan.isUpdate, isTrue);
       final result = (await own.apply(plan)).getOrThrow();
@@ -132,7 +141,7 @@ void main() {
         'kind': 'text',
         'text': 'mine',
       }, position: 'a0');
-      final failure = (await importer.plan(await exportFile())).error;
+      final failure = (await importer.plan(await exportPath())).error;
       expect(failure, isA<CollectionShareRejectedFailure>());
       expect(
         (failure! as CollectionShareRejectedFailure).reason,
@@ -145,7 +154,10 @@ void main() {
     });
 
     test('a tampered payload fails its signature', () async {
-      final bundle = const CollectionShareCodec().decode(await exportFile());
+      final bundle = await const CollectionShareCodec().read(
+        await exportPath(),
+        blobDir: tmp.path,
+      );
       final forged = [
         for (final op in bundle.ops)
           op.entityId == 'c2'
@@ -158,14 +170,14 @@ void main() {
                 })
               : op,
       ];
-      final bytes = const CollectionShareCodec().encode(
-        CollectionShareBundle(
-          manifest: bundle.manifest,
-          ops: forged,
-          blobs: const {},
-        ),
+      final path = '${tmp.path}/forged.knitc';
+      const CollectionShareCodec().write(
+        path,
+        manifest: bundle.manifest,
+        ops: forged,
+        blobs: const [],
       );
-      final failure = (await importer.plan(bytes)).error;
+      final failure = (await importer.plan(path)).error;
       expect(
         (failure! as CollectionShareRejectedFailure).reason,
         ShareRejection.badSignature,
@@ -173,25 +185,53 @@ void main() {
     });
 
     test('junk is corrupt', () async {
+      final junk = '${tmp.path}/junk.knitc';
+      File(junk).writeAsBytesSync([1, 2, 3]);
       expect(
-        (await importer.plan(Uint8List.fromList([1, 2, 3]))).error,
+        (await importer.plan(junk)).error,
         isA<CollectionShareCorruptFailure>(),
       );
     });
 
+    test('a refused file leaves no staged blobs', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+
+      // A file that plans fine keeps its image blob staged until apply.
+      (await staged.plan(await exportPath())).getOrThrow();
+      expect(File('${staging.path}/$imageHash').existsSync(), isTrue);
+
+      // Kai already has a card with id c1 (his own), so the file is refused
+      // and its staged image goes with it.
+      await recipient.create(EntityType.collection, 'kai-col', {'title': 'K'});
+      await recipient.create(EntityType.card, 'c1', {
+        'collection_id': 'kai-col',
+        'kind': 'text',
+        'text': 'mine',
+      }, position: 'a0');
+      final refused = await staged.plan(await exportPath());
+      expect(refused.error, isA<CollectionShareRejectedFailure>());
+      expect(staging.existsSync(), isFalse);
+    });
+
     test('a blob whose bytes do not match its hash is skipped', () async {
-      final bundle = const CollectionShareCodec().decode(await exportFile());
-      final bytes = const CollectionShareCodec().encode(
-        CollectionShareBundle(
-          manifest: bundle.manifest,
-          ops: bundle.ops,
-          blobs: {
-            imageHash: Uint8List.fromList([9]),
-          },
-        ),
+      final bundle = await const CollectionShareCodec().read(
+        await exportPath(),
+        blobDir: tmp.path,
+      );
+      final other = File('${tmp.path}/other.src')..writeAsBytesSync([9]);
+      final path = '${tmp.path}/tampered.knitc';
+      const CollectionShareCodec().write(
+        path,
+        manifest: bundle.manifest,
+        ops: bundle.ops,
+        blobs: [LogArchiveBlob(hash: imageHash, path: other.path)],
       );
       final result = (await importer.apply(
-        (await importer.plan(bytes)).getOrThrow(),
+        (await importer.plan(path)).getOrThrow(),
       )).getOrThrow();
       expect(result.blobsRestored, 0);
       expect(await recipientGraph.blobStore.exists(imageHash), isFalse);
@@ -208,9 +248,6 @@ void main() {
           sourcePort: source,
           collectionRouteArgs: routeArgs,
           timelineChannel: channel,
-          readFile: (path) async => path == 'trip.knitc'
-              ? exportFile()
-              : throw StateError('no such file'),
           logger: Logger('test'),
         );
 
@@ -227,7 +264,7 @@ void main() {
     });
 
     test('pick → preview → confirm opens the collection', () async {
-      source.bytes = await exportFile();
+      source.path = await exportPath();
       final c = controller();
       expect(await c.pick(), isTrue);
       expect(c.state.status, ShareImportStatus.ready);
@@ -241,7 +278,7 @@ void main() {
 
     test('an opened file is read from its path', () async {
       final c = controller();
-      await c.open('trip.knitc');
+      await c.open(await exportPath());
       expect(c.state.status, ShareImportStatus.ready);
 
       final missing = controller();
@@ -252,7 +289,7 @@ void main() {
 
     test('a refused file says so and cannot be confirmed', () async {
       await recipient.create(EntityType.collection, 'trip', {'title': 'Mine'});
-      source.bytes = await exportFile();
+      source.path = await exportPath();
       final c = controller();
       await c.pick();
       expect(c.state.problem, ShareImportProblem.refused);

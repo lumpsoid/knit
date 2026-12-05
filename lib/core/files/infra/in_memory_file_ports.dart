@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:result_dart/result_dart.dart';
 
@@ -15,22 +13,20 @@ class RecordingFileDeliveryPort implements FileDeliveryPort {
   }
 }
 
-/// In-memory [FileSourcePort] for tests/dev — returns preset [bytes] (or
+/// In-memory [FileSourcePort] for tests/dev — returns a preset [path] (or
 /// `null` to simulate a cancel) instead of opening the file picker.
 class StubFileSourcePort implements FileSourcePort {
-  StubFileSourcePort([this.bytes]);
+  StubFileSourcePort([this.path]);
 
-  Uint8List? bytes;
+  String? path;
 
   /// The extensions of the last [pick].
   List<String>? lastExtensions;
 
   @override
-  Future<Result<Uint8List?, FileFailure>> pick({
-    List<String>? extensions,
-  }) async {
+  Future<Result<String?, FileFailure>> pick({List<String>? extensions}) async {
     lastExtensions = extensions;
-    return Ok<Uint8List?, FileFailure>(bytes);
+    return Ok<String?, FileFailure>(path);
   }
 }
 

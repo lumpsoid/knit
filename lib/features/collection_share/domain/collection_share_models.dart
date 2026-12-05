@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:knit/sync/sync.dart';
 
 /// The share file's format tag, version, extension and mime
@@ -124,18 +122,26 @@ class CollectionShareEntry {
   };
 }
 
-/// A decoded share file: its [manifest], the signed [ops] verbatim and the
-/// attachment [blobs] by content hash (empty without media).
+/// A read share file: its [manifest], the signed [ops] verbatim and the
+/// attachment [blobs] by content hash, each staged as a file (empty without
+/// media). A blob whose bytes do not hash to its name is in
+/// [mismatchedBlobs]; it is not to be stored.
 class CollectionShareBundle {
   const CollectionShareBundle({
     required this.manifest,
     required this.ops,
     required this.blobs,
+    this.mismatchedBlobs = const {},
   });
 
   final CollectionShareManifest manifest;
   final List<PersistedOp> ops;
-  final Map<String, Uint8List> blobs;
+
+  /// content hash → the staged file holding its bytes.
+  final Map<String, String> blobs;
+
+  /// Hashes in [blobs] whose bytes do not hash to their name.
+  final Set<String> mismatchedBlobs;
 }
 
 /// A file's size before sending: the ops alone, and the attachment bytes

@@ -3,8 +3,8 @@ import 'package:result_dart/result_dart.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// [FileDeliveryPort] over `package:share_plus` — the one place the
-/// system-share dependency lives. Hands the bytes to the OS share sheet as an
-/// in-memory file.
+/// system-share dependency lives. Hands the finished file on disk to the OS
+/// share sheet.
 class SharePlusFileDeliveryPort implements FileDeliveryPort {
   const SharePlusFileDeliveryPort();
 
@@ -14,14 +14,10 @@ class SharePlusFileDeliveryPort implements FileDeliveryPort {
       await SharePlus.instance.share(
         ShareParams(
           files: [
-            XFile.fromData(
-              file.bytes,
-              mimeType: file.mimeType,
-              name: file.fileName,
-            ),
+            XFile(file.path, mimeType: file.mimeType, name: file.fileName),
           ],
-          // Some platforms ignore XFile.name for in-memory data; the override
-          // guarantees the name reaches the sheet.
+          // Some platforms ignore XFile.name; the override guarantees the name
+          // reaches the sheet.
           fileNameOverrides: [file.fileName],
         ),
       );

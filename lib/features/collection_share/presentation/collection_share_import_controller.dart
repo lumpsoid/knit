@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection_share/domain/collection_share_failure.dart';
@@ -20,20 +17,17 @@ class CollectionShareImportController {
     required FileSourcePort sourcePort,
     required CollectionRouteArgsWriter collectionRouteArgs,
     required TimelineChannelEmitter timelineChannel,
-    Future<Uint8List> Function(String path)? readFile,
     Logger? logger,
   }) : _import = importRepository,
        _source = sourcePort,
        _collectionRouteArgs = collectionRouteArgs,
        _timelineChannel = timelineChannel,
-       _readFile = readFile ?? ((path) => File(path).readAsBytes()),
        _log = logger ?? Logger('knit.collection_share');
 
   final CollectionShareImportRepository _import;
   final FileSourcePort _source;
   final CollectionRouteArgsWriter _collectionRouteArgs;
   final TimelineChannelEmitter _timelineChannel;
-  final Future<Uint8List> Function(String path) _readFile;
   final Logger _log;
 
   final CollectionShareImportState state = CollectionShareImportState();
@@ -57,25 +51,12 @@ class CollectionShareImportController {
   }
 
   /// Read the file another app handed over at [path].
-  Future<void> open(String path) async {
-    state.startReading();
-    final Uint8List bytes;
-    try {
-      bytes = await _readFile(path);
-    } catch (e, st) {
-      _fail(
-        CollectionShareCorruptFailure(e, st),
-        'reading the share file failed',
-      );
-      return;
-    }
-    await read(bytes);
-  }
+  Future<void> open(String path) => read(path);
 
-  /// Validate [bytes] into a preview.
-  Future<void> read(Uint8List bytes) async {
+  /// Validate the file at [path] into a preview.
+  Future<void> read(String path) async {
     state.startReading();
-    (await _import.plan(bytes)).fold(
+    (await _import.plan(path)).fold(
       state.showPlan,
       (failure) => _fail(failure, 'the share file was not accepted'),
     );

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 /// The outcome of restoring a bundle — surfaced to the user so a partial or
 /// already-applied restore is honest rather than silent.
 ///
@@ -79,6 +77,7 @@ class BackupBundle {
     required this.identity,
     required this.opLines,
     required this.blobs,
+    this.mismatchedBlobs = const {},
   });
 
   /// The public key of the device that made the bundle.
@@ -89,8 +88,11 @@ class BackupBundle {
   /// One signed `change_log` row per line, verbatim.
   final List<String> opLines;
 
-  /// Attachment bytes by content hash.
-  final Map<String, Uint8List> blobs;
+  /// `content_hash` -> a staged file holding the blob's bytes.
+  final Map<String, String> blobs;
+
+  /// Hashes in [blobs] whose staged bytes do not match their name.
+  final Set<String> mismatchedBlobs;
 }
 
 /// How a bundle restores onto this device — decided by [RestorePolicy].

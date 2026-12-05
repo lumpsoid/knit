@@ -1,8 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:knit/app/app_graph.dart';
-import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/files/domain/domain.dart';
+import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/features/collection_share/domain/collection_share_failure.dart';
 import 'package:knit/features/collection_share/domain/collection_share_import_policy.dart';
 import 'package:knit/features/collection_share/domain/collection_share_import_repository.dart';
@@ -14,8 +16,9 @@ import 'package:result_dart/result_dart.dart';
 /// [CollectionShareImportRepository] over the graph's [SyncStore] and blob
 /// store. Every op goes through [SyncStore.applyRemote] (dedup → verify →
 /// skew → one-txn merge), recorded `remote/acked`, so the sync indicator
-/// never counts an import. The blobs are re-hashed and only stored when they
-/// match their name.
+/// never counts an import. The file is read on a background isolate, its
+/// blobs staged as files in the [ScratchSpace]; a blob is stored only when
+/// its bytes match its name.
 class SyncStoreCollectionShareImportRepository
     implements CollectionShareImportRepository {
   SyncStoreCollectionShareImportRepository({
@@ -23,26 +26,41 @@ class SyncStoreCollectionShareImportRepository
     CollectionShareCodec codec = const CollectionShareCodec(),
     CollectionShareImportPolicy policy = const CollectionShareImportPolicy(),
     DateTime Function() now = DateTime.now,
+    ScratchSpace? scratch,
   }) : _graph = graph,
        _codec = codec,
        _policy = policy,
-       _now = now;
+       _now = now,
+       _scratch = scratch ?? DirectoryScratchSpace.systemTemp();
 
   final AppGraph _graph;
   final CollectionShareCodec _codec;
   final CollectionShareImportPolicy _policy;
   final DateTime Function() _now;
+  final ScratchSpace _scratch;
 
   @override
   Future<Result<CollectionShareImportPlan, CollectionShareFailure>> plan(
-    Uint8List bytes,
+    String path,
   ) async {
+    // Our own temp space failing is not a fault in the file.
+    final String dir;
+    try {
+      dir = await _scratch.fresh('share-import');
+    } catch (e, st) {
+      return Failure(CollectionShareImportFailure(e, st));
+    }
+
     final CollectionShareBundle bundle;
     try {
-      bundle = _codec.decode(bytes);
+      bundle = await _readShare(_codec, path, dir);
     } on NewerShareVersionException catch (e, st) {
+      await _dropStaged(dir);
       return Failure(CollectionShareNewerVersionFailure(e, st));
-    } on FormatException catch (e, st) {
+    } catch (e, st) {
+      // Any error reading the file makes it unusable, whatever its type: not
+      // a Knit collection (a FormatException), missing, or a disk error.
+      await _dropStaged(dir);
       return Failure(CollectionShareCorruptFailure(e, st));
     }
 
@@ -78,6 +96,7 @@ class SyncStoreCollectionShareImportRepository
         localCreatedBy: localCreatedBy,
       );
       if (rejection != null) {
+        await _dropStaged(dir);
         return Failure(
           CollectionShareRejectedFailure(
             rejection,
@@ -109,6 +128,7 @@ class SyncStoreCollectionShareImportRepository
         ),
       );
     } catch (e, st) {
+      await _dropStaged(dir);
       return Failure(CollectionShareImportFailure(e, st));
     }
   }
@@ -120,10 +140,13 @@ class SyncStoreCollectionShareImportRepository
     try {
       // Blobs first, so a card's bytes are there once its op lands.
       var blobsRestored = 0;
-      for (final MapEntry(key: hash, value: bytes)
+      for (final MapEntry(key: hash, value: path)
           in plan.bundle.blobs.entries) {
-        if (await sha256Hex(bytes) != hash) continue;
-        await _graph.blobStore.put(hash, bytes);
+        if (plan.bundle.mismatchedBlobs.contains(hash)) {
+          await _discard(path);
+          continue;
+        }
+        await _graph.blobStore.putFile(hash, path);
         blobsRestored++;
       }
 
@@ -155,4 +178,33 @@ class SyncStoreCollectionShareImportRepository
       return Failure(CollectionShareImportFailure(e, st));
     }
   }
+
+  /// Drops a staged file the import will not use. Best effort: the next
+  /// import clears the scratch space anyway.
+  static Future<void> _discard(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Left in the scratch space; the next import clears it.
+    }
+  }
+
+  /// Deletes the staging directory of a file that was refused or failed to
+  /// plan, so its blobs do not linger until the next import. Best effort.
+  static Future<void> _dropStaged(String dir) async {
+    try {
+      await Directory(dir).delete(recursive: true);
+    } on FileSystemException {
+      // Left in the scratch space; the next import clears it.
+    }
+  }
 }
+
+/// Reads the share at [path] on a background isolate, its blobs staged in
+/// [blobDir]. Top-level, so the closure captures only these parameters, never
+/// the repository or graph.
+Future<CollectionShareBundle> _readShare(
+  CollectionShareCodec codec,
+  String path,
+  String blobDir,
+) => Isolate.run(() => codec.read(path, blobDir: blobDir));

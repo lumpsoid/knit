@@ -108,6 +108,22 @@ class ShareSetSelector {
   }
 }
 
+/// One attachment blob a share ships: its size (null when the record carries
+/// none) and mime (for the zip's compression choice).
+class ShareMedia {
+  const ShareMedia({this.size, this.mime});
+
+  final int? size;
+  final String? mime;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShareMedia && other.size == size && other.mime == mime;
+
+  @override
+  int get hashCode => Object.hash(size, mime);
+}
+
 /// One collection's share, ready to package: the winning signed [ops]
 /// (collection, cards, links, attachments and the authors' profiles) plus what
 /// the export sheet and manifest show. With linked collections bundled, the
@@ -131,9 +147,8 @@ class ShareSet {
   /// The signed ops, verbatim, in `seq` order.
   final List<PersistedOp> ops;
 
-  /// The live attachments' bytes to ship: `content_hash` → size in bytes
-  /// (null when the attachment record carries none).
-  final Map<String, int?> media;
+  /// The live attachments' blobs to ship: `content_hash` → its [ShareMedia].
+  final Map<String, ShareMedia> media;
 
   /// Where the collection's links point outside it.
   final ShareReach reach;

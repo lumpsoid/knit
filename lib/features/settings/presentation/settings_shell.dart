@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
@@ -190,8 +188,9 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
   Future<void> _runImport(void Function(SettingsAction) dispatch) async {
     final picked = await _source.pick(extensions: const ['zip']);
     switch (picked) {
-      case Ok(value: final bytes):
-        if (bytes != null) await _planRestore(bytes, dispatch);
+      case Ok(value: final path):
+        if (path == null) break;
+        await _planRestore(path, dispatch);
       case Failure(:final error):
         _log.severe('Backup pick failed', error.error, error.stackTrace);
         _importFailed();
@@ -200,10 +199,10 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
   }
 
   Future<void> _planRestore(
-    Uint8List bytes,
+    String path,
     void Function(SettingsAction) dispatch,
   ) async {
-    final planned = await _import.plan(bytes);
+    final planned = await _import.plan(path);
     switch (planned) {
       case Ok(value: RestorePlan(:final bundle, :final kind)):
         switch (kind) {

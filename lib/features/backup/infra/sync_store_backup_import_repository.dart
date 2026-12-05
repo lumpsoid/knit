@@ -1,10 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/device_eraser.dart';
-import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/files/domain/domain.dart';
+import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/features/backup/domain/backup_failure.dart';
 import 'package:knit/features/backup/domain/backup_import_repository.dart';
 import 'package:knit/features/backup/domain/backup_models.dart';
@@ -29,6 +31,10 @@ import 'package:knit/sync/sync.dart';
 /// Note (§6.6): `applyRemote` records every op as `origin: remote, acked: true`,
 /// so after restoring your own backup the pending-sync count reads zero — correct
 /// for a restore (typically onto a fresh device).
+///
+/// The zip is read on a background isolate, each blob staged as a file in the
+/// [ScratchSpace], so a restore never holds the media in memory. The replay
+/// moves each staged file into the blob store.
 class SyncStoreBackupImportRepository implements BackupImportRepository {
   SyncStoreBackupImportRepository({
     required AppGraph graph,
@@ -36,12 +42,14 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
     BackupArchiveCodec codec = const BackupArchiveCodec(),
     RestorePolicy policy = const RestorePolicy(),
     DateTime Function() now = DateTime.now,
+    ScratchSpace? scratch,
   }) : _graph = graph,
        _eraser = DeviceEraser(graph: graph),
        _cipher = cipher,
        _codec = codec,
        _policy = policy,
-       _now = now;
+       _now = now,
+       _scratch = scratch ?? DirectoryScratchSpace.systemTemp();
 
   final AppGraph _graph;
   final DeviceEraser _eraser;
@@ -49,14 +57,21 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
   final BackupArchiveCodec _codec;
   final RestorePolicy _policy;
   final DateTime Function() _now;
+  final ScratchSpace _scratch;
 
   @override
-  Future<Result<RestorePlan, BackupFailure>> plan(Uint8List bytes) async {
+  Future<Result<RestorePlan, BackupFailure>> plan(String path) async {
+    String? dir;
     final BackupBundle bundle;
     try {
-      bundle = _codec.decode(bytes).toBundle();
+      dir = await _scratch.fresh('backup-import');
+      bundle = (await _readBackup(_codec, path, dir)).toBundle();
     } on FormatException catch (e, st) {
+      await _dropStaged(dir);
       return Failure(BackupCorruptArchiveFailure(e, st));
+    } catch (e, st) {
+      await _dropStaged(dir);
+      return Failure(BackupImportFailure(e, st));
     }
     try {
       final store = _graph.store;
@@ -70,6 +85,7 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
         ),
       );
     } catch (e, st) {
+      await _dropStaged(dir);
       return Failure(BackupImportFailure(e, st));
     }
   }
@@ -119,12 +135,12 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
     var blobsRestored = 0;
     var blobsMismatched = 0;
     for (final entry in bundle.blobs.entries) {
-      final actual = await sha256Hex(entry.value);
-      if (actual != entry.key) {
+      if (bundle.mismatchedBlobs.contains(entry.key)) {
         blobsMismatched++;
+        await _discard(entry.value);
         continue;
       }
-      await _graph.blobStore.put(entry.key, entry.value);
+      await _graph.blobStore.putFile(entry.key, entry.value);
       blobsRestored++;
     }
 
@@ -156,4 +172,34 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
       blobsMismatched: blobsMismatched,
     );
   }
+
+  /// Drops a staged file the replay will not use. Best effort: the next import
+  /// clears the scratch space anyway.
+  static Future<void> _discard(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Left in the scratch space; the next import clears it.
+    }
+  }
+
+  /// Deletes the staging directory of a bundle that failed to plan, so its
+  /// blobs do not linger until the next import. Best effort.
+  static Future<void> _dropStaged(String? dir) async {
+    if (dir == null) return;
+    try {
+      await Directory(dir).delete(recursive: true);
+    } on FileSystemException {
+      // Left in the scratch space; the next import clears it.
+    }
+  }
 }
+
+/// Reads the bundle at [path] on a background isolate, its blobs staged in
+/// [blobDir]. Top-level, so the closure captures only these parameters, never
+/// the repository or graph.
+Future<ParsedBackup> _readBackup(
+  BackupArchiveCodec codec,
+  String path,
+  String blobDir,
+) => Isolate.run(() => codec.read(path, blobDir: blobDir));

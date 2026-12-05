@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
@@ -44,8 +42,9 @@ final _cipher = Argon2IdentityKeyCipher(
 
 const _passphrase = 'correct horse';
 
-/// A seeded graph under another identity, exported as a backup bundle.
-Future<List<int>> _otherIdentityBackup() async {
+/// A seeded graph under another identity, exported as a backup file. Returns
+/// the file's path.
+Future<String> _otherIdentityBackup() async {
   final other = AppGraph()
     ..bindStore(SyncStore.inMemory(signer: FakeSigner(identitySeed: 'other')))
     ..bindBlobStore(InMemoryAttachmentBlobStore());
@@ -57,7 +56,7 @@ Future<List<int>> _otherIdentityBackup() async {
     graph: other,
     cipher: _cipher,
   ).exportAll(_passphrase);
-  return archive.getOrThrow().bytes;
+  return archive.getOrThrow().path;
 }
 
 void main() {
@@ -162,7 +161,7 @@ void main() {
   });
 
   test('a cancelled import pick stays silent but still finishes', () async {
-    source.bytes = null; // user cancelled the picker
+    source.path = null; // user cancelled the picker
 
     await shell.run(
       const RunDataActionEffect(DataAction.importData),
@@ -228,7 +227,7 @@ void main() {
 
   group('import of another identity\'s backup', () {
     test('holds the bundle and asks to replace the device', () async {
-      source.bytes = Uint8List.fromList(await _otherIdentityBackup());
+      source.path = await _otherIdentityBackup();
 
       await shell.run(
         const RunDataActionEffect(DataAction.importData),
@@ -244,7 +243,7 @@ void main() {
     });
 
     test('a wrong passphrase asks again and keeps the device', () async {
-      source.bytes = Uint8List.fromList(await _otherIdentityBackup());
+      source.path = await _otherIdentityBackup();
       await shell.run(
         const RunDataActionEffect(DataAction.importData),
         dispatch: dispatched.add,
@@ -271,7 +270,7 @@ void main() {
     });
 
     test('the right passphrase replaces the device', () async {
-      source.bytes = Uint8List.fromList(await _otherIdentityBackup());
+      source.path = await _otherIdentityBackup();
       await shell.run(
         const RunDataActionEffect(DataAction.importData),
         dispatch: dispatched.add,

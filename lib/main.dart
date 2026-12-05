@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:logging/logging.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
 import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
@@ -150,12 +152,21 @@ void bootstrap(AppConfig config) {
   // Downstream features (fcis.md §6.8 wiring): the Scope factories capture the
   // graph and read its store lazily — only ever after init completes, which the
   // destination resolver guarantees.
+  // The temp files the backup and collection-share exports write before they
+  // are shared or saved: one scratch space for both.
+  final scratch = DirectoryScratchSpace(getTemporaryDirectory);
+  // Saving an export: on Android the native streaming save (the system dialog
+  // and a chunked copy); desktop's file picker copies the finished file.
+  final FileSavePort savePort = Platform.isAndroid
+      ? MethodChannelFileSavePort()
+      : const FilePickerFileSavePort();
   // A backup bundle carries the keypair sealed under a passphrase (§5): one
   // cipher for the export (Settings) and both restores (Settings, onboarding).
   final identityCipher = Argon2IdentityKeyCipher();
   final backupImportRepository = SyncStoreBackupImportRepository(
     graph: graph,
     cipher: identityCipher,
+    scratch: scratch,
   );
 
   OnboardScope.setFactory(
@@ -219,10 +230,11 @@ void bootstrap(AppConfig config) {
       backupExportRepository: SyncStoreBackupExportRepository(
         graph: graph,
         cipher: identityCipher,
+        scratch: scratch,
       ),
       backupImportRepository: backupImportRepository,
       backupDeliveryPort: const SharePlusFileDeliveryPort(),
-      backupSavePort: const FilePickerFileSavePort(),
+      backupSavePort: savePort,
       backupSourcePort: const FilePickerFileSourcePort(),
       // A restore or wipe changes the home feed — emit into the Timeline channel.
       timelineChannel: timelineChannel,
@@ -439,9 +451,12 @@ void bootstrap(AppConfig config) {
   CollectionScope.setShareExportFactory(
     (collectionId) => CollectionShareExportController(
       collectionId: collectionId,
-      exportRepository: SyncStoreCollectionShareExportRepository(graph: graph),
+      exportRepository: SyncStoreCollectionShareExportRepository(
+        graph: graph,
+        scratch: scratch,
+      ),
       deliveryPort: const SharePlusFileDeliveryPort(),
-      savePort: const FilePickerFileSavePort(),
+      savePort: savePort,
     ),
   );
   // An imported collection's ⋮ sheet: Save a copy (§10.5 fork) and Remove
@@ -509,7 +524,10 @@ void bootstrap(AppConfig config) {
   // preview it, apply its signed ops, refresh home and open the collection.
   CollectionShareScope.setImportFactory(
     () => CollectionShareImportController(
-      importRepository: SyncStoreCollectionShareImportRepository(graph: graph),
+      importRepository: SyncStoreCollectionShareImportRepository(
+        graph: graph,
+        scratch: scratch,
+      ),
       sourcePort: const FilePickerFileSourcePort(),
       collectionRouteArgs: routeArgs,
       timelineChannel: timelineChannel,

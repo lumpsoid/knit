@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:knit/core/files/infra/log_archive.dart';
 import 'package:knit/features/backup/domain/backup_models.dart';
@@ -59,14 +58,20 @@ class ParsedBackup {
     required this.opLines,
     required this.blobs,
     this.identity,
+    this.mismatchedBlobs = const {},
   });
 
   final BackupManifest manifest;
   final List<String> opLines;
-  final Map<String, Uint8List> blobs;
+
+  /// `content_hash` -> the staged file holding its bytes.
+  final Map<String, String> blobs;
 
   /// The sealed keypair; null in a v1 bundle.
   final SealedIdentity? identity;
+
+  /// Hashes in [blobs] whose bytes do not hash to their name.
+  final Set<String> mismatchedBlobs;
 
   BackupBundle toBundle() => BackupBundle(
     author: manifest.author,
@@ -74,6 +79,7 @@ class ParsedBackup {
     identity: identity,
     opLines: opLines,
     blobs: blobs,
+    mismatchedBlobs: mismatchedBlobs,
   );
 }
 
@@ -83,28 +89,35 @@ class ParsedBackup {
 class BackupArchiveCodec {
   const BackupArchiveCodec();
 
-  Uint8List encode({
+  /// Stream the bundle to [zipPath], blobs from their files (see
+  /// [LogArchive.write]).
+  void write(
+    String zipPath, {
     required BackupManifest manifest,
     required List<String> opLines,
-    required Map<String, Uint8List> blobs,
+    required List<LogArchiveBlob> blobs,
     SealedIdentity? identity,
-  }) => LogArchive.encode(
-    LogArchiveEntries(
-      manifest: manifest.toJson(),
-      opLines: opLines,
-      blobs: blobs,
-      extras: {
-        if (identity != null)
-          _identityEntry: jsonEncode(_identityToJson(identity)),
-      },
-    ),
+  }) => LogArchive.write(
+    zipPath,
+    manifest: manifest.toJson(),
+    opLines: opLines,
+    extras: {
+      if (identity != null)
+        _identityEntry: jsonEncode(_identityToJson(identity)),
+    },
+    blobs: blobs,
   );
 
-  /// Decode a bundle. Throws [FormatException] when the bytes are not a valid
+  /// Read a bundle from [zipPath], each blob staged as a file in [blobDir] (see
+  /// [LogArchive.read]). Throws [FormatException] when the file is not a valid
   /// zip, the manifest is missing, or the format/version is incompatible — the
   /// repository maps that to a `BackupCorruptArchiveFailure`.
-  ParsedBackup decode(Uint8List zip) {
-    final entries = LogArchive.decode(zip, extras: const {_identityEntry});
+  Future<ParsedBackup> read(String zipPath, {required String blobDir}) async {
+    final entries = await LogArchive.read(
+      zipPath,
+      extras: const {_identityEntry},
+      blobDir: blobDir,
+    );
     final manifest = BackupManifest.fromJson(entries.manifest);
     if (manifest.format != kBackupFormat) {
       throw FormatException('unrecognized backup format: "${manifest.format}"');
@@ -123,6 +136,7 @@ class BackupArchiveCodec {
       opLines: entries.opLines,
       blobs: entries.blobs,
       identity: identity,
+      mismatchedBlobs: entries.mismatchedBlobs,
     );
   }
 

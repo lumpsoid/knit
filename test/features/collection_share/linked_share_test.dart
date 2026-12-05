@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,8 +30,10 @@ void main() {
 
   late SyncStore sender;
   late AppGraph senderGraph;
+  late Directory tmp;
 
   setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('linked-share-');
     // Kai's own collection, imported by Mira: she may link to it, but never
     // bundle it.
     final kai = await device('kai');
@@ -49,6 +52,10 @@ void main() {
     await seedIndex(sender, foreignId: 'kai-col');
     senderGraph = graphOf(sender);
     await senderGraph.blobStore.put('h-1', Uint8List.fromList([7, 8, 9]));
+  });
+
+  tearDown(() async {
+    await tmp.delete(recursive: true);
   });
 
   group('ShareReach', () {
@@ -130,7 +137,14 @@ void main() {
         includeLinked: true,
       );
       expect(bundle.manifest.version, kCollectionShareVersion);
-      final decoded = codec.decode(codec.encode(bundle));
+      final path = '${tmp.path}/linked.knitc';
+      codec.write(
+        path,
+        manifest: bundle.manifest,
+        ops: bundle.ops,
+        blobs: const [],
+      );
+      final decoded = await codec.read(path, blobDir: tmp.path);
       expect(decoded.manifest.toJson(), bundle.manifest.toJson());
       expect(decoded.manifest.included.map((e) => e.collectionId), [
         'trip',
@@ -149,25 +163,24 @@ void main() {
     test('an old version-1 file still imports unchanged', () async {
       final set = await sender.shareSet('trip');
       // Exactly what the first `.knitc` release wrote.
-      final bytes = LogArchive.encode(
-        LogArchiveEntries(
-          manifest: {
-            'format': 'knit-collection',
-            'version': 1,
-            'createdAtMs': 2000,
-            'collectionId': 'trip',
-            'owner': await sender.authorPubkey(),
-            'title': 'Trip to Kyoto',
-            'cardCount': 3,
-            'opCount': set.ops.length,
-            'blobCount': 0,
-            'mediaIncluded': false,
-          },
-          opLines: [for (final op in set.ops) jsonEncode(op.toDb())],
-          blobs: const {},
-        ),
+      final path = '${tmp.path}/v1.knitc';
+      LogArchive.write(
+        path,
+        manifest: {
+          'format': 'knit-collection',
+          'version': 1,
+          'createdAtMs': 2000,
+          'collectionId': 'trip',
+          'owner': await sender.authorPubkey(),
+          'title': 'Trip to Kyoto',
+          'cardCount': 3,
+          'opCount': set.ops.length,
+          'blobCount': 0,
+          'mediaIncluded': false,
+        },
+        opLines: [for (final op in set.ops) jsonEncode(op.toDb())],
       );
-      final decoded = codec.decode(bytes);
+      final decoded = await codec.read(path, blobDir: tmp.path);
       expect(decoded.manifest.version, 1);
       expect(decoded.manifest.included, isEmpty);
 
@@ -175,7 +188,7 @@ void main() {
       final importer = SyncStoreCollectionShareImportRepository(
         graph: graphOf(recipient),
       );
-      final plan = (await importer.plan(bytes)).getOrThrow();
+      final plan = (await importer.plan(path)).getOrThrow();
       expect(plan.linkedCollectionCount, 0);
       await importer.apply(plan);
       expect((await recipient.feed('trip')).map((c) => c.id), [
@@ -298,12 +311,14 @@ void main() {
     late SyncStore recipient;
     late SyncStoreCollectionShareImportRepository importer;
 
-    Future<Uint8List> exportIndex({bool linked = true}) async =>
-        (await SyncStoreCollectionShareExportRepository(
-              graph: senderGraph,
-            ).export('index', includeMedia: true, includeLinked: linked))
-            .getOrThrow()
-            .bytes;
+    Future<String> exportIndexPath({bool linked = true}) async {
+      final file =
+          (await SyncStoreCollectionShareExportRepository(
+                graph: senderGraph,
+              ).export('index', includeMedia: true, includeLinked: linked))
+              .getOrThrow();
+      return file.path;
+    }
 
     setUp(() async {
       recipient = await device('zoe');
@@ -316,7 +331,7 @@ void main() {
       'applies every collection, read-only, and opens the primary',
       () async {
         final routeArgs = InMemoryCollectionRouteArgsStore();
-        final source = StubFileSourcePort()..bytes = await exportIndex();
+        final source = StubFileSourcePort(await exportIndexPath());
         final controller = CollectionShareImportController(
           importRepository: importer,
           sourcePort: source,
@@ -351,7 +366,7 @@ void main() {
 
     test('a linked collection the recipient owns refuses the file', () async {
       await recipient.create(EntityType.collection, 'notes', {'title': 'N'});
-      final failure = (await importer.plan(await exportIndex())).error;
+      final failure = (await importer.plan(await exportIndexPath())).error;
       expect(
         (failure! as CollectionShareRejectedFailure).reason,
         ShareRejection.foreignOverwrite,
@@ -360,7 +375,7 @@ void main() {
 
     test('the author\'s own linked file merges as a mini-restore', () async {
       final own = SyncStoreCollectionShareImportRepository(graph: senderGraph);
-      final plan = (await own.plan(await exportIndex())).getOrThrow();
+      final plan = (await own.plan(await exportIndexPath())).getOrThrow();
       expect(plan.isOwn, isTrue);
       expect((await own.apply(plan)).getOrThrow().opsApplied, 0);
     });
@@ -412,9 +427,12 @@ void main() {
         await controller.deliver(ShareExportDestination.send),
         ShareExportOutcome.sent,
       );
-      final bundle = codec.decode(delivery.lastShared!.bytes);
+      final bundle = await codec.read(
+        delivery.lastShared!.path,
+        blobDir: tmp.path,
+      );
       expect(bundle.manifest.included, hasLength(2));
-      expect(bundle.blobs['h-1'], [7, 8, 9]);
+      expect(File(bundle.blobs['h-1']!).readAsBytesSync(), [7, 8, 9]);
     });
 
     test('a collection without outside links shows neither', () async {

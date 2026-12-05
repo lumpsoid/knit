@@ -133,7 +133,10 @@ void main() {
 
         expect(set.collection.id, 'trip');
         expect(set.liveCardCount, 2);
-        expect(set.media, {'h-cover': 10, 'h-1': 10});
+        expect(set.media.map((h, m) => MapEntry(h, m.size)), {
+          'h-cover': 10,
+          'h-1': 10,
+        });
         // c1: the edit is the content winner, the reorder the placement one.
         expect(
           set.ops.map((o) => o.entityId),
