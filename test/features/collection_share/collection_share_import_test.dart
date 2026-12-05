@@ -281,12 +281,10 @@ void main() {
       await c.open(await exportPath());
       expect(c.state.status, ShareImportStatus.ready);
 
-      // A missing file is an IO error now, not a corrupt archive: it maps to
-      // the apply-failure problem (its copy reads "stopped part-way").
       final missing = controller();
       await missing.open('gone.knitc');
       expect(missing.state.status, ShareImportStatus.failed);
-      expect(missing.state.problem, ShareImportProblem.importFailed);
+      expect(missing.state.problem, ShareImportProblem.unreadable);
     });
 
     test('a refused file says so and cannot be confirmed', () async {

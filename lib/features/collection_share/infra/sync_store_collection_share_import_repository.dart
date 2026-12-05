@@ -43,23 +43,25 @@ class SyncStoreCollectionShareImportRepository
   Future<Result<CollectionShareImportPlan, CollectionShareFailure>> plan(
     String path,
   ) async {
-    String? dir;
-    final CollectionShareBundle bundle;
+    // Our own temp space failing is not a fault in the file.
+    final String dir;
     try {
       dir = await _scratch.fresh('share-import');
+    } catch (e, st) {
+      return Failure(CollectionShareImportFailure(e, st));
+    }
+
+    final CollectionShareBundle bundle;
+    try {
       bundle = await _readShare(_codec, path, dir);
     } on NewerShareVersionException catch (e, st) {
       await _dropStaged(dir);
       return Failure(CollectionShareNewerVersionFailure(e, st));
-    } on FormatException catch (e, st) {
-      // Not a Knit collection file (bad zip, foreign manifest, bad op line).
+    } catch (e, st) {
+      // Any error reading the file makes it unusable, whatever its type: not
+      // a Knit collection (a FormatException), missing, or a disk error.
       await _dropStaged(dir);
       return Failure(CollectionShareCorruptFailure(e, st));
-    } catch (e, st) {
-      // A file that cannot be read (missing, or a disk error) says nothing
-      // about its contents, so it is not reported as corrupt.
-      await _dropStaged(dir);
-      return Failure(CollectionShareImportFailure(e, st));
     }
 
     try {
@@ -189,8 +191,7 @@ class SyncStoreCollectionShareImportRepository
 
   /// Deletes the staging directory of a file that was refused or failed to
   /// plan, so its blobs do not linger until the next import. Best effort.
-  static Future<void> _dropStaged(String? dir) async {
-    if (dir == null) return;
+  static Future<void> _dropStaged(String dir) async {
     try {
       await Directory(dir).delete(recursive: true);
     } on FileSystemException {
