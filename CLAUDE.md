@@ -242,10 +242,18 @@ the `lib/sync/` core below.
   it to `Logger('knit.<feature>')`, tests pass their own), logging catches as
   `severe`; `main.dart` drains `Logger.root.onRecord` to the console (other
   consumers can subscribe to react).
-- `files/` — files in and out: the `FileDeliveryPort` (share_plus) /
-  `FileSavePort` / `FileSourcePort` (file_picker) over `OutgoingFile`, shared
-  by the backup and the collection share, plus `LogArchive`, the signed-log
-  zip layout (manifest + `log.jsonl` + `blobs/<hash>`) both codecs use.
+- `files/` — files in and out, by path: the `FileDeliveryPort` (share_plus) /
+  `FileSavePort` / `FileSourcePort` (file_picker) over `OutgoingFile` (a
+  path), shared by the backup and the collection share. Android Save is
+  `MethodChannelFileSavePort` (`knit/file_save`, Kotlin `FileSaveChannel`),
+  which copies the file in chunks on a background thread; desktop is
+  `FilePickerFileSavePort`. `ScratchSpace` (`DirectoryScratchSpace`) gives
+  an empty temp dir per purpose. `LogArchive`, the signed-log zip layout
+  (manifest + `log.jsonl` + `blobs/<hash>`) both codecs use, streams
+  `write` / `read` on a background isolate: blobs come from files, and a
+  read stages each one in the scratch dir. `ArchiveCompression.stores(mime)`
+  stores photos, audio, video and zip-style containers (method 0) and
+  deflates the rest. The file format is unchanged.
 - `ownership/` — `CollectionOwnership.of(createdBy, me)` (own vs imported,
   read-only) and `ArchiveTarget` (signed vs local archive). The one place
   keys are compared; controllers, updaters and repositories ask it.

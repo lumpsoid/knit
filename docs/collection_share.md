@@ -111,9 +111,10 @@ it reaches the recipient as broken chips. The pure `ShareReach`
    primary collection is already here).
 4. **Apply** each op through `SyncStore.applyRemote` (dedup → verify → skew →
    one-txn merge). It records ops as `remote/acked`, so the sync indicator
-   never counts them. The blobs go into the blob store by hash (the backup
-   import path). A crash mid-apply leaves a partial import; importing again
-   completes it (dedup by `op_id`).
+   never counts them. The blobs were staged as files while the share was
+   read; once the policy accepted the file, each moves into the blob store
+   by hash (the backup import path). A crash mid-apply leaves a partial
+   import; importing again completes it (dedup by `op_id`).
 5. Open the primary collection (`CollectionRouteArgs`) and ping
    `TimelineChannel`. Linked collections arrive as imported, read-only
    collections like any other; each is removed on its own (Remove purges one

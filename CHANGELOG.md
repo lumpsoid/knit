@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Backups and shared collections with lots of photos export and import
+  without running out of memory or freezing the app: files are written and
+  read in the background, and photos, audio and video are stored without
+  recompressing. Saving a file on Android copies it in place instead of
+  loading it whole.
+
+### Fixed
+- A backup no longer includes photos of deleted cards that were still
+  waiting to be cleaned up.
+
 ## [0.3.1] — 2026-11-30
 
 ### Added
