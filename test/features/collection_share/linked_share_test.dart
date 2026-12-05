@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -298,12 +299,14 @@ void main() {
     late SyncStore recipient;
     late SyncStoreCollectionShareImportRepository importer;
 
-    Future<Uint8List> exportIndex({bool linked = true}) async =>
-        (await SyncStoreCollectionShareExportRepository(
-              graph: senderGraph,
-            ).export('index', includeMedia: true, includeLinked: linked))
-            .getOrThrow()
-            .bytes;
+    Future<Uint8List> exportIndex({bool linked = true}) async {
+      final file =
+          (await SyncStoreCollectionShareExportRepository(
+                graph: senderGraph,
+              ).export('index', includeMedia: true, includeLinked: linked))
+              .getOrThrow();
+      return File(file.path).readAsBytesSync();
+    }
 
     setUp(() async {
       recipient = await device('zoe');
@@ -412,7 +415,9 @@ void main() {
         await controller.deliver(ShareExportDestination.send),
         ShareExportOutcome.sent,
       );
-      final bundle = codec.decode(delivery.lastShared!.bytes);
+      final bundle = codec.decode(
+        File(delivery.lastShared!.path).readAsBytesSync(),
+      );
       expect(bundle.manifest.included, hasLength(2));
       expect(bundle.blobs['h-1'], [7, 8, 9]);
     });

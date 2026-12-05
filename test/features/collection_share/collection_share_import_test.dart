@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -28,10 +29,12 @@ void main() {
   late AppGraph recipientGraph;
   late SyncStoreCollectionShareImportRepository importer;
 
-  Future<Uint8List> exportFile({bool media = true}) async =>
-      (await SyncStoreCollectionShareExportRepository(
-        graph: senderGraph,
-      ).export('trip', includeMedia: media)).getOrThrow().bytes;
+  Future<Uint8List> exportFile({bool media = true}) async {
+    final file = (await SyncStoreCollectionShareExportRepository(
+      graph: senderGraph,
+    ).export('trip', includeMedia: media)).getOrThrow();
+    return File(file.path).readAsBytesSync();
+  }
 
   final imageBytes = Uint8List.fromList([1, 2, 3]);
   late String imageHash;

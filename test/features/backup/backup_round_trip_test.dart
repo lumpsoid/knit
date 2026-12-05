@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -80,7 +81,7 @@ void main() {
     final archive = export.getOrThrow();
 
     final dst = await emptyGraph();
-    final summary = await mergeInto(dst, archive.bytes);
+    final summary = await mergeInto(dst, File(archive.path).readAsBytesSync());
 
     // Three signed ops (collection, card, attachment), all applied; one blob.
     expect(summary.opsApplied, 3);
@@ -107,8 +108,8 @@ void main() {
     final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
 
     final dst = await emptyGraph();
-    await mergeInto(dst, archive.bytes);
-    final second = await mergeInto(dst, archive.bytes);
+    await mergeInto(dst, File(archive.path).readAsBytesSync());
+    final second = await mergeInto(dst, File(archive.path).readAsBytesSync());
 
     expect(second.opsApplied, 0);
     expect(second.opsDeduped, 3);
@@ -122,7 +123,7 @@ void main() {
 
       // Corrupt the blob bytes but keep its (now wrong) content-hash name.
       const codec = BackupArchiveCodec();
-      final parsed = codec.decode(archive.bytes);
+      final parsed = codec.decode(File(archive.path).readAsBytesSync());
       final tampered = codec.encode(
         manifest: parsed.manifest,
         opLines: parsed.opLines,
@@ -151,12 +152,37 @@ void main() {
     expect(result.error, isA<BackupCorruptArchiveFailure>());
   });
 
+  test("a deleted attachment's blob is left out", () async {
+    final src = await seededGraph();
+    final gone = Uint8List.fromList([7, 7, 7]);
+    final goneHash = await sha256Hex(gone);
+    await src.store.create(EntityType.attachment, 'att-gone', {
+      'kind': 'image',
+      'mime': 'image/png',
+      'content_hash': goneHash,
+      'size': gone.length,
+      'name': null,
+    });
+    await src.blobStore.put(goneHash, gone);
+    await src.store.delete(EntityType.attachment, 'att-gone');
+
+    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final blobs = const BackupArchiveCodec()
+        .decode(File(archive.path).readAsBytesSync())
+        .blobs;
+
+    expect(blobs.containsKey(goneHash), isFalse);
+    expect(blobs.keys, unorderedEquals([await sha256Hex(blobBytes)]));
+  });
+
   group('the bundle carries the keypair', () {
     test('the exported identity is sealed, not in the clear', () async {
       final src = await seededGraph();
       final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
 
-      final sealed = const BackupArchiveCodec().decode(archive.bytes).identity!;
+      final sealed = const BackupArchiveCodec()
+          .decode(File(archive.path).readAsBytesSync())
+          .identity!;
       final keypair = await src.store.exportKeypair();
       expect(sealed.publicKeyHex, keypair.publicKeyHex);
       expect(sealed.cipherText, isNot(equals(keypair.secretKey)));
@@ -167,7 +193,9 @@ void main() {
       final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
 
       final dst = await emptyGraph(identity: 'other');
-      final plan = (await importer(dst).plan(archive.bytes)).getOrThrow();
+      final plan = (await importer(
+        dst,
+      ).plan(File(archive.path).readAsBytesSync())).getOrThrow();
       expect(plan.kind, RestoreKind.replaceDevice);
     });
 
@@ -179,7 +207,9 @@ void main() {
       final dst = await emptyGraph(identity: 'other');
       await dst.store.create(EntityType.collection, 'mine', {'title': 'Old'});
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.bytes)).getOrThrow();
+      final plan = (await repo.plan(
+        File(archive.path).readAsBytesSync(),
+      )).getOrThrow();
 
       final summary = (await repo.replaceDevice(
         plan.bundle,
@@ -206,7 +236,9 @@ void main() {
       final authorBefore = await dst.store.authorPubkey();
       await dst.store.create(EntityType.collection, 'mine', {'title': 'Old'});
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.bytes)).getOrThrow();
+      final plan = (await repo.plan(
+        File(archive.path).readAsBytesSync(),
+      )).getOrThrow();
 
       final result = await repo.replaceDevice(plan.bundle, 'wrong horse');
 
@@ -224,7 +256,9 @@ void main() {
         ..bindBlobStore(InMemoryAttachmentBlobStore());
       await dst.store.open(provisionIdentity: false);
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.bytes)).getOrThrow();
+      final plan = (await repo.plan(
+        File(archive.path).readAsBytesSync(),
+      )).getOrThrow();
       expect(plan.kind, RestoreKind.replaceDevice);
 
       (await repo.replaceDevice(plan.bundle, passphrase)).getOrThrow();
@@ -237,7 +271,7 @@ void main() {
       final src = await seededGraph();
       final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
       const codec = BackupArchiveCodec();
-      final parsed = codec.decode(archive.bytes);
+      final parsed = codec.decode(File(archive.path).readAsBytesSync());
       final v1 = codec.encode(
         manifest: parsed.manifest,
         opLines: parsed.opLines,

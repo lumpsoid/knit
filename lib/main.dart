@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:logging/logging.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
@@ -150,6 +151,9 @@ void bootstrap(AppConfig config) {
   // Downstream features (fcis.md §6.8 wiring): the Scope factories capture the
   // graph and read its store lazily — only ever after init completes, which the
   // destination resolver guarantees.
+  // The temp files the backup and collection-share exports write before they
+  // are shared or saved: one scratch space for both.
+  final scratch = DirectoryScratchSpace(getTemporaryDirectory);
   // A backup bundle carries the keypair sealed under a passphrase (§5): one
   // cipher for the export (Settings) and both restores (Settings, onboarding).
   final identityCipher = Argon2IdentityKeyCipher();
@@ -219,6 +223,7 @@ void bootstrap(AppConfig config) {
       backupExportRepository: SyncStoreBackupExportRepository(
         graph: graph,
         cipher: identityCipher,
+        scratch: scratch,
       ),
       backupImportRepository: backupImportRepository,
       backupDeliveryPort: const SharePlusFileDeliveryPort(),
@@ -439,7 +444,10 @@ void bootstrap(AppConfig config) {
   CollectionScope.setShareExportFactory(
     (collectionId) => CollectionShareExportController(
       collectionId: collectionId,
-      exportRepository: SyncStoreCollectionShareExportRepository(graph: graph),
+      exportRepository: SyncStoreCollectionShareExportRepository(
+        graph: graph,
+        scratch: scratch,
+      ),
       deliveryPort: const SharePlusFileDeliveryPort(),
       savePort: const FilePickerFileSavePort(),
     ),

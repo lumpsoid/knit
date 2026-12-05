@@ -28,6 +28,20 @@ class CollectionShareCodec {
     ),
   );
 
+  /// Stream the share to [zipPath], blobs from their files (see
+  /// [LogArchive.write]). The same entries as [encode].
+  void write(
+    String zipPath, {
+    required CollectionShareManifest manifest,
+    required List<PersistedOp> ops,
+    required List<LogArchiveBlob> blobs,
+  }) => LogArchive.write(
+    zipPath,
+    manifest: manifest.toJson(),
+    opLines: [for (final op in ops) jsonEncode(op.toDb())],
+    blobs: blobs,
+  );
+
   /// Decode a share file. Throws [NewerShareVersionException] for a newer
   /// version and [FormatException] when the bytes are not a Knit collection
   /// file or an op line does not parse.

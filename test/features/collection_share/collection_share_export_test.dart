@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -58,7 +59,9 @@ void main() {
       expect(file.fileName, 'Trip  Kyoto Osaka.knitc');
       expect(file.mimeType, kCollectionShareMime);
 
-      final bundle = const CollectionShareCodec().decode(file.bytes);
+      final bundle = const CollectionShareCodec().decode(
+        File(file.path).readAsBytesSync(),
+      );
       expect(bundle.manifest.collectionId, 'trip');
       expect(bundle.manifest.createdAtMs, 4242);
       expect(bundle.manifest.mediaIncluded, isTrue);
@@ -72,10 +75,48 @@ void main() {
         'trip',
         includeMedia: false,
       )).getOrThrow();
-      final bundle = const CollectionShareCodec().decode(file.bytes);
+      final bundle = const CollectionShareCodec().decode(
+        File(file.path).readAsBytesSync(),
+      );
       expect(bundle.manifest.mediaIncluded, isFalse);
       expect(bundle.blobs, isEmpty);
     });
+
+    test(
+      'media without a recorded size is sized from the blob store',
+      () async {
+        final sender = await device('mira');
+        await seedTrip(sender);
+        final graph = graphOf(sender);
+        await graph.blobStore.put(
+          'h-nosize',
+          Uint8List.fromList([1, 2, 3, 4, 5]),
+        );
+        await sender.create(EntityType.attachment, 'att-nosize', {
+          'kind': 'image',
+          'mime': 'image/jpeg',
+          'content_hash': 'h-nosize',
+          'name': null,
+        }, physicalNowMs: 1000);
+        await sender.create(
+          EntityType.card,
+          'c5',
+          {
+            'collection_id': 'trip',
+            'kind': 'image',
+            'attachment_id': 'att-nosize',
+          },
+          position: 'a4',
+          physicalNowMs: 1000,
+        );
+
+        final estimate = (await SyncStoreCollectionShareExportRepository(
+          graph: graph,
+        ).estimate('trip')).getOrThrow();
+        expect(estimate.alone.mediaCount, 2);
+        expect(estimate.alone.mediaBytes, 3 + 5);
+      },
+    );
 
     test('an unknown collection fails', () async {
       expect(
@@ -122,7 +163,7 @@ void main() {
         ShareExportOutcome.sent,
       );
       final bundle = const CollectionShareCodec().decode(
-        delivery.lastShared!.bytes,
+        File(delivery.lastShared!.path).readAsBytesSync(),
       );
       expect(bundle.manifest.mediaIncluded, isFalse);
     });

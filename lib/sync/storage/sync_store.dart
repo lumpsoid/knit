@@ -1054,7 +1054,10 @@ class SyncStore {
               !s.deleted &&
               attachmentIds.contains(s.id))
             if (s.content[AttachmentSchema.colContentHash] case final String h)
-              h: (s.content[AttachmentSchema.colSize] as num?)?.toInt(),
+              h: ShareMedia(
+                size: (s.content[AttachmentSchema.colSize] as num?)?.toInt(),
+                mime: s.content[AttachmentSchema.colMime] as String?,
+              ),
       },
       reach: reach,
       included: [

@@ -100,6 +100,25 @@ class BackupArchiveCodec {
     ),
   );
 
+  /// Stream the bundle to [zipPath], blobs from their files (see
+  /// [LogArchive.write]). The same entries as [encode].
+  void write(
+    String zipPath, {
+    required BackupManifest manifest,
+    required List<String> opLines,
+    required List<LogArchiveBlob> blobs,
+    SealedIdentity? identity,
+  }) => LogArchive.write(
+    zipPath,
+    manifest: manifest.toJson(),
+    opLines: opLines,
+    extras: {
+      if (identity != null)
+        _identityEntry: jsonEncode(_identityToJson(identity)),
+    },
+    blobs: blobs,
+  );
+
   /// Decode a bundle. Throws [FormatException] when the bytes are not a valid
   /// zip, the manifest is missing, or the format/version is incompatible — the
   /// repository maps that to a `BackupCorruptArchiveFailure`.

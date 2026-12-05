@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:effect_emitter/effect_emitter.dart';
@@ -57,7 +58,7 @@ Future<List<int>> _otherIdentityBackup() async {
     graph: other,
     cipher: _cipher,
   ).exportAll(_passphrase);
-  return archive.getOrThrow().bytes;
+  return File(archive.getOrThrow().path).readAsBytesSync();
 }
 
 void main() {
