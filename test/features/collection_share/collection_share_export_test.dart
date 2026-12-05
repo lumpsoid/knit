@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -126,14 +127,25 @@ void main() {
       },
     );
 
-    test('a long title is cut to 80 characters plus the extension', () async {
+    test('a long title is cut to 60 characters plus the extension', () async {
       final sender = await device('mira');
       await seedTrip(sender);
       await sender.edit(EntityType.collection, 'trip', {'title': 'x' * 300});
       final file = (await SyncStoreCollectionShareExportRepository(
         graph: graphOf(sender),
       ).export('trip', includeMedia: false)).getOrThrow();
-      expect(file.fileName, '${'x' * 80}.knitc');
+      expect(file.fileName, '${'x' * 60}.knitc');
+    });
+
+    test('an emoji title exports under the 255-byte file-name limit', () async {
+      final sender = await device('mira');
+      await seedTrip(sender);
+      await sender.edit(EntityType.collection, 'trip', {'title': '🧶' * 100});
+      final file = (await SyncStoreCollectionShareExportRepository(
+        graph: graphOf(sender),
+      ).export('trip', includeMedia: false)).getOrThrow();
+      expect(file.fileName, '${'🧶' * 60}.knitc');
+      expect(utf8.encode(file.fileName).length, lessThanOrEqualTo(255));
     });
 
     test('a title that is only dots exports as collection', () async {

@@ -37,8 +37,12 @@ class SyncStoreCollectionShareExportRepository
   /// Characters no file system takes in a name.
   static final RegExp _unsafeName = RegExp(r'[\\/:*?"<>|\x00-\x1f]');
 
-  /// The longest file-name stem, in characters: a long title is cut to this.
-  static const int _maxStemLength = 80;
+  /// The longest file-name stem, in code points: a long title is cut to this.
+  /// The stem is a real file name, and file systems cap a name at 255 bytes.
+  /// A code point is up to 4 UTF-8 bytes, so 60 code points (240 bytes) plus
+  /// `.knitc` stays under the cap. 80 would let an emoji-heavy title (320
+  /// bytes) fail the export.
+  static const int _maxStemLength = 60;
 
   /// Trailing spaces and dots, which a cut-off stem must not keep.
   static final RegExp _trailingSpaceOrDot = RegExp(r'[ .]+$');
