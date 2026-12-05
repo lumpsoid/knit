@@ -37,6 +37,12 @@ class SyncStoreCollectionShareExportRepository
   /// Characters no file system takes in a name.
   static final RegExp _unsafeName = RegExp(r'[\\/:*?"<>|\x00-\x1f]');
 
+  /// The longest file-name stem, in characters: a long title is cut to this.
+  static const int _maxStemLength = 80;
+
+  /// Trailing spaces and dots, which a cut-off stem must not keep.
+  static final RegExp _trailingSpaceOrDot = RegExp(r'[ .]+$');
+
   @override
   Future<Result<CollectionShareEstimate, CollectionShareFailure>> estimate(
     String collectionId,
@@ -145,8 +151,14 @@ class SyncStoreCollectionShareExportRepository
   static String _titleOf(Snapshot collection) =>
       (collection.content[CollectionSchema.colTitle] as String?)?.trim() ?? '';
 
+  /// The file-name stem for [title]: unsafe characters become spaces, the
+  /// stem is cut to [_maxStemLength] code points (never mid-character), and
+  /// trailing spaces and dots go. Empty, or only dots, falls back to
+  /// `collection`.
   static String _fileStem(String title) {
-    final stem = title.replaceAll(_unsafeName, ' ').trim();
+    final cleaned = title.replaceAll(_unsafeName, ' ').trim();
+    final cut = String.fromCharCodes(cleaned.runes.take(_maxStemLength));
+    final stem = cut.replaceAll(_trailingSpaceOrDot, '');
     return stem.isEmpty ? 'collection' : stem;
   }
 }

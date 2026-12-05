@@ -126,6 +126,26 @@ void main() {
       },
     );
 
+    test('a long title is cut to 80 characters plus the extension', () async {
+      final sender = await device('mira');
+      await seedTrip(sender);
+      await sender.edit(EntityType.collection, 'trip', {'title': 'x' * 300});
+      final file = (await SyncStoreCollectionShareExportRepository(
+        graph: graphOf(sender),
+      ).export('trip', includeMedia: false)).getOrThrow();
+      expect(file.fileName, '${'x' * 80}.knitc');
+    });
+
+    test('a title that is only dots exports as collection', () async {
+      final sender = await device('mira');
+      await seedTrip(sender);
+      await sender.edit(EntityType.collection, 'trip', {'title': '..'});
+      final file = (await SyncStoreCollectionShareExportRepository(
+        graph: graphOf(sender),
+      ).export('trip', includeMedia: false)).getOrThrow();
+      expect(file.fileName, 'collection.knitc');
+    });
+
     test('an unknown collection fails', () async {
       expect(
         (await repository.export('nope', includeMedia: true)).error,

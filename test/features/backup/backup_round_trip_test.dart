@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/attachments.dart';
@@ -168,6 +169,36 @@ void main() {
       expect(summary.opsApplied, 3); // metadata ops still replay
     },
   );
+
+  test('the export stores a jpeg as is and deflates a pdf', () async {
+    final photo = Uint8List.fromList(List.filled(64, 3));
+    final doc = Uint8List.fromList(List.filled(64, 5));
+    final photoHash = await sha256Hex(photo);
+    final docHash = await sha256Hex(doc);
+    final graph = await emptyGraph();
+    await graph.store.create(EntityType.attachment, 'att-jpeg', {
+      'kind': 'image',
+      'mime': 'image/jpeg',
+      'content_hash': photoHash,
+      'size': photo.length,
+      'name': null,
+    });
+    await graph.store.create(EntityType.attachment, 'att-pdf', {
+      'kind': 'file',
+      'mime': 'application/pdf',
+      'content_hash': docHash,
+      'size': doc.length,
+      'name': 'doc.pdf',
+    });
+    await graph.blobStore.put(photoHash, photo);
+    await graph.blobStore.put(docHash, doc);
+
+    final archive = (await exporter(graph).exportAll(passphrase)).getOrThrow();
+    final zip = ZipDecoder().decodeBytes(File(archive.path).readAsBytesSync());
+    final methods = {for (final file in zip.files) file.name: file.compression};
+    expect(methods['blobs/$photoHash'], CompressionType.none);
+    expect(methods['blobs/$docHash'], CompressionType.deflate);
+  });
 
   test('a non-archive input fails with BackupCorruptArchiveFailure', () async {
     final junk = '${tmp.path}/junk.zip';

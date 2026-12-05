@@ -126,6 +126,16 @@ void main() {
     },
   );
 
+  test('ExportRequested is ignored while another action is busy', () {
+    const busy = SettingsState(busy: true);
+    final (next, effects) = updater.update(
+      busy,
+      const ExportRequested(BackupDestination.saveFile, 'passphrase'),
+    );
+    expect(next, same(busy));
+    expect(effects, isNull);
+  });
+
   group('replacing the device', () {
     const bundle = BackupBundle(
       author: 'aaaa',

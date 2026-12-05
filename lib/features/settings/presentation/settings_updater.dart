@@ -45,6 +45,9 @@ class SettingsUpdater
       case PreferencesSaveFailed():
         return (state, null);
       case ExportRequested(:final destination, :final passphrase):
+        // One export at a time: a request while busy is ignored, so a second
+        // build can't wipe the first one's scratch file.
+        if (state.busy) return (state, null);
         // A long build+deliver — show the spinner until DataActionFinished.
         return (
           state.copyWith(busy: true),
