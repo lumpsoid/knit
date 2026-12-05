@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/files/infra/log_archive.dart';
@@ -21,20 +20,30 @@ class _SeqIds implements IdGenerator {
 void main() {
   group('CollectionShareCodec', () {
     const codec = CollectionShareCodec();
+    late Directory tmp;
+
+    setUp(() async {
+      tmp = await Directory.systemTemp.createTemp('share-codec-');
+    });
+
+    tearDown(() async {
+      await tmp.delete(recursive: true);
+    });
 
     test('round-trips manifest, ops and blobs', () async {
       final sender = await device('mira');
       await seedTrip(sender);
       final bundle = await bundleOf(sender);
-      final withBlob = CollectionShareBundle(
+      final photo = File('${tmp.path}/photo.src')..writeAsBytesSync([1, 2, 3]);
+      final path = '${tmp.path}/share.knitc';
+      codec.write(
+        path,
         manifest: bundle.manifest,
         ops: bundle.ops,
-        blobs: {
-          'h-1': Uint8List.fromList([1, 2, 3]),
-        },
+        blobs: [LogArchiveBlob(hash: 'h-1', path: photo.path)],
       );
 
-      final decoded = codec.decode(codec.encode(withBlob));
+      final decoded = await codec.read(path, blobDir: tmp.path);
 
       expect(decoded.manifest.toJson(), bundle.manifest.toJson());
       expect(decoded.ops.map((o) => o.opId), bundle.ops.map((o) => o.opId));
@@ -42,42 +51,47 @@ void main() {
         decoded.ops.map((o) => o.payload),
         bundle.ops.map((o) => o.payload),
       );
-      expect(decoded.blobs['h-1'], [1, 2, 3]);
+      expect(File(decoded.blobs['h-1']!).readAsBytesSync(), [1, 2, 3]);
     });
 
-    Uint8List zipWith(Map<String, Object?> manifest, [List<String>? lines]) =>
-        LogArchive.encode(
-          LogArchiveEntries(
-            manifest: manifest,
-            opLines: lines ?? const [],
-            blobs: const {},
-          ),
-        );
+    /// A zip in [tmp] holding [manifest] and the op [lines].
+    String zipWith(Map<String, Object?> manifest, [List<String>? lines]) {
+      final path = '${tmp.path}/bad.knitc';
+      LogArchive.write(path, manifest: manifest, opLines: lines ?? const []);
+      return path;
+    }
 
-    test('a newer version is refused as such', () {
-      expect(
-        () => codec.decode(
+    test('a newer version is refused as such', () async {
+      await expectLater(
+        codec.read(
           zipWith({
             'format': kCollectionShareFormat,
             'version': kCollectionShareVersion + 1,
           }),
+          blobDir: tmp.path,
         ),
         throwsA(isA<NewerShareVersionException>()),
       );
     });
 
-    test('a backup, junk bytes or a broken op line are corrupt', () {
-      expect(
-        () => codec.decode(zipWith({'format': 'knit-backup', 'version': 2})),
+    test('a backup, junk bytes or a broken op line are corrupt', () async {
+      await expectLater(
+        codec.read(
+          zipWith({'format': 'knit-backup', 'version': 2}),
+          blobDir: tmp.path,
+        ),
         throwsFormatException,
       );
-      expect(
-        () => codec.decode(Uint8List.fromList(utf8.encode('nope'))),
+      final junk = '${tmp.path}/junk.knitc';
+      File(junk).writeAsStringSync('nope');
+      await expectLater(
+        codec.read(junk, blobDir: tmp.path),
         throwsFormatException,
       );
-      expect(
-        () => codec.decode(
+      await expectLater(
+        codec.read(
           zipWith({'format': kCollectionShareFormat, 'version': 1}, ['{}']),
+          blobDir: tmp.path,
         ),
         throwsFormatException,
       );

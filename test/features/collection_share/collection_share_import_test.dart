@@ -28,6 +28,7 @@ void main() {
   late SyncStore recipient;
   late AppGraph recipientGraph;
   late SyncStoreCollectionShareImportRepository importer;
+  late Directory tmp;
 
   Future<String> exportPath({bool media = true}) async {
     final file = (await SyncStoreCollectionShareExportRepository(
@@ -36,14 +37,11 @@ void main() {
     return file.path;
   }
 
-  Future<Uint8List> exportFile({bool media = true}) async {
-    return File(await exportPath(media: media)).readAsBytesSync();
-  }
-
   final imageBytes = Uint8List.fromList([1, 2, 3]);
   late String imageHash;
 
   setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('share-import-');
     imageHash = await sha256Hex(imageBytes);
     sender = await device('mira');
     await seedTrip(sender, imageHash: imageHash);
@@ -57,9 +55,13 @@ void main() {
     importer = SyncStoreCollectionShareImportRepository(graph: recipientGraph);
   });
 
+  tearDown(() async {
+    await tmp.delete(recursive: true);
+  });
+
   group('SyncStoreCollectionShareImportRepository', () {
     test('plans a preview from the verified ops, then imports', () async {
-      final plan = (await importer.plan(await exportFile())).getOrThrow();
+      final plan = (await importer.plan(await exportPath())).getOrThrow();
       expect(plan.title, 'Trip to Kyoto');
       expect(plan.cardCount, 3);
       expect(plan.ownerNickname, 'mira');
@@ -87,11 +89,11 @@ void main() {
     test(
       'a newer file updates the copy; an older one changes nothing',
       () async {
-        final older = await exportFile(media: false);
+        final older = await exportPath(media: false);
         await importer.apply((await importer.plan(older)).getOrThrow());
 
         await sender.edit(EntityType.card, 'c1', {'text': 'c1 v2'});
-        final newer = await exportFile(media: false);
+        final newer = await exportPath(media: false);
         final update = (await importer.plan(newer)).getOrThrow();
         expect(update.isUpdate, isTrue);
         await importer.apply(update);
@@ -112,11 +114,11 @@ void main() {
       'a file without media leaves the blob out until one brings it',
       () async {
         await importer.apply(
-          (await importer.plan(await exportFile(media: false))).getOrThrow(),
+          (await importer.plan(await exportPath(media: false))).getOrThrow(),
         );
         expect(await recipientGraph.blobStore.exists(imageHash), isFalse);
         await importer.apply(
-          (await importer.plan(await exportFile())).getOrThrow(),
+          (await importer.plan(await exportPath())).getOrThrow(),
         );
         expect(await recipientGraph.blobStore.exists(imageHash), isTrue);
       },
@@ -124,7 +126,7 @@ void main() {
 
     test('your own file is a mini-restore', () async {
       final own = SyncStoreCollectionShareImportRepository(graph: senderGraph);
-      final plan = (await own.plan(await exportFile())).getOrThrow();
+      final plan = (await own.plan(await exportPath())).getOrThrow();
       expect(plan.isOwn, isTrue);
       expect(plan.isUpdate, isTrue);
       final result = (await own.apply(plan)).getOrThrow();
@@ -139,7 +141,7 @@ void main() {
         'kind': 'text',
         'text': 'mine',
       }, position: 'a0');
-      final failure = (await importer.plan(await exportFile())).error;
+      final failure = (await importer.plan(await exportPath())).error;
       expect(failure, isA<CollectionShareRejectedFailure>());
       expect(
         (failure! as CollectionShareRejectedFailure).reason,
@@ -152,7 +154,10 @@ void main() {
     });
 
     test('a tampered payload fails its signature', () async {
-      final bundle = const CollectionShareCodec().decode(await exportFile());
+      final bundle = await const CollectionShareCodec().read(
+        await exportPath(),
+        blobDir: tmp.path,
+      );
       final forged = [
         for (final op in bundle.ops)
           op.entityId == 'c2'
@@ -165,14 +170,14 @@ void main() {
                 })
               : op,
       ];
-      final bytes = const CollectionShareCodec().encode(
-        CollectionShareBundle(
-          manifest: bundle.manifest,
-          ops: forged,
-          blobs: const {},
-        ),
+      final path = '${tmp.path}/forged.knitc';
+      const CollectionShareCodec().write(
+        path,
+        manifest: bundle.manifest,
+        ops: forged,
+        blobs: const [],
       );
-      final failure = (await importer.plan(bytes)).error;
+      final failure = (await importer.plan(path)).error;
       expect(
         (failure! as CollectionShareRejectedFailure).reason,
         ShareRejection.badSignature,
@@ -180,25 +185,29 @@ void main() {
     });
 
     test('junk is corrupt', () async {
+      final junk = '${tmp.path}/junk.knitc';
+      File(junk).writeAsBytesSync([1, 2, 3]);
       expect(
-        (await importer.plan(Uint8List.fromList([1, 2, 3]))).error,
+        (await importer.plan(junk)).error,
         isA<CollectionShareCorruptFailure>(),
       );
     });
 
     test('a blob whose bytes do not match its hash is skipped', () async {
-      final bundle = const CollectionShareCodec().decode(await exportFile());
-      final bytes = const CollectionShareCodec().encode(
-        CollectionShareBundle(
-          manifest: bundle.manifest,
-          ops: bundle.ops,
-          blobs: {
-            imageHash: Uint8List.fromList([9]),
-          },
-        ),
+      final bundle = await const CollectionShareCodec().read(
+        await exportPath(),
+        blobDir: tmp.path,
+      );
+      final other = File('${tmp.path}/other.src')..writeAsBytesSync([9]);
+      final path = '${tmp.path}/tampered.knitc';
+      const CollectionShareCodec().write(
+        path,
+        manifest: bundle.manifest,
+        ops: bundle.ops,
+        blobs: [LogArchiveBlob(hash: imageHash, path: other.path)],
       );
       final result = (await importer.apply(
-        (await importer.plan(bytes)).getOrThrow(),
+        (await importer.plan(path)).getOrThrow(),
       )).getOrThrow();
       expect(result.blobsRestored, 0);
       expect(await recipientGraph.blobStore.exists(imageHash), isFalse);

@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:knit/core/files/infra/log_archive.dart';
 import 'package:knit/features/collection_share/domain/collection_share_models.dart';
 import 'package:knit/sync/sync.dart';
 
-/// Thrown by [CollectionShareCodec.decode] for a file made by a newer Knit.
+/// Thrown by [CollectionShareCodec.read] for a file made by a newer Knit.
 class NewerShareVersionException implements Exception {
   const NewerShareVersionException(this.version);
 
@@ -15,21 +14,14 @@ class NewerShareVersionException implements Exception {
   String toString() => 'NewerShareVersionException(version $version)';
 }
 
-/// Pure zip (de)serialization of the `.knitc` share file, over the shared
-/// [LogArchive] layout (the backup bundle's shape, its own format tag).
+/// Zip (de)serialization of the `.knitc` share file, over the shared
+/// [LogArchive] layout (the backup bundle's shape, its own format tag). It
+/// reads and writes files, so it runs on a background isolate.
 class CollectionShareCodec {
   const CollectionShareCodec();
 
-  Uint8List encode(CollectionShareBundle bundle) => LogArchive.encode(
-    LogArchiveEntries(
-      manifest: bundle.manifest.toJson(),
-      opLines: [for (final op in bundle.ops) jsonEncode(op.toDb())],
-      blobs: bundle.blobs,
-    ),
-  );
-
   /// Stream the share to [zipPath], blobs from their files (see
-  /// [LogArchive.write]). The same entries as [encode].
+  /// [LogArchive.write]).
   void write(
     String zipPath, {
     required CollectionShareManifest manifest,
@@ -42,12 +34,16 @@ class CollectionShareCodec {
     blobs: blobs,
   );
 
-  /// Decode a share file. Throws [NewerShareVersionException] for a newer
-  /// version and [FormatException] when the bytes are not a Knit collection
+  /// Read the share file at [zipPath], its blobs staged as files in [blobDir]
+  /// (see [LogArchive.read]). Throws [NewerShareVersionException] for a newer
+  /// version and [FormatException] when the file is not a Knit collection
   /// file or an op line does not parse.
-  CollectionShareBundle decode(Uint8List bytes) {
-    final entries = LogArchive.decode(bytes);
-    final manifest = CollectionShareManifest.fromJson(entries.manifest);
+  Future<CollectionShareBundle> read(
+    String zipPath, {
+    required String blobDir,
+  }) async {
+    final contents = await LogArchive.read(zipPath, blobDir: blobDir);
+    final manifest = CollectionShareManifest.fromJson(contents.manifest);
     if (manifest.format != kCollectionShareFormat) {
       throw FormatException('not a Knit collection: "${manifest.format}"');
     }
@@ -55,7 +51,7 @@ class CollectionShareCodec {
       throw NewerShareVersionException(manifest.version);
     }
     final ops = <PersistedOp>[];
-    for (final line in entries.opLines) {
+    for (final line in contents.opLines) {
       try {
         final op = PersistedOp.fromDb(jsonDecode(line) as Map<String, Object?>);
         op.toSnapshot(); // the payload must parse too
@@ -67,7 +63,8 @@ class CollectionShareCodec {
     return CollectionShareBundle(
       manifest: manifest,
       ops: ops,
-      blobs: entries.blobs,
+      blobs: contents.blobs,
+      mismatchedBlobs: contents.mismatchedBlobs,
     );
   }
 }

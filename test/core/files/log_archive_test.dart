@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -98,7 +99,7 @@ void main() {
   });
 
   test(
-    'a file written by write decodes with the old in-memory decode',
+    'a file written by write decodes with ZipDecoder, names and bytes',
     () async {
       final photo = Uint8List.fromList([1, 2, 3]);
       final photoHash = await sha256Hex(photo);
@@ -116,30 +117,34 @@ void main() {
         ],
       );
 
-      final entries = LogArchive.decode(
+      final archive = ZipDecoder().decodeBytes(
         File(zipPath()).readAsBytesSync(),
-        extras: {'identity.json'},
       );
-      expect(entries.manifest, {'format': 'knit'});
-      expect(entries.opLines, ['{"seq":1}', '{"seq":2}']);
-      expect(entries.extras, {'identity.json': '{"k":1}'});
-      expect(entries.blobs.keys, [photoHash]);
-      expect(entries.blobs[photoHash], photo);
+      expect(archive.files.map((file) => file.name).toList(), [
+        'manifest.json',
+        'log.jsonl',
+        'identity.json',
+        'blobs/$photoHash',
+      ]);
+      expect(
+        utf8.decode(archive.findFile('log.jsonl')!.content),
+        '{"seq":1}\n{"seq":2}',
+      );
+      expect(archive.findFile('blobs/$photoHash')!.content, photo);
     },
   );
 
-  test('an archive from encode reads back through read', () async {
+  test('an archive in the old shape reads back through read', () async {
     final photo = Uint8List.fromList([4, 5, 6]);
     final photoHash = await sha256Hex(photo);
 
     File(zipPath()).writeAsBytesSync(
-      LogArchive.encode(
-        LogArchiveEntries(
-          manifest: {'format': 'knit'},
-          opLines: ['{"seq":1}'],
-          blobs: {photoHash: photo},
-          extras: {'identity.json': '{}'},
-        ),
+      ZipEncoder().encode(
+        Archive()
+          ..addFile(ArchiveFile.string('manifest.json', '{"format":"knit"}'))
+          ..addFile(ArchiveFile.string('log.jsonl', '{"seq":1}'))
+          ..addFile(ArchiveFile.string('identity.json', '{}'))
+          ..addFile(ArchiveFile.bytes('blobs/$photoHash', photo)),
       ),
     );
 

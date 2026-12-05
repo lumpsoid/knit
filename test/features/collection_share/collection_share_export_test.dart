@@ -21,8 +21,10 @@ class _FailingSavePort implements FileSavePort {
 
 void main() {
   late SyncStoreCollectionShareExportRepository repository;
+  late Directory tmp;
 
   setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('share-export-');
     final sender = await device('mira');
     await seedTrip(sender);
     await sender.edit(EntityType.collection, 'trip', {
@@ -34,6 +36,10 @@ void main() {
       graph: graph,
       now: () => DateTime.fromMillisecondsSinceEpoch(4242),
     );
+  });
+
+  tearDown(() async {
+    await tmp.delete(recursive: true);
   });
 
   group('SyncStoreCollectionShareExportRepository', () {
@@ -59,15 +65,16 @@ void main() {
       expect(file.fileName, 'Trip  Kyoto Osaka.knitc');
       expect(file.mimeType, kCollectionShareMime);
 
-      final bundle = const CollectionShareCodec().decode(
-        File(file.path).readAsBytesSync(),
+      final bundle = await const CollectionShareCodec().read(
+        file.path,
+        blobDir: tmp.path,
       );
       expect(bundle.manifest.collectionId, 'trip');
       expect(bundle.manifest.createdAtMs, 4242);
       expect(bundle.manifest.mediaIncluded, isTrue);
       expect(bundle.manifest.cardCount, 3);
       expect(bundle.manifest.opCount, bundle.ops.length);
-      expect(bundle.blobs['h-1'], [7, 8, 9]);
+      expect(File(bundle.blobs['h-1']!).readAsBytesSync(), [7, 8, 9]);
     });
 
     test('export without media ships no blobs', () async {
@@ -75,8 +82,9 @@ void main() {
         'trip',
         includeMedia: false,
       )).getOrThrow();
-      final bundle = const CollectionShareCodec().decode(
-        File(file.path).readAsBytesSync(),
+      final bundle = await const CollectionShareCodec().read(
+        file.path,
+        blobDir: tmp.path,
       );
       expect(bundle.manifest.mediaIncluded, isFalse);
       expect(bundle.blobs, isEmpty);
@@ -162,8 +170,9 @@ void main() {
         await c.deliver(ShareExportDestination.send),
         ShareExportOutcome.sent,
       );
-      final bundle = const CollectionShareCodec().decode(
-        File(delivery.lastShared!.path).readAsBytesSync(),
+      final bundle = await const CollectionShareCodec().read(
+        delivery.lastShared!.path,
+        blobDir: tmp.path,
       );
       expect(bundle.manifest.mediaIncluded, isFalse);
     });

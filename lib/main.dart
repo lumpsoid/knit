@@ -518,7 +518,10 @@ void bootstrap(AppConfig config) {
   // preview it, apply its signed ops, refresh home and open the collection.
   CollectionShareScope.setImportFactory(
     () => CollectionShareImportController(
-      importRepository: SyncStoreCollectionShareImportRepository(graph: graph),
+      importRepository: SyncStoreCollectionShareImportRepository(
+        graph: graph,
+        scratch: scratch,
+      ),
       sourcePort: const FilePickerFileSourcePort(),
       collectionRouteArgs: routeArgs,
       timelineChannel: timelineChannel,
