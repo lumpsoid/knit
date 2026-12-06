@@ -38,7 +38,13 @@ class OnboardUpdater
         return (state.copyWith(step: OnboardStep.explainIdentity), null);
 
       case BackTapped():
-        return (_back(state), null);
+        // Backing out of the passphrase step abandons the held bundle.
+        return (
+          _back(state),
+          state.step == OnboardStep.restorePassphrase
+              ? const [DiscardRestoreEffect()]
+              : null,
+        );
 
       case GenerateIdentityTapped():
         // Fresh state clears any prior error and shows the generating moment.

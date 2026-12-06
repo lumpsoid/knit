@@ -22,6 +22,14 @@ class _RecordingChannel implements TimelineChannelEmitter {
   void emit(TimelineChannelEvent event) => events.add(event);
 }
 
+/// Polls [done] for up to two seconds, since a real-IO delete outlasts one turn
+/// of the event queue.
+Future<void> eventually(bool Function() done) async {
+  for (var i = 0; i < 100 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
 void main() {
   late SyncStore sender;
   late AppGraph senderGraph;
@@ -217,6 +225,34 @@ void main() {
       expect(staging.existsSync(), isFalse);
     });
 
+    test('discarding a plan drops its staged blobs', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+
+      (await staged.plan(await exportPath())).getOrThrow();
+      expect(staging.existsSync(), isTrue);
+
+      await staged.discard();
+      expect(staging.existsSync(), isFalse);
+    });
+
+    test('applying a plan leaves no staging dir', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+
+      final plan = (await staged.plan(await exportPath())).getOrThrow();
+      (await staged.apply(plan)).getOrThrow();
+      expect(staging.existsSync(), isFalse);
+
+      await staged.discard();
+    });
+
     test('a blob whose bytes do not match its hash is skipped', () async {
       final bundle = await const CollectionShareCodec().read(
         await exportPath(),
@@ -295,6 +331,54 @@ void main() {
       expect(c.state.problem, ShareImportProblem.refused);
       expect(await c.confirm(), isNull);
       expect(channel.events, isEmpty);
+    });
+
+    CollectionShareImportController stagedController() {
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+      return CollectionShareImportController(
+        importRepository: staged,
+        sourcePort: source,
+        collectionRouteArgs: routeArgs,
+        timelineChannel: channel,
+        logger: Logger('test'),
+      );
+    }
+
+    test('dispose without confirm drops the staged blobs', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final c = stagedController();
+      await c.open(await exportPath());
+      expect(c.state.status, ShareImportStatus.ready);
+      expect(staging.existsSync(), isTrue);
+
+      c.dispose();
+      await eventually(() => !staging.existsSync());
+      expect(staging.existsSync(), isFalse);
+    });
+
+    test('dispose after an import leaves no staging dir', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final c = stagedController();
+      await c.open(await exportPath());
+      expect(await c.confirm(), 'trip');
+
+      c.dispose();
+      await eventually(() => !staging.existsSync());
+      expect(staging.existsSync(), isFalse);
+    });
+
+    test('a plan that lands after dispose is dropped', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final c = stagedController();
+      final reading = c.open(await exportPath());
+
+      c.dispose();
+      await reading;
+      await eventually(() => !staging.existsSync());
+      expect(staging.existsSync(), isFalse);
     });
   });
 

@@ -41,6 +41,11 @@ class RunReplaceDeviceEffect extends SettingsEffect {
   final String passphrase;
 }
 
+/// Drop the staged files of a restore that was abandoned.
+class DiscardRestoreEffect extends SettingsEffect {
+  const DiscardRestoreEffect();
+}
+
 /// Erase the data and the keypair — the device goes back to onboarding.
 class RunResetIdentityEffect extends SettingsEffect {
   const RunResetIdentityEffect();

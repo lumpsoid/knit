@@ -16,4 +16,8 @@ abstract interface class CollectionShareImportRepository {
   Future<Result<CollectionShareImportResult, CollectionShareFailure>> apply(
     CollectionShareImportPlan plan,
   );
+
+  /// Deletes the files the last [plan] staged, when it is dropped without
+  /// being applied. Applying already clears them; then this does nothing.
+  Future<void> discard();
 }

@@ -20,4 +20,9 @@ abstract interface class BackupImportRepository {
     BackupBundle bundle,
     String passphrase,
   );
+
+  /// Deletes the files the last [plan] staged, when it is dropped without
+  /// being merged or replayed. Applying already clears them; then this does
+  /// nothing.
+  Future<void> discard();
 }

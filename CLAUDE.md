@@ -248,7 +248,9 @@ the `lib/sync/` core below.
   `MethodChannelFileSavePort` (`knit/file_save`, Kotlin `FileSaveChannel`),
   which copies the file in chunks on a background thread; desktop is
   `FilePickerFileSavePort`. `ScratchSpace` (`DirectoryScratchSpace`) gives
-  an empty temp dir per purpose. `LogArchive`, the signed-log zip layout
+  an empty temp dir per purpose; `sweep()` at app start deletes every `knit-*`
+  dir earlier runs left (a shared export, a crash), and a save deletes its
+  export file. `LogArchive`, the signed-log zip layout
   (manifest + `log.jsonl` + `blobs/<hash>`) both codecs use, streams
   `write` / `read` on a background isolate: blobs come from files, and a
   read stages each one in the scratch dir. `ArchiveCompression.stores(mime)`

@@ -19,4 +19,8 @@ abstract interface class CollectionShareExportRepository {
     required bool includeMedia,
     bool includeLinked = false,
   });
+
+  /// Deletes [file], made by an earlier export, once it has been handed on.
+  /// Best effort.
+  Future<void> discard(OutgoingFile file);
 }

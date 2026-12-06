@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:result_dart/result_dart.dart';
@@ -104,6 +105,18 @@ class SyncStoreBackupExportRepository implements BackupExportRepository {
       );
     } catch (e, st) {
       return Failure(BackupExportFailure(e, st));
+    }
+  }
+
+  @override
+  Future<void> discard(OutgoingFile file) => _discard(file.path);
+
+  /// Deletes an exported file. Best effort.
+  static Future<void> _discard(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Left in the scratch space; the next export clears it.
     }
   }
 }

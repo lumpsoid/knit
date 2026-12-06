@@ -174,9 +174,20 @@ void main() {
     test('cancel and settle drop the held bundle', () {
       const held = SettingsState(pendingRestore: bundle);
       for (final action in const [ReplaceDeviceCancelled(), RestoreSettled()]) {
-        final (next, _) = updater.update(held, action);
+        final (next, effects) = updater.update(held, action);
         expect(next.pendingRestore, isNull);
+        expect(effects, hasLength(1));
+        expect(effects!.single, isA<DiscardRestoreEffect>());
       }
+    });
+
+    test('cancel without a held bundle discards nothing', () {
+      final (next, effects) = updater.update(
+        const SettingsState(),
+        const ReplaceDeviceCancelled(),
+      );
+      expect(next.pendingRestore, isNull);
+      expect(effects, isNull);
     });
   });
 

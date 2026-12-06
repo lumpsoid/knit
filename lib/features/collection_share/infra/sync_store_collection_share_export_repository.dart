@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:knit/app/app_graph.dart';
@@ -149,6 +150,18 @@ class SyncStoreCollectionShareExportRepository
       );
     } catch (e, st) {
       return Failure(CollectionShareExportFailure(e, st));
+    }
+  }
+
+  @override
+  Future<void> discard(OutgoingFile file) => _discard(file.path);
+
+  /// Deletes an exported file. Best effort.
+  static Future<void> _discard(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Left in the scratch space; the next export clears it.
     }
   }
 

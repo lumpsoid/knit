@@ -15,9 +15,13 @@ import 'package:result_dart/result_dart.dart';
 import 'share_fixture.dart';
 
 class _FailingSavePort implements FileSavePort {
+  OutgoingFile? lastSaved;
+
   @override
-  Future<Result<bool, FileFailure>> save(OutgoingFile file) async =>
-      Failure(FileSaveFailure(StateError('disk full')));
+  Future<Result<bool, FileFailure>> save(OutgoingFile file) async {
+    lastSaved = file;
+    return Failure(FileSaveFailure(StateError('disk full')));
+  }
 }
 
 void main() {
@@ -207,6 +211,7 @@ void main() {
         blobDir: tmp.path,
       );
       expect(bundle.manifest.mediaIncluded, isFalse);
+      expect(File(delivery.lastShared!.path).existsSync(), isTrue);
     });
 
     test('save reports saved, cancelled and failed', () async {
@@ -216,19 +221,23 @@ void main() {
         await c.deliver(ShareExportDestination.save),
         ShareExportOutcome.saved,
       );
+      expect(File(save.lastSaved!.path).existsSync(), isFalse);
       save.saved = false;
       expect(
         await c.deliver(ShareExportDestination.save),
         ShareExportOutcome.cancelled,
       );
+      expect(File(save.lastSaved!.path).existsSync(), isFalse);
       expect(c.state.failed, isFalse);
 
-      final failing = controller(savePort: _FailingSavePort());
+      final failingSave = _FailingSavePort();
+      final failing = controller(savePort: failingSave);
       await failing.load();
       expect(
         await failing.deliver(ShareExportDestination.save),
         ShareExportOutcome.failed,
       );
+      expect(File(failingSave.lastSaved!.path).existsSync(), isFalse);
       expect(failing.state.failed, isTrue);
       expect(failing.state.busy, isFalse);
     });

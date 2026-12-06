@@ -184,9 +184,18 @@ void main() {
         step: OnboardStep.restorePassphrase,
         restoreBundle: bundle,
       );
-      final (next, _) = updater.update(asking, const BackTapped());
+      final (next, effects) = updater.update(asking, const BackTapped());
       expect(next.step, OnboardStep.welcome);
       expect(next.restoreBundle, isNull);
+      expect(effects, hasLength(1));
+      expect(effects!.single, isA<DiscardRestoreEffect>());
+    });
+
+    test('back from the nickname step discards nothing', () {
+      const nicknameStep = OnboardState(step: OnboardStep.nickname);
+      final (next, effects) = updater.update(nicknameStep, const BackTapped());
+      expect(next.step, OnboardStep.welcome);
+      expect(effects, isNull);
     });
   });
 

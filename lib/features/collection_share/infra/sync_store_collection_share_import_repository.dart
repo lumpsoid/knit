@@ -39,6 +39,10 @@ class SyncStoreCollectionShareImportRepository
   final DateTime Function() _now;
   final ScratchSpace _scratch;
 
+  /// The staging dir of the last plan that succeeded, until it is applied or
+  /// discarded.
+  String? _staged;
+
   @override
   Future<Result<CollectionShareImportPlan, CollectionShareFailure>> plan(
     String path,
@@ -112,6 +116,7 @@ class SyncStoreCollectionShareImportRepository
       final collectionId = bundle.manifest.collectionId;
       final collection = preview[collectionId]!;
       final me = await store.hasIdentity() ? await store.authorPubkey() : null;
+      _staged = dir;
       return Ok(
         CollectionShareImportPlan(
           bundle: bundle,
@@ -176,7 +181,16 @@ class SyncStoreCollectionShareImportRepository
       );
     } catch (e, st) {
       return Failure(CollectionShareImportFailure(e, st));
+    } finally {
+      await discard();
     }
+  }
+
+  @override
+  Future<void> discard() async {
+    final dir = _staged;
+    _staged = null;
+    if (dir != null) await _dropStaged(dir);
   }
 
   /// Drops a staged file the import will not use. Best effort: the next

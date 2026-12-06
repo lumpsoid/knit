@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,58 @@ void main() {
       addTearDown(() => Directory(b).parent.delete(recursive: true));
 
       expect(a, isNot(b));
+    });
+  });
+
+  group('DirectoryScratchSpace.sweep', () {
+    test('deletes knit- directories and keeps the rest', () async {
+      final export = Directory('${root.path}/knit-backup-export')..createSync();
+      File('${export.path}/a.zip').writeAsStringSync('zip');
+      final share = Directory('${root.path}/knit-share-import')..createSync();
+      File('${share.path}/h').writeAsStringSync('h');
+      final other = Directory('${root.path}/other')..createSync();
+      File('${other.path}/x').writeAsStringSync('x');
+      final recording = File('${root.path}/knit-recording-1.m4a')
+        ..writeAsStringSync('audio');
+
+      await space.sweep();
+
+      expect(export.existsSync(), isFalse);
+      expect(share.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+      expect(recording.existsSync(), isTrue);
+    });
+
+    test('fresh waits for a sweep still reading the root', () async {
+      final gate = Completer<Directory>();
+      final delayed = DirectoryScratchSpace(() => gate.future);
+      final stale = Directory('${root.path}/knit-share-import')..createSync();
+      File('${stale.path}/stale').writeAsStringSync('old');
+
+      final sweeping = delayed.sweep();
+      final freshing = delayed.fresh('share-import');
+      gate.complete(root);
+      final dir = await freshing;
+      await sweeping;
+
+      expect(Directory(dir).existsSync(), isTrue);
+      expect(Directory(dir).listSync(), isEmpty);
+    });
+
+    test('a failing root does not throw', () async {
+      final failing = DirectoryScratchSpace(
+        () async => throw const FileSystemException('no temp'),
+      );
+
+      await expectLater(failing.sweep(), completes);
+    });
+
+    test('a missing root is fine', () async {
+      final missing = DirectoryScratchSpace(
+        () async => Directory('${root.path}/nope'),
+      );
+
+      await expectLater(missing.sweep(), completes);
     });
   });
 }

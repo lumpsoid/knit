@@ -241,6 +241,65 @@ void main() {
     expect(staging.existsSync(), isFalse);
   });
 
+  test('discarding a plan drops its staged blobs', () async {
+    final src = await seededGraph();
+    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+
+    final staging = Directory('${tmp.path}/knit-backup-import');
+    final repo = SyncStoreBackupImportRepository(
+      graph: await emptyGraph(),
+      cipher: testCipher,
+      scratch: DirectoryScratchSpace(() async => tmp),
+    );
+    final plan = (await repo.plan(archive.path)).getOrThrow();
+    expect(plan.kind, RestoreKind.merge);
+    expect(staging.existsSync(), isTrue);
+
+    await repo.discard();
+    expect(staging.existsSync(), isFalse);
+  });
+
+  test('a merge leaves no staging dir', () async {
+    final src = await seededGraph();
+    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+
+    final staging = Directory('${tmp.path}/knit-backup-import');
+    final repo = SyncStoreBackupImportRepository(
+      graph: await emptyGraph(),
+      cipher: testCipher,
+      scratch: DirectoryScratchSpace(() async => tmp),
+    );
+    final plan = (await repo.plan(archive.path)).getOrThrow();
+    expect(staging.existsSync(), isTrue);
+    final summary = (await repo.merge(plan.bundle)).getOrThrow();
+    expect(summary.blobsRestored, 1);
+    expect(staging.existsSync(), isFalse);
+
+    await repo.discard();
+  });
+
+  test('a wrong passphrase keeps the staged blobs for a retry', () async {
+    final src = await seededGraph();
+    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+
+    final staging = Directory('${tmp.path}/knit-backup-import');
+    final repo = SyncStoreBackupImportRepository(
+      graph: await emptyGraph(identity: 'other'),
+      cipher: testCipher,
+      scratch: DirectoryScratchSpace(() async => tmp),
+    );
+    final plan = (await repo.plan(archive.path)).getOrThrow();
+    expect(plan.kind, RestoreKind.replaceDevice);
+    expect(staging.listSync(), isNotEmpty);
+
+    final result = await repo.replaceDevice(plan.bundle, 'wrong horse');
+    expect(result.error, isA<BackupWrongPassphraseFailure>());
+    expect(staging.existsSync(), isTrue);
+
+    await repo.discard();
+    expect(staging.existsSync(), isFalse);
+  });
+
   test("a deleted attachment's blob is left out", () async {
     final src = await seededGraph();
     final gone = Uint8List.fromList([7, 7, 7]);

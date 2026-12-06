@@ -62,6 +62,8 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
         await _pickBackup(dispatch);
       case RestoreBackupEffect(:final bundle, :final passphrase):
         await _restore(bundle, passphrase, dispatch);
+      case DiscardRestoreEffect():
+        await _import.discard();
     }
   }
 
@@ -83,12 +85,14 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
     final planned = await _import.plan(path);
     switch (planned) {
       case Ok(value: RestorePlan(:final bundle, :final kind)):
-        dispatch(switch (kind) {
-          RestoreKind.replaceDevice => RestorePicked(bundle),
+        switch (kind) {
+          case RestoreKind.replaceDevice:
+            dispatch(RestorePicked(bundle));
           // No identity here and none in the bundle — nothing to restore.
-          RestoreKind.merge || RestoreKind.missingIdentity =>
-            const RestoreRejected(OnboardRestoreError.noIdentity),
-        });
+          case RestoreKind.merge || RestoreKind.missingIdentity:
+            await _import.discard();
+            dispatch(const RestoreRejected(OnboardRestoreError.noIdentity));
+        }
       case Failure(error: BackupCorruptArchiveFailure()):
         dispatch(const RestoreRejected(OnboardRestoreError.unreadable));
       case Failure(:final error):
@@ -117,9 +121,11 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
       case Failure(error: BackupWrongPassphraseFailure()):
         dispatch(const RestorePassphraseRejected());
       case Failure(error: BackupMissingIdentityFailure()):
+        await _import.discard();
         dispatch(const RestoreRejected(OnboardRestoreError.noIdentity));
       case Failure(:final error):
         _log.severe('Backup restore failed', error.error, error.stackTrace);
+        await _import.discard();
         dispatch(const RestoreRejected(OnboardRestoreError.failed));
     }
   }
