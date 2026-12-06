@@ -590,5 +590,27 @@ void main() {
 
       expect(export.markdown, '~~a~~\n');
     });
+
+    test('task-list boxes and quotes with no space stay outside the mark', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.text,
+              text: '- [ ] todo\n- [x] done\n>quote\n>> deep',
+              settled: true,
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+      );
+
+      expect(
+        export.markdown,
+        '- [ ] ~~todo~~\n- [x] ~~done~~\n>~~quote~~\n>> ~~deep~~\n',
+      );
+    });
   });
 }

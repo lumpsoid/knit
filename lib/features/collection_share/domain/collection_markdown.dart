@@ -156,7 +156,8 @@ abstract final class CollectionMarkdown {
   /// A line's block prefix (indent, heading, quote, bullet or number markers),
   /// its content, and its trailing spaces.
   static final RegExp _markedLine = RegExp(
-    r'^(\s*(?:(?:#{1,6}|>|[-*+]|\d{1,9}[.)])\s+)*)(.*?)(\s*)$',
+    r'^(\s*(?:(?:#{1,6}\s+)|(?:>\s*)|'
+    r'(?:(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?))*)(.*?)(\s*)$',
     dotAll: true,
   );
 
