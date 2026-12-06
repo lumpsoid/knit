@@ -51,4 +51,44 @@ void main() {
       expect(a, isNot(b));
     });
   });
+
+  group('DirectoryScratchSpace.sweep', () {
+    test('deletes knit- directories and keeps the rest', () async {
+      final export = Directory('${root.path}/knit-backup-export')..createSync();
+      File('${export.path}/a.zip').writeAsStringSync('zip');
+      final share = Directory('${root.path}/knit-share-import')..createSync();
+      File('${share.path}/h').writeAsStringSync('h');
+      final other = Directory('${root.path}/other')..createSync();
+      File('${other.path}/x').writeAsStringSync('x');
+      final recording = File('${root.path}/knit-recording-1.m4a')
+        ..writeAsStringSync('audio');
+
+      await space.sweep();
+
+      expect(export.existsSync(), isFalse);
+      expect(share.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+      expect(recording.existsSync(), isTrue);
+    });
+
+    test('fresh after sweep gets an empty directory', () async {
+      final stale = Directory('${root.path}/knit-share-import')..createSync();
+      File('${stale.path}/stale').writeAsStringSync('old');
+
+      final sweeping = space.sweep();
+      final dir = await space.fresh('share-import');
+      await sweeping;
+
+      expect(Directory(dir).existsSync(), isTrue);
+      expect(Directory(dir).listSync(), isEmpty);
+    });
+
+    test('a missing root is fine', () async {
+      final missing = DirectoryScratchSpace(
+        () async => Directory('${root.path}/nope'),
+      );
+
+      await expectLater(missing.sweep(), completes);
+    });
+  });
 }

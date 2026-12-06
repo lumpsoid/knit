@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 
@@ -155,6 +156,8 @@ void bootstrap(AppConfig config) {
   // The temp files the backup and collection-share exports write before they
   // are shared or saved: one scratch space for both.
   final scratch = DirectoryScratchSpace(getTemporaryDirectory);
+  // Leftovers of earlier runs (a shared export, a crash); off the first frame.
+  unawaited(scratch.sweep());
   // Saving an export: on Android the native streaming save (the system dialog
   // and a chunked copy); desktop's file picker copies the finished file.
   final FileSavePort savePort = Platform.isAndroid
