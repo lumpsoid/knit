@@ -1514,6 +1514,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Получатель увидит её только для чтения, с пометкой, что она от вас, и сможет сохранить свою копию.';
 
   @override
+  String get shareExportFormatKnit => 'Knit';
+
+  @override
+  String get shareExportFormatMarkdown => 'Markdown';
+
+  @override
+  String get shareExportMarkdownHint =>
+      'Читаемая копия для других приложений: карточки в Markdown, разделённые ---. С медиафайлами — .zip с файлами. Обратно в Knit её не импортировать.';
+
+  @override
   String get shareExportSend => 'Отправить';
 
   @override

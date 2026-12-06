@@ -19,7 +19,7 @@ replaces the file as the transport; the read-only model, fork and purge stay.
 | Media | Sender toggle **Include media** (default on, size shown). Without it, cards show a "media not included" placeholder; a later file with media fills it by `content_hash` |
 | Card marks | Settled / emphasized / archived travel as-is (they are signed fields) |
 | Protection | None. A plain signed zip; the transport is the boundary |
-| Export | Collection ⋮ → **Share as file** → sheet: size + media toggle → **Send** (share_plus) / **Save to file** |
+| Export | Collection ⋮ → **Share as file** → sheet: **Knit / Markdown** picker, size + media toggle → **Send** (share_plus) / **Save to file**. Markdown is a one-way copy, see "Markdown (readable copy)" |
 | Import from | Opening a `.knitc` from another app (Android VIEW intent + share-capture), and **Settings → Data → Import collection** |
 | Recipient may | Present it, pin and archive it (local-only), find it in search, link to it from their own cards |
 | Remove | **Local purge**: projection rows + its ops in `change_log` + unreferenced blobs. Nothing signed; a re-import restores it |
@@ -174,6 +174,49 @@ identical. The recipient's own links into the set survive and become broken
 chips. Afterwards, blobs no longer referenced are deleted (the `DeviceEraser`
 blob path). It refuses an own collection: that path is the signed Delete.
 
+## Markdown (readable copy)
+
+The sheet's **Markdown** choice writes a readable copy for other apps. It is
+one-way: Knit does not import it. The `.knitc` stays the transport between
+Knit installs.
+
+Layout: `# <title>`, the description, then each live card in feed order. The
+header and each card are joined by a `---` thematic break with blank lines
+around it. Card text is copied verbatim, except that a line which is itself a
+thematic break gets a leading `\`, so it cannot read as a separator. Settled
+and emphasized marks are not exported. Links out become a `- → <label>` list
+under their card; a card target adds ` (in <collection>)`. Broken links are
+dropped.
+
+Media: with **Include media** on and the bytes present, the file is
+`<stem>.zip`, holding `<stem>.md` and `media/NN-<name>` files. A photo is
+linked as `![<name>](media/…)`, audio and files as `[<name>](media/…)`.
+Otherwise the file is a plain `<stem>.md` with placeholders: `*[photo]*`,
+`*[audio: <name>]*`, `*[file: <name>]*`.
+
+The linked-collections switch, the outside-links warning and the size line are
+hidden for Markdown.
+
+A small example, with media off:
+
+```markdown
+# Trip to Kyoto
+
+Three days, two of them in Gion.
+
+---
+
+Ryokan booked for the 12th.
+
+- → Packing list (in Lists)
+
+---
+
+*[photo]*
+
+Shinkansen seat 14D, car 6.
+```
+
 ## Code shape
 
 A lightweight feature `lib/features/collection_share/` (controller +
@@ -186,15 +229,19 @@ ChangeNotifier state), plus additions to the sync core.
 - **domain**: `CollectionShareManifest`, `CollectionShareBundle`,
   `ShareSetSelector` (winner per entity), `CollectionShareImportPolicy`,
   `CollectionOwnership`, `ArchiveTarget`, `ForkPlanner`, sealed
-  `CollectionShareFailure`. Ports: `CollectionShareExportRepository`,
-  `CollectionShareImportRepository`, `CollectionPurgeRepository`,
-  `CollectionForkRepository`, `LocalArchiveRepository`.
+  `CollectionShareFailure`, `ShareExportFormat`, `CollectionShareFiles.stemOf`
+  (the file stem rule, shared by `.knitc` and Markdown), `CollectionMarkdown`
+  (pure renderer over a `MarkdownSource`). Ports:
+  `CollectionShareExportRepository`, `CollectionShareImportRepository`,
+  `CollectionPurgeRepository`, `CollectionForkRepository`,
+  `LocalArchiveRepository`, `CollectionMarkdownExportRepository`.
 - **infra**: `CollectionShareCodec` (shares zip helpers with
-  `BackupArchiveCodec`), SyncStore-backed repositories, and the backup's
-  save / source / delivery ports moved to `lib/core/files/` so both features
-  use them.
-- **presentation**: `CollectionShareExportController` + sheet,
-  `CollectionShareImportController` + preview sheet. The read-only gating
+  `BackupArchiveCodec`), SyncStore-backed repositories (including
+  `SyncStoreCollectionMarkdownExportRepository`, batched reads of `feed`,
+  `getMany` and `linksOutOf`), and the backup's save / source / delivery ports
+  moved to `lib/core/files/` so both features use them.
+- **presentation**: `CollectionShareExportController` + sheet (with the
+  Knit / Markdown picker), `CollectionShareImportController` + preview sheet. The read-only gating
   lands in the existing FCIS features (collection, timeline, card_links,
   collection_details, share_capture), each asking `CollectionOwnership`.
 - **Android**: a VIEW intent filter for the mime (+ `*.knitc` path pattern as
@@ -231,6 +278,9 @@ The build follows the order above. Where the code landed differs from the plan:
   `quickInput` flag on the published tile, kept by the Android store).
 - The Timeline's long-press sheet offers no Delete for an imported collection; Remove
   lives in the Collection ⋮ sheet.
+- The Markdown export was not in the build order. It is a read-only path: no
+  manifest, no policy, no import. Its rendering stays in the pure `CollectionMarkdown`,
+  and the repository only reads the rows it needs.
 
 ## Known limits
 
@@ -240,3 +290,9 @@ The build follows the order above. Where the code landed differs from the plan:
   `C` that are missing from a *newer* file.
 - **A file is a snapshot.** Updates need a new file (the relay fixes this).
 - **There is no revoke**, the same honesty as §10.6: what was sent stays sent.
+- **Markdown is one-way.** The `.md` or `.zip` carries no ids, signatures or
+  history, and Knit does not import it. Use the `.knitc` to move a collection.
+- **Placeholder words are English** (`photo`, `audio`, `file`); they do not
+  follow the app language.
+- **Card text is not otherwise escaped.** A `*`, `#` or `<` in a card reads as
+  Markdown in the receiving app. Only a line that is a thematic break is escaped.

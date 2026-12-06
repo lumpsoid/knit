@@ -53,6 +53,7 @@ import 'package:knit/features/collection_present/infra/sync_store_present_read_r
 import 'package:knit/features/collection_present/infra/wakelock_plus_screen_awake.dart';
 import 'package:knit/features/collection_present/presentation/present_controller.dart';
 import 'package:knit/features/collection_present/presentation/present_route_args.dart';
+import 'package:knit/features/collection_share/infra/sync_store_collection_markdown_export_repository.dart';
 import 'package:knit/features/collection_share/infra/sync_store_collection_share_export_repository.dart';
 import 'package:knit/features/collection_share/infra/shared_preferences_local_archive_repository.dart';
 import 'package:knit/features/collection_share/infra/sync_store_collection_share_import_repository.dart';
@@ -450,11 +451,16 @@ void bootstrap(AppConfig config) {
   CollectionScope.setReaderRouteArgsWriter(readerRouteArgs);
   CollectionScope.setReaderFactory(createReader);
   // Collection share by file (docs/collection_share.md), from the same ⋮
-  // sheet: the collection's signed ops (and media) as a .knitc to send or save.
+  // sheet: the collection's signed ops (and media) as a .knitc, or as Markdown,
+  // to send or save.
   CollectionScope.setShareExportFactory(
     (collectionId) => CollectionShareExportController(
       collectionId: collectionId,
       exportRepository: SyncStoreCollectionShareExportRepository(
+        graph: graph,
+        scratch: scratch,
+      ),
+      markdownRepository: SyncStoreCollectionMarkdownExportRepository(
         graph: graph,
         scratch: scratch,
       ),
