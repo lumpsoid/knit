@@ -165,6 +165,7 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
 
   Future<void> _deliverSave(OutgoingFile archive) async {
     final result = await _save.save(archive);
+    await _export.discard(archive);
     switch (result) {
       case Ok(value: final didSave):
         if (didSave) {

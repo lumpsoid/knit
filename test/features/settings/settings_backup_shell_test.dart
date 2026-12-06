@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
@@ -124,6 +126,7 @@ void main() {
     );
 
     expect(delivery.lastShared, isNotNull);
+    expect(File(delivery.lastShared!.path).existsSync(), isTrue);
     expect(save.lastSaved, isNull);
     expect(
       uiEffects.whereType<SettingsBackupExportedUiEffect>().single.destination,
@@ -139,6 +142,7 @@ void main() {
     );
 
     expect(save.lastSaved, isNotNull);
+    expect(File(save.lastSaved!.path).existsSync(), isFalse);
     expect(delivery.lastShared, isNull);
     expect(
       uiEffects.whereType<SettingsBackupExportedUiEffect>().single.destination,
@@ -156,6 +160,7 @@ void main() {
     );
 
     expect(save.lastSaved, isNotNull);
+    expect(File(save.lastSaved!.path).existsSync(), isFalse);
     expect(uiEffects.whereType<SettingsBackupExportedUiEffect>(), isEmpty);
     expect(dispatched, contains(isA<DataActionFinished>()));
   });
