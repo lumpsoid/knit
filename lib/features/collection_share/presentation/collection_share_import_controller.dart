@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection_share/domain/collection_share_failure.dart';
@@ -88,5 +90,11 @@ class CollectionShareImportController {
     state.fail(failure);
   }
 
-  void dispose() => state.dispose();
+  /// Drops what a preview staged unless it is being (or was) imported.
+  void dispose() {
+    if (state.status != ShareImportStatus.importing) {
+      unawaited(_import.discard());
+    }
+    state.dispose();
+  }
 }

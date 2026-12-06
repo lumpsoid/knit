@@ -324,6 +324,43 @@ void main() {
       expect(await c.confirm(), isNull);
       expect(channel.events, isEmpty);
     });
+
+    CollectionShareImportController stagedController() {
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+      return CollectionShareImportController(
+        importRepository: staged,
+        sourcePort: source,
+        collectionRouteArgs: routeArgs,
+        timelineChannel: channel,
+        logger: Logger('test'),
+      );
+    }
+
+    test('dispose without confirm drops the staged blobs', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final c = stagedController();
+      await c.open(await exportPath());
+      expect(c.state.status, ShareImportStatus.ready);
+      expect(staging.existsSync(), isTrue);
+
+      c.dispose();
+      await pumpEventQueue();
+      expect(staging.existsSync(), isFalse);
+    });
+
+    test('dispose after confirm does not fail', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final c = stagedController();
+      await c.open(await exportPath());
+      expect(await c.confirm(), 'trip');
+
+      c.dispose();
+      await pumpEventQueue();
+      expect(staging.existsSync(), isFalse);
+    });
   });
 
   test('CollectionShareFiles.matches by mime or .knitc name', () {
