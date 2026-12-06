@@ -184,20 +184,32 @@ Layout: `# <title>`, the description, then each live card in feed order. The
 header and each card are joined by a `---` thematic break with blank lines
 around it. Card text is copied verbatim, except that a line which is itself a
 thematic break gets a leading `\`, so it cannot read as a separator. Settled
-and emphasized marks are not exported. Links out become a `- → <label>` list
-under their card; a card target adds ` (in <collection>)`. Broken links are
+Settled cards are wrapped in `~~…~~` (GFM strikethrough) and emphasized cards
+in `**…**`. The marks are applied per line, so a multi-line card keeps them on
+each line. A block marker (`#`, `>`, `-`, `1.`) stays outside the marks, and
+media and link lines carry none. Links out become a `- → <label>` list under
+their card; a card target adds ` (<in> <collection>)`. Broken links are
 dropped.
 
+The words the file writes (`photo`, `audio`, `file`, `card`, `Untitled`, and the
+`in` of a card link) are translated: they come from the app's l10n through the
+export's labels, so a Russian app writes `в` for "in".
+
 Media: with **Include media** on and the bytes present, the file is
-`<stem>.zip`, holding `<stem>.md` and `media/NN-<name>` files. A photo is
-linked as `![<name>](media/…)`, audio and files as `[<name>](media/…)`.
-Otherwise the file is a plain `<stem>.md` with placeholders: `*[photo]*`,
-`*[audio: <name>]*`, `*[file: <name>]*`.
+`<stem>.zip`. It holds `<stem>.md` at the root and a `<stem>-media/` folder
+beside it, with `NN-<name>` files. `<stem>` is the collection's title cleaned
+for a file name (`CollectionShareFiles.stemOf`). A photo is linked as
+`![<name>](<stem>-media/01-photo.png)`, audio and files as
+`[<name>](<stem>-media/…)`. The links are relative and percent-encoded
+(`Trip%20to%20Kyoto-media/01-photo.png`), so they resolve once the zip is
+unpacked with the folder next to the `.md`. Media file names stay ASCII.
+Otherwise the file is a plain `<stem>.md` with placeholders in the app's words:
+`*[photo]*`, `*[audio: <name>]*`, `*[file: <name>]*`.
 
 The linked-collections switch, the outside-links warning and the size line are
 hidden for Markdown.
 
-A small example, with media off:
+A small example, with media off and English words:
 
 ```markdown
 # Trip to Kyoto
@@ -206,7 +218,7 @@ Three days, two of them in Gion.
 
 ---
 
-Ryokan booked for the 12th.
+~~Ryokan booked for the 12th.~~
 
 - → Packing list (in Lists)
 
@@ -214,7 +226,7 @@ Ryokan booked for the 12th.
 
 *[photo]*
 
-Shinkansen seat 14D, car 6.
+**Shinkansen seat 14D, car 6.**
 ```
 
 ## Code shape
@@ -292,7 +304,8 @@ The build follows the order above. Where the code landed differs from the plan:
 - **There is no revoke**, the same honesty as §10.6: what was sent stays sent.
 - **Markdown is one-way.** The `.md` or `.zip` carries no ids, signatures or
   history, and Knit does not import it. Use the `.knitc` to move a collection.
-- **Placeholder words are English** (`photo`, `audio`, `file`); they do not
-  follow the app language.
+- **Marks may show raw.** The settled `~~` is GFM strikethrough and may show as
+  literal tildes in strict CommonMark viewers. Code fences inside a marked card
+  get marks too.
 - **Card text is not otherwise escaped.** A `*`, `#` or `<` in a card reads as
   Markdown in the receiving app. Only a line that is a thematic break is escaped.

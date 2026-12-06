@@ -471,8 +471,9 @@ the `lib/sync/` core below.
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →
   send or save. The sheet's Knit / Markdown picker can also write a one-way
-  readable copy (`.md`, or `.zip` with `media/`): the pure `CollectionMarkdown`
-  renders the cards (split by `---`) over the reads of
+  readable copy (`.md`, or `.zip` with a `<title>-media/` folder): the pure
+  `CollectionMarkdown` renders the cards (split by `---`, settled `~~`,
+  emphasized `**`, translated words) over the reads of
   `CollectionMarkdownExportRepository`. Import: Settings → Data →
   "Import collection", an opened `.knitc` (Android VIEW filter) or a shared
   one (the share-capture gate

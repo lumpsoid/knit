@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:knit/core/attachments/presentation/byte_size.dart';
+import 'package:knit/features/collection_share/domain/collection_markdown.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_state.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -50,7 +51,18 @@ class _CollectionShareExportSheetState
   }
 
   Future<void> _deliver(ShareExportDestination destination) async {
-    final outcome = await _controller.deliver(destination);
+    final l10n = AppLocalizations.of(context);
+    final outcome = await _controller.deliver(
+      destination,
+      labels: MarkdownLabels(
+        photo: l10n.shareMarkdownPhoto,
+        audio: l10n.shareMarkdownAudio,
+        file: l10n.shareMarkdownFile,
+        card: l10n.shareMarkdownCard,
+        untitled: l10n.labelUntitled,
+        within: l10n.shareMarkdownIn,
+      ),
+    );
     if (!mounted) return;
     if (outcome == ShareExportOutcome.sent ||
         outcome == ShareExportOutcome.saved) {

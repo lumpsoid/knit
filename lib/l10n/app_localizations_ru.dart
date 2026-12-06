@@ -1521,7 +1521,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get shareExportMarkdownHint =>
-      'Читаемая копия для других приложений: карточки в Markdown, разделённые ---. С медиафайлами — .zip с файлами. Обратно в Knit её не импортировать.';
+      'Читаемая копия для других приложений: карточки в Markdown, разделённые ---. С медиафайлами — .zip, файлы в папке с именем коллекции. Обратно в Knit её не импортировать.';
+
+  @override
+  String get shareMarkdownPhoto => 'фото';
+
+  @override
+  String get shareMarkdownAudio => 'аудио';
+
+  @override
+  String get shareMarkdownFile => 'файл';
+
+  @override
+  String get shareMarkdownCard => 'карточка';
+
+  @override
+  String get shareMarkdownIn => 'в';
 
   @override
   String get shareExportSend => 'Отправить';

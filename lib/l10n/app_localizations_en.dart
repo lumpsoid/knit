@@ -1473,7 +1473,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareExportMarkdownHint =>
-      'A readable copy for other apps: the cards as Markdown, split by ---. With media it comes as a .zip with the files. Knit can\'t import it back.';
+      'A readable copy for other apps: the cards as Markdown, split by ---. With media it comes as a .zip with the files in a folder named after the collection. Knit can\'t import it back.';
+
+  @override
+  String get shareMarkdownPhoto => 'photo';
+
+  @override
+  String get shareMarkdownAudio => 'audio';
+
+  @override
+  String get shareMarkdownFile => 'file';
+
+  @override
+  String get shareMarkdownCard => 'card';
+
+  @override
+  String get shareMarkdownIn => 'in';
 
   @override
   String get shareExportSend => 'Send';

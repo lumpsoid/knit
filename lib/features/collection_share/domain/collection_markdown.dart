@@ -32,19 +32,25 @@ class MarkdownLink {
   bool get isCard => collectionTitle != null;
 }
 
-/// A card as the Markdown export reads it: its kind, text, media and links.
+/// A card as the Markdown export reads it: its kind, text, media, links and
+/// marks. [settled] and [emphasized] are exclusive in the app; when both are
+/// set, settled wins.
 class MarkdownCard {
   const MarkdownCard({
     required this.kind,
     required this.text,
     this.media = const [],
     this.links = const [],
+    this.settled = false,
+    this.emphasized = false,
   });
 
   final CardKind kind;
   final String text;
   final List<MarkdownMedia> media;
   final List<MarkdownLink> links;
+  final bool settled;
+  final bool emphasized;
 }
 
 /// The collection to render: its title and description, then its cards in
@@ -61,7 +67,9 @@ class MarkdownSource {
   final List<MarkdownCard> cards;
 }
 
-/// A media file the export puts at [path] (relative to the export root).
+/// A media file the export puts at [path] (relative to the export root). The
+/// path is the raw zip entry name, `<mediaFolder>/NN-<base>`; the Markdown
+/// link to it is percent-encoded.
 class MarkdownMediaFile {
   const MarkdownMediaFile({
     required this.contentHash,
@@ -82,6 +90,41 @@ class MarkdownExport {
   final List<MarkdownMediaFile> files;
 }
 
+/// The words the export writes into the file itself, in the app language
+/// (the sheet passes the l10n ones).
+class MarkdownLabels {
+  const MarkdownLabels({
+    required this.photo,
+    required this.audio,
+    required this.file,
+    required this.card,
+    required this.untitled,
+    required this.within,
+  });
+
+  static const MarkdownLabels english = MarkdownLabels(
+    photo: 'photo',
+    audio: 'audio',
+    file: 'file',
+    card: 'card',
+    untitled: 'Untitled',
+    within: 'in',
+  );
+
+  final String photo;
+  final String audio;
+  final String file;
+
+  /// The fallback link text of a card link with no label.
+  final String card;
+
+  /// The fallback link text of a collection link with no label.
+  final String untitled;
+
+  /// The word before a card link's collection: `- → card (in Trips)`.
+  final String within;
+}
+
 /// Which media kind a card's attachments render as.
 enum _MediaKind {
   photo,
@@ -97,14 +140,26 @@ enum _MediaKind {
 
 /// Renders a collection as Markdown (docs/collection_share.md "Markdown").
 /// Pure: the caller reads the rows and passes them in. Each card is one block
-/// and blocks are separated by a thematic break. Media is linked to `media/`
-/// paths only when [render] is asked to include it and the bytes are here;
-/// otherwise a placeholder stands in. Labels here are English literals.
+/// and blocks are separated by a thematic break. Media is linked to paths under
+/// the media folder (named after the collection) only when [render] is asked to
+/// include it and the bytes are here; otherwise a placeholder stands in. The
+/// words the file shows come in as [MarkdownLabels].
 abstract final class CollectionMarkdown {
   static const String separator = '\n\n---\n\n';
 
   static const int _maxPathBase = 80;
   static const int _maxPathExtension = 10;
+
+  static const String _settledMark = '~~';
+  static const String _emphasisMark = '**';
+
+  /// A line's block prefix (indent, heading, quote, bullet or number markers),
+  /// its content, and its trailing spaces.
+  static final RegExp _markedLine = RegExp(
+    r'^(\s*(?:(?:#{1,6}\s+)|(?:>\s*)|'
+    r'(?:(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?))*)(.*?)(\s*)$',
+    dotAll: true,
+  );
 
   static const Map<String, String> _extensions = {
     'image/jpeg': 'jpg',
@@ -136,13 +191,21 @@ abstract final class CollectionMarkdown {
   static MarkdownExport render(
     MarkdownSource source, {
     required bool includeMedia,
+    required String mediaFolder,
+    MarkdownLabels labels = MarkdownLabels.english,
   }) {
     // Keyed by content hash, so the map's insertion order is first-use order.
     final files = <String, MarkdownMediaFile>{};
     final blocks = <String>[
       ?_header(source),
       for (final card in source.cards)
-        ?_cardBlock(card, includeMedia: includeMedia, files: files),
+        ?_cardBlock(
+          card,
+          includeMedia: includeMedia,
+          mediaFolder: mediaFolder,
+          labels: labels,
+          files: files,
+        ),
     ];
     if (blocks.isEmpty) return const MarkdownExport(markdown: '', files: []);
     return MarkdownExport(
@@ -164,20 +227,24 @@ abstract final class CollectionMarkdown {
   static String? _cardBlock(
     MarkdownCard card, {
     required bool includeMedia,
+    required String mediaFolder,
+    required MarkdownLabels labels,
     required Map<String, MarkdownMediaFile> files,
   }) {
     final parts = [
-      _text(card.text),
+      _marked(_text(card.text), _markOf(card)),
       [
         for (final media in card.media)
           _mediaLine(
             card.kind,
             media,
             includeMedia: includeMedia,
+            mediaFolder: mediaFolder,
+            labels: labels,
             files: files,
           ),
       ].join('\n\n'),
-      [for (final link in card.links) _linkLine(link)].join('\n'),
+      [for (final link in card.links) _linkLine(link, labels)].join('\n'),
     ].where((part) => part.isNotEmpty).toList();
     return parts.isEmpty ? null : parts.join('\n\n');
   }
@@ -195,39 +262,74 @@ abstract final class CollectionMarkdown {
   static String _escapeThematicBreak(String line) =>
       _thematicBreak.hasMatch(line) ? '\\${line.trimLeft()}' : line;
 
+  /// The mark a card's text is wrapped in, if any. Settled wins over emphasis.
+  static String? _markOf(MarkdownCard card) =>
+      card.settled ? _settledMark : (card.emphasized ? _emphasisMark : null);
+
+  /// Wraps each line's content in [mark], after its block prefix, so a heading,
+  /// quote, bullet or number keeps its meaning. Blank lines and lines with no
+  /// content are left as they are.
+  static String _marked(String text, String? mark) {
+    if (mark == null) return text;
+    return text
+        .split('\n')
+        .map((line) {
+          final match = _markedLine.firstMatch(line);
+          final prefix = match?.group(1) ?? '';
+          final content = match?.group(2) ?? '';
+          if (content.isEmpty) return line;
+          return '$prefix$mark$content$mark';
+        })
+        .join('\n');
+  }
+
   static String _mediaLine(
     CardKind cardKind,
     MarkdownMedia media, {
     required bool includeMedia,
+    required String mediaFolder,
+    required MarkdownLabels labels,
     required Map<String, MarkdownMediaFile> files,
   }) {
     final kind = _MediaKind.of(cardKind);
     final name = (media.name ?? '').trim();
     if (includeMedia && media.available) {
-      final path = _pathFor(kind, media, files);
+      final href = _href(
+        _pathFor(kind, media, mediaFolder: mediaFolder, files: files),
+      );
       final shown = _escapeName(name);
       return switch (kind) {
-        _MediaKind.photo => '![$shown]($path)',
-        _MediaKind.audio => '[${shown.isEmpty ? 'audio' : shown}]($path)',
-        _MediaKind.file => '[${shown.isEmpty ? 'file' : shown}]($path)',
+        _MediaKind.photo => '![$shown]($href)',
+        _MediaKind.audio =>
+          '[${shown.isEmpty ? _escapeName(labels.audio) : shown}]($href)',
+        _MediaKind.file =>
+          '[${shown.isEmpty ? _escapeName(labels.file) : shown}]($href)',
       };
     }
-    if (kind == _MediaKind.photo) return '*[photo]*';
-    final label = kind.name;
+    final label = _escapeName(_kindLabel(kind, labels));
+    if (kind == _MediaKind.photo) return '*[$label]*';
     return name.isEmpty ? '*[$label]*' : '*[$label: ${_escapeName(name)}]*';
   }
+
+  static String _kindLabel(_MediaKind kind, MarkdownLabels labels) =>
+      switch (kind) {
+        _MediaKind.photo => labels.photo,
+        _MediaKind.audio => labels.audio,
+        _MediaKind.file => labels.file,
+      };
 
   /// The path a media item is linked at. The first item with a hash fixes its
   /// number and base name; a repeat reuses that path.
   static String _pathFor(
     _MediaKind kind,
-    MarkdownMedia media,
-    Map<String, MarkdownMediaFile> files,
-  ) {
+    MarkdownMedia media, {
+    required String mediaFolder,
+    required Map<String, MarkdownMediaFile> files,
+  }) {
     final known = files[media.contentHash];
     if (known != null) return known.path;
     final number = (files.length + 1).toString().padLeft(2, '0');
-    final path = 'media/$number-${_pathBase(kind, media)}';
+    final path = '$mediaFolder/$number-${_pathBase(kind, media)}';
     files[media.contentHash] = MarkdownMediaFile(
       contentHash: media.contentHash,
       path: path,
@@ -267,16 +369,30 @@ abstract final class CollectionMarkdown {
   static String _bareMime(String? mime) =>
       (mime ?? '').split(';').first.trim().toLowerCase();
 
-  static String _linkLine(MarkdownLink link) {
+  static String _linkLine(MarkdownLink link, MarkdownLabels labels) {
     final label = link.label.trim();
     final target = link.collectionTitle;
     if (target == null) {
-      return '- → ${label.isEmpty ? 'Untitled' : label}';
+      return '- → ${label.isEmpty ? _escapeName(labels.untitled) : label}';
     }
-    final name = label.isEmpty ? 'card' : label;
+    final name = label.isEmpty ? _escapeName(labels.card) : label;
     final collection = target.trim();
-    return collection.isEmpty ? '- → $name' : '- → $name (in $collection)';
+    return collection.isEmpty
+        ? '- → $name'
+        : '- → $name (${_escapeName(labels.within)} $collection)';
   }
+
+  /// The Markdown link target for a raw media [path]: percent-encodes the
+  /// characters that would end or break the link. `%` goes first, so the
+  /// escapes it adds are not escaped again.
+  static String _href(String path) => path
+      .replaceAll('%', '%25')
+      .replaceAll(' ', '%20')
+      .replaceAll('#', '%23')
+      .replaceAll('(', '%28')
+      .replaceAll(')', '%29')
+      .replaceAll('[', '%5B')
+      .replaceAll(']', '%5D');
 
   /// Backslash-escapes the characters that would open markup in alt text,
   /// link text or a placeholder. The backslash goes first, so it is not
