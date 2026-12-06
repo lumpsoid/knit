@@ -1,4 +1,5 @@
 import 'package:knit/core/files/domain/domain.dart';
+import 'package:knit/features/collection_share/domain/collection_markdown.dart';
 import 'package:knit/features/collection_share/domain/collection_markdown_export_repository.dart';
 import 'package:knit/features/collection_share/domain/collection_share_export_repository.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_state.dart';
@@ -58,25 +59,32 @@ class CollectionShareExportController {
   /// "Include linked collections": the size estimate follows the switch.
   void setIncludeLinked(bool include) => state.setIncludeLinked(include);
 
-  /// Build the file and deliver it to [destination]. Null while one is
-  /// already running.
+  /// Build the file and deliver it to [destination]. [labels] are the words
+  /// the Markdown copy writes into the file (the app language); the Knit file
+  /// ignores them. Null while one is already running.
   Future<ShareExportOutcome?> deliver(
-    ShareExportDestination destination,
-  ) async {
+    ShareExportDestination destination, {
+    MarkdownLabels labels = MarkdownLabels.english,
+  }) async {
     if (state.busy) return null;
     state.startDelivery();
-    final outcome = await _deliver(destination);
+    final outcome = await _deliver(destination, labels);
     state.finishDelivery(failed: outcome == ShareExportOutcome.failed);
     return outcome;
   }
 
   Future<ShareExportOutcome> _deliver(
     ShareExportDestination destination,
+    MarkdownLabels labels,
   ) async {
     final includeMedia = state.includeMedia && state.hasMedia;
     final markdown = state.format == ShareExportFormat.markdown;
     final built = markdown
-        ? await _markdown.export(collectionId, includeMedia: includeMedia)
+        ? await _markdown.export(
+            collectionId,
+            includeMedia: includeMedia,
+            labels: labels,
+          )
         : await _export.export(
             collectionId,
             includeMedia: includeMedia,

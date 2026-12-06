@@ -40,6 +40,7 @@ class SyncStoreCollectionMarkdownExportRepository
   Future<Result<OutgoingFile, CollectionShareFailure>> export(
     String collectionId, {
     required bool includeMedia,
+    required MarkdownLabels labels,
   }) async {
     try {
       final store = _graph.store;
@@ -77,6 +78,8 @@ class SyncStoreCollectionMarkdownExportRepository
               includeMedia: includeMedia,
             ),
             links: links[row.id] ?? const [],
+            settled: row.content[CardSchema.colSettledAt] != null,
+            emphasized: row.content[CardSchema.colEmphasizedAt] != null,
           ),
       ];
       final stem = CollectionShareFiles.stemOf(_titleOf(header));
@@ -89,6 +92,7 @@ class SyncStoreCollectionMarkdownExportRepository
         ),
         includeMedia: includeMedia,
         mediaFolder: '$stem-media',
+        labels: labels,
       );
 
       final dir = await _scratch.fresh('share-markdown');

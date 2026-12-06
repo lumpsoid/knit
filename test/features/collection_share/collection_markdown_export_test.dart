@@ -26,6 +26,7 @@ void main() {
       final file = (await repository.export(
         'trip',
         includeMedia: false,
+        labels: MarkdownLabels.english,
       )).getOrThrow();
       expect(file.fileName, 'Trip to Kyoto.md');
       expect(file.mimeType, 'text/markdown');
@@ -41,6 +42,7 @@ void main() {
       final file = (await repository.export(
         'trip',
         includeMedia: true,
+        labels: MarkdownLabels.english,
       )).getOrThrow();
       expect(file.fileName, 'Trip to Kyoto.zip');
       expect(file.mimeType, 'application/zip');
@@ -63,9 +65,15 @@ void main() {
     test('media on with the blob missing writes a .md placeholder', () async {
       final sender = await device('mira');
       await seedTrip(sender);
-      final file = (await SyncStoreCollectionMarkdownExportRepository(
-        graph: graphOf(sender),
-      ).export('trip', includeMedia: true)).getOrThrow();
+      final file =
+          (await SyncStoreCollectionMarkdownExportRepository(
+                graph: graphOf(sender),
+              ).export(
+                'trip',
+                includeMedia: true,
+                labels: MarkdownLabels.english,
+              ))
+              .getOrThrow();
       expect(file.fileName, 'Trip to Kyoto.md');
       expect(File(file.path).readAsStringSync(), contains('*[photo]*'));
     });
@@ -74,18 +82,65 @@ void main() {
       final sender = await device('mira');
       await seedTrip(sender);
       await sender.delete(EntityType.card, 'c2', physicalNowMs: 2000);
-      final file = (await SyncStoreCollectionMarkdownExportRepository(
-        graph: graphOf(sender),
-      ).export('trip', includeMedia: false)).getOrThrow();
+      final file =
+          (await SyncStoreCollectionMarkdownExportRepository(
+                graph: graphOf(sender),
+              ).export(
+                'trip',
+                includeMedia: false,
+                labels: MarkdownLabels.english,
+              ))
+              .getOrThrow();
       expect(
         File(file.path).readAsStringSync(),
         '# Trip to Kyoto\n\n---\n\nc1\n\n---\n\nc3\n\n*[photo]*\n',
       );
     });
 
+    test('settled and emphasized cards are marked', () async {
+      final sender = await device('mira');
+      await seedTrip(sender);
+      await sender.edit(EntityType.card, 'c2', {'settled_at': 5000});
+      await sender.edit(EntityType.card, 'c1', {'emphasized_at': 5000});
+      final file =
+          (await SyncStoreCollectionMarkdownExportRepository(
+                graph: graphOf(sender),
+              ).export(
+                'trip',
+                includeMedia: false,
+                labels: MarkdownLabels.english,
+              ))
+              .getOrThrow();
+      expect(
+        File(file.path).readAsStringSync(),
+        '# Trip to Kyoto\n\n---\n\n**c1**\n\n- → c2 (in Trip to Kyoto)\n\n'
+        '---\n\n~~c2~~\n\n---\n\nc3\n\n*[photo]*\n',
+      );
+    });
+
+    test('labels reach the file', () async {
+      final file = (await repository.export(
+        'trip',
+        includeMedia: false,
+        labels: const MarkdownLabels(
+          photo: 'фото',
+          audio: 'a',
+          file: 'f',
+          card: 'c',
+          untitled: 'u',
+          within: 'в',
+        ),
+      )).getOrThrow();
+      expect(File(file.path).readAsStringSync(), contains('*[фото]*'));
+    });
+
     test('an unknown collection fails', () async {
       expect(
-        (await repository.export('nope', includeMedia: true)).error,
+        (await repository.export(
+          'nope',
+          includeMedia: true,
+          labels: MarkdownLabels.english,
+        )).error,
         isA<CollectionShareExportFailure>(),
       );
     });
@@ -94,6 +149,7 @@ void main() {
       final file = (await repository.export(
         'trip',
         includeMedia: false,
+        labels: MarkdownLabels.english,
       )).getOrThrow();
       expect(File(file.path).existsSync(), isTrue);
       await repository.discard(file);
