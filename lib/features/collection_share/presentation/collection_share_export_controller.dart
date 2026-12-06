@@ -1,4 +1,5 @@
 import 'package:knit/core/files/domain/domain.dart';
+import 'package:knit/features/collection_share/domain/collection_markdown_export_repository.dart';
 import 'package:knit/features/collection_share/domain/collection_share_export_repository.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_state.dart';
 import 'package:logging/logging.dart';
@@ -11,23 +12,27 @@ enum ShareExportDestination { send, save }
 enum ShareExportOutcome { sent, saved, cancelled, failed }
 
 /// The "Share as file" sheet's input object (docs/collection_share.md
-/// "Export"): reads the size estimate, holds the media and linked-collections
-/// toggles, builds the `.knitc` and hands it to the share sheet or a save
-/// dialog. One per sheet; the sheet disposes it.
+/// "Export"): reads the size estimate, holds the format, media and
+/// linked-collections toggles, builds the `.knitc` or the Markdown copy and
+/// hands it to the share sheet or a save dialog. One per sheet; the sheet
+/// disposes it.
 class CollectionShareExportController {
   CollectionShareExportController({
     required this.collectionId,
     required CollectionShareExportRepository exportRepository,
+    required CollectionMarkdownExportRepository markdownRepository,
     required FileDeliveryPort deliveryPort,
     required FileSavePort savePort,
     Logger? logger,
   }) : _export = exportRepository,
+       _markdown = markdownRepository,
        _delivery = deliveryPort,
        _save = savePort,
        _log = logger ?? Logger('knit.collection_share');
 
   final String collectionId;
   final CollectionShareExportRepository _export;
+  final CollectionMarkdownExportRepository _markdown;
   final FileDeliveryPort _delivery;
   final FileSavePort _save;
   final Logger _log;
@@ -45,6 +50,8 @@ class CollectionShareExportController {
       state.showLoadFailure();
     });
   }
+
+  void setFormat(ShareExportFormat format) => state.setFormat(format);
 
   void setIncludeMedia(bool include) => state.setIncludeMedia(include);
 
@@ -66,12 +73,19 @@ class CollectionShareExportController {
   Future<ShareExportOutcome> _deliver(
     ShareExportDestination destination,
   ) async {
+    final includeMedia = state.includeMedia && state.hasMedia;
+    final markdown = state.format == ShareExportFormat.markdown;
+    final built = markdown
+        ? await _markdown.export(collectionId, includeMedia: includeMedia)
+        : await _export.export(
+            collectionId,
+            includeMedia: includeMedia,
+            includeLinked: state.linked,
+          );
+    // The file is discarded by the repository that built it.
+    final discard = markdown ? _markdown.discard : _export.discard;
     final OutgoingFile file;
-    switch (await _export.export(
-      collectionId,
-      includeMedia: state.includeMedia && state.hasMedia,
-      includeLinked: state.linked,
-    )) {
+    switch (built) {
       case Ok(:final value):
         file = value;
       case Failure(:final error):
@@ -97,7 +111,7 @@ class CollectionShareExportController {
         );
       case ShareExportDestination.save:
         final result = await _save.save(file);
-        await _export.discard(file);
+        await discard(file);
         return result.fold(
           (saved) =>
               saved ? ShareExportOutcome.saved : ShareExportOutcome.cancelled,

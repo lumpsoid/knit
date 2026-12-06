@@ -9,6 +9,7 @@ import 'package:knit/features/collection/presentation/collection_route_args.dart
 import 'package:knit/features/collection_share/domain/domain.dart';
 import 'package:knit/features/collection_share/infra/infra.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
+import 'package:knit/features/collection_share/presentation/collection_share_export_state.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_import_controller.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/sync/sync.dart';
@@ -392,6 +393,9 @@ void main() {
         exportRepository: SyncStoreCollectionShareExportRepository(
           graph: senderGraph,
         ),
+        markdownRepository: SyncStoreCollectionMarkdownExportRepository(
+          graph: senderGraph,
+        ),
         deliveryPort: delivery,
         savePort: RecordingFileSavePort(),
         logger: Logger('test'),
@@ -441,6 +445,9 @@ void main() {
         exportRepository: SyncStoreCollectionShareExportRepository(
           graph: senderGraph,
         ),
+        markdownRepository: SyncStoreCollectionMarkdownExportRepository(
+          graph: senderGraph,
+        ),
         deliveryPort: delivery,
         savePort: RecordingFileSavePort(),
         logger: Logger('test'),
@@ -451,6 +458,19 @@ void main() {
       trip.setIncludeLinked(true);
       expect(trip.state.linked, isFalse);
       expect(trip.state.size, trip.state.estimate!.alone.sizeWith(media: true));
+    });
+
+    test('Markdown never bundles linked collections', () {
+      controller.setIncludeLinked(true);
+      expect(controller.state.linked, isTrue);
+      controller.setFormat(ShareExportFormat.markdown);
+      expect(controller.state.linked, isFalse);
+      expect(
+        controller.state.size,
+        controller.state.estimate!.alone.sizeWith(
+          media: controller.state.hasMedia,
+        ),
+      );
     });
   });
 }

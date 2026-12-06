@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/files/files.dart';
 import 'package:knit/features/collection_share/domain/domain.dart';
 import 'package:knit/features/collection_share/infra/infra.dart';
@@ -26,6 +27,7 @@ class _FailingSavePort implements FileSavePort {
 
 void main() {
   late SyncStoreCollectionShareExportRepository repository;
+  late AppGraph graph;
   late Directory tmp;
 
   setUp(() async {
@@ -35,7 +37,7 @@ void main() {
     await sender.edit(EntityType.collection, 'trip', {
       'title': 'Trip: Kyoto/Osaka',
     });
-    final graph = graphOf(sender);
+    graph = graphOf(sender);
     await graph.blobStore.put('h-1', Uint8List.fromList([7, 8, 9]));
     repository = SyncStoreCollectionShareExportRepository(
       graph: graph,
@@ -177,6 +179,9 @@ void main() {
         CollectionShareExportController(
           collectionId: 'trip',
           exportRepository: repository,
+          markdownRepository: SyncStoreCollectionMarkdownExportRepository(
+            graph: graph,
+          ),
           deliveryPort: delivery,
           savePort: savePort ?? save,
           logger: Logger('test'),
@@ -212,6 +217,42 @@ void main() {
       );
       expect(bundle.manifest.mediaIncluded, isFalse);
       expect(File(delivery.lastShared!.path).existsSync(), isTrue);
+    });
+
+    test('starts on Knit; Markdown sends a .md without media', () async {
+      final c = controller();
+      await c.load();
+      expect(c.state.format, ShareExportFormat.knit);
+      c.setFormat(ShareExportFormat.markdown);
+      c.setIncludeMedia(false);
+      expect(
+        await c.deliver(ShareExportDestination.send),
+        ShareExportOutcome.sent,
+      );
+      final shared = delivery.lastShared!;
+      expect(shared.extension, 'md');
+      expect(shared.mimeType, 'text/markdown');
+      expect(
+        File(shared.path).readAsStringSync(),
+        startsWith('# Trip: Kyoto/Osaka\n'),
+      );
+    });
+
+    test('Markdown with media sends a zip, and save discards it', () async {
+      final c = controller();
+      await c.load();
+      c.setFormat(ShareExportFormat.markdown);
+      c.setIncludeMedia(true);
+      expect(
+        await c.deliver(ShareExportDestination.send),
+        ShareExportOutcome.sent,
+      );
+      expect(delivery.lastShared!.extension, 'zip');
+      expect(
+        await c.deliver(ShareExportDestination.save),
+        ShareExportOutcome.saved,
+      );
+      expect(File(save.lastSaved!.path).existsSync(), isFalse);
     });
 
     test('save reports saved, cancelled and failed', () async {
