@@ -59,6 +59,10 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
   final DateTime Function() _now;
   final ScratchSpace _scratch;
 
+  /// The staging dir of the last plan that succeeded, until it is merged,
+  /// replayed or discarded.
+  String? _staged;
+
   @override
   Future<Result<RestorePlan, BackupFailure>> plan(String path) async {
     String? dir;
@@ -78,6 +82,7 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
       final deviceAuthor = await store.hasIdentity()
           ? await store.authorPubkey()
           : null;
+      _staged = dir;
       return Ok(
         RestorePlan(
           bundle: bundle,
@@ -131,46 +136,57 @@ class SyncStoreBackupImportRepository implements BackupImportRepository {
   }
 
   Future<ImportSummary> _replay(BackupBundle bundle) async {
-    // Blobs first so an attachment op's bytes are present once it applies.
-    var blobsRestored = 0;
-    var blobsMismatched = 0;
-    for (final entry in bundle.blobs.entries) {
-      if (bundle.mismatchedBlobs.contains(entry.key)) {
-        blobsMismatched++;
-        await _discard(entry.value);
-        continue;
+    try {
+      // Blobs first so an attachment op's bytes are present once it applies.
+      var blobsRestored = 0;
+      var blobsMismatched = 0;
+      for (final entry in bundle.blobs.entries) {
+        if (bundle.mismatchedBlobs.contains(entry.key)) {
+          blobsMismatched++;
+          await _discard(entry.value);
+          continue;
+        }
+        await _graph.blobStore.putFile(entry.key, entry.value);
+        blobsRestored++;
       }
-      await _graph.blobStore.putFile(entry.key, entry.value);
-      blobsRestored++;
-    }
 
-    var opsApplied = 0;
-    var opsDeduped = 0;
-    var opsQuarantined = 0;
-    for (final line in bundle.opLines) {
-      final op = PersistedOp.fromDb(jsonDecode(line) as Map<String, Object?>);
-      final outcome = await _graph.store.applyRemote(
-        op,
-        _now().millisecondsSinceEpoch,
+      var opsApplied = 0;
+      var opsDeduped = 0;
+      var opsQuarantined = 0;
+      for (final line in bundle.opLines) {
+        final op = PersistedOp.fromDb(jsonDecode(line) as Map<String, Object?>);
+        final outcome = await _graph.store.applyRemote(
+          op,
+          _now().millisecondsSinceEpoch,
+        );
+        switch (outcome) {
+          case ApplyOutcome.applied:
+            opsApplied++;
+          case ApplyOutcome.deduped:
+            opsDeduped++;
+          case ApplyOutcome.quarantinedBadSig:
+          case ApplyOutcome.quarantinedSkew:
+            opsQuarantined++;
+        }
+      }
+
+      return ImportSummary(
+        opsApplied: opsApplied,
+        opsDeduped: opsDeduped,
+        opsQuarantined: opsQuarantined,
+        blobsRestored: blobsRestored,
+        blobsMismatched: blobsMismatched,
       );
-      switch (outcome) {
-        case ApplyOutcome.applied:
-          opsApplied++;
-        case ApplyOutcome.deduped:
-          opsDeduped++;
-        case ApplyOutcome.quarantinedBadSig:
-        case ApplyOutcome.quarantinedSkew:
-          opsQuarantined++;
-      }
+    } finally {
+      await discard();
     }
+  }
 
-    return ImportSummary(
-      opsApplied: opsApplied,
-      opsDeduped: opsDeduped,
-      opsQuarantined: opsQuarantined,
-      blobsRestored: blobsRestored,
-      blobsMismatched: blobsMismatched,
-    );
+  @override
+  Future<void> discard() async {
+    final dir = _staged;
+    _staged = null;
+    await _dropStaged(dir);
   }
 
   /// Drops a staged file the replay will not use. Best effort: the next import

@@ -217,6 +217,34 @@ void main() {
       expect(staging.existsSync(), isFalse);
     });
 
+    test('discarding a plan drops its staged blobs', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+
+      (await staged.plan(await exportPath())).getOrThrow();
+      expect(staging.existsSync(), isTrue);
+
+      await staged.discard();
+      expect(staging.existsSync(), isFalse);
+    });
+
+    test('applying a plan leaves no staging dir', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final staged = SyncStoreCollectionShareImportRepository(
+        graph: recipientGraph,
+        scratch: DirectoryScratchSpace(() async => tmp),
+      );
+
+      final plan = (await staged.plan(await exportPath())).getOrThrow();
+      (await staged.apply(plan)).getOrThrow();
+      expect(staging.existsSync(), isFalse);
+
+      await staged.discard();
+    });
+
     test('a blob whose bytes do not match its hash is skipped', () async {
       final bundle = await const CollectionShareCodec().read(
         await exportPath(),
