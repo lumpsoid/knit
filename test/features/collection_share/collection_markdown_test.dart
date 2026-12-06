@@ -281,5 +281,95 @@ void main() {
 
       expect(export.markdown, '- → Trips\n');
     });
+
+    test('CRLF and CR line endings render as LF', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [MarkdownCard(kind: CardKind.text, text: 'a\r\n---\r\nb')],
+        ),
+        includeMedia: false,
+      );
+
+      expect(export.markdown, 'a\n\\---\nb\n');
+    });
+
+    test('a description is escaped like card text', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(title: 'T', description: '---', cards: []),
+        includeMedia: false,
+      );
+
+      expect(export.markdown, '# T\n\n\\---\n');
+    });
+
+    test('a path drops # and % and keeps the name readable', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.file,
+              text: '',
+              media: [
+                MarkdownMedia(
+                  contentHash: 'h',
+                  mime: 'application/pdf',
+                  name: 'report#1 50%.pdf',
+                ),
+              ],
+            ),
+          ],
+        ),
+        includeMedia: true,
+      );
+
+      expect(
+        export.markdown,
+        '[report#1 50%.pdf](media/01-report-1-50-.pdf)\n',
+      );
+    });
+
+    test('a long name keeps its extension within the 80-code-point cap', () {
+      final export = CollectionMarkdown.render(
+        MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.file,
+              text: '',
+              media: [
+                MarkdownMedia(
+                  contentHash: 'h',
+                  mime: 'application/pdf',
+                  name: '${'x' * 90}.pdf',
+                ),
+              ],
+            ),
+          ],
+        ),
+        includeMedia: true,
+      );
+
+      expect(export.files.single.path, 'media/01-${'x' * 76}.pdf');
+    });
+
+    test('markup characters in a name are escaped for audio labels', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.audio,
+              text: '',
+              media: [MarkdownMedia(contentHash: 'a', name: 'a*b_c.m4a')],
+            ),
+          ],
+        ),
+        includeMedia: false,
+      );
+
+      expect(export.markdown, '*[audio: a\\*b\\_c.m4a]*\n');
+    });
   });
 }

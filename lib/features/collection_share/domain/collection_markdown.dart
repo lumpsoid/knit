@@ -104,6 +104,7 @@ abstract final class CollectionMarkdown {
   static const String separator = '\n\n---\n\n';
 
   static const int _maxPathBase = 80;
+  static const int _maxPathExtension = 10;
 
   static const Map<String, String> _extensions = {
     'image/jpeg': 'jpg',
@@ -129,7 +130,7 @@ abstract final class CollectionMarkdown {
     r'^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$',
   );
   static final RegExp _unsafePathChars = RegExp(
-    r'[\\/:*?"<>|\x00-\x1f()\[\]\s]+',
+    r'[\\/:*?"<>|\x00-\x1f()\[\]\s#%]+',
   );
 
   static MarkdownExport render(
@@ -152,7 +153,7 @@ abstract final class CollectionMarkdown {
 
   static String? _header(MarkdownSource source) {
     final title = source.title.trim();
-    final description = (source.description ?? '').trim();
+    final description = _text(source.description ?? '');
     final parts = [
       if (title.isNotEmpty) '# $title',
       if (description.isNotEmpty) description,
@@ -181,8 +182,13 @@ abstract final class CollectionMarkdown {
     return parts.isEmpty ? null : parts.join('\n\n');
   }
 
-  static String _text(String text) =>
-      text.trim().split('\n').map(_escapeThematicBreak).join('\n');
+  static String _text(String text) => text
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .trim()
+      .split('\n')
+      .map(_escapeThematicBreak)
+      .join('\n');
 
   /// A line that is by itself a thematic break gets a backslash, so it cannot
   /// read as a separator or as a setext heading underline.
@@ -199,7 +205,7 @@ abstract final class CollectionMarkdown {
     final name = (media.name ?? '').trim();
     if (includeMedia && media.available) {
       final path = _pathFor(kind, media, files);
-      final shown = _escapeBrackets(name);
+      final shown = _escapeName(name);
       return switch (kind) {
         _MediaKind.photo => '![$shown]($path)',
         _MediaKind.audio => '[${shown.isEmpty ? 'audio' : shown}]($path)',
@@ -208,7 +214,7 @@ abstract final class CollectionMarkdown {
     }
     if (kind == _MediaKind.photo) return '*[photo]*';
     final label = kind.name;
-    return name.isEmpty ? '*[$label]*' : '*[$label: ${_escapeBrackets(name)}]*';
+    return name.isEmpty ? '*[$label]*' : '*[$label: ${_escapeName(name)}]*';
   }
 
   /// The path a media item is linked at. The first item with a hash fixes its
@@ -238,6 +244,22 @@ abstract final class CollectionMarkdown {
       if (ext != null) base = '$base.$ext';
     }
     base = base.replaceAll(_unsafePathChars, '-');
+    return _capBase(base);
+  }
+
+  /// Cuts [base] to [_maxPathBase] code points. A short extension (1 to 10
+  /// code points after the last dot) survives the cut: only the stem is cut.
+  static String _capBase(String base) {
+    final dot = base.lastIndexOf('.');
+    if (dot >= 0) {
+      final ext = base.substring(dot + 1);
+      final extLength = ext.runes.length;
+      if (extLength >= 1 && extLength <= _maxPathExtension) {
+        final stem = base.substring(0, dot);
+        final kept = stem.runes.take(_maxPathBase - extLength - 1);
+        return '${String.fromCharCodes(kept)}.$ext';
+      }
+    }
     return String.fromCharCodes(base.runes.take(_maxPathBase));
   }
 
@@ -256,6 +278,14 @@ abstract final class CollectionMarkdown {
     return collection.isEmpty ? '- → $name' : '- → $name (in $collection)';
   }
 
-  static String _escapeBrackets(String name) =>
-      name.replaceAll('[', r'\[').replaceAll(']', r'\]');
+  /// Backslash-escapes the characters that would open markup in alt text,
+  /// link text or a placeholder. The backslash goes first, so it is not
+  /// doubled twice.
+  static String _escapeName(String name) => name
+      .replaceAll('\\', r'\\')
+      .replaceAll('[', r'\[')
+      .replaceAll(']', r'\]')
+      .replaceAll('*', r'\*')
+      .replaceAll('_', r'\_')
+      .replaceAll('`', r'\`');
 }
