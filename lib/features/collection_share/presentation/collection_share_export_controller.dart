@@ -96,9 +96,9 @@ class CollectionShareExportController {
           },
         );
       case ShareExportDestination.save:
-        final saved = await _save.save(file);
+        final result = await _save.save(file);
         await _export.discard(file);
-        return saved.fold(
+        return result.fold(
           (saved) =>
               saved ? ShareExportOutcome.saved : ShareExportOutcome.cancelled,
           (failure) {

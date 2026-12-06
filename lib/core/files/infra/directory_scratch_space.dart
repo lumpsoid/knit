@@ -31,8 +31,14 @@ class DirectoryScratchSpace implements ScratchSpace {
     return dir.path;
   }
 
+  /// Never throws: the sweep is best effort, and the next start sweeps again.
   Future<void> _sweep() async {
-    final root = await _root();
+    final Directory root;
+    try {
+      root = await _root();
+    } catch (_) {
+      return;
+    }
     if (!await root.exists()) return;
     try {
       // Links are not followed, so a link into elsewhere is never deleted.

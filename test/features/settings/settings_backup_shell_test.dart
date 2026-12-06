@@ -8,7 +8,7 @@ import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/features/backup/domain/backup_models.dart';
 import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
-import 'package:knit/core/files/infra/in_memory_file_ports.dart';
+import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
@@ -72,8 +72,10 @@ void main() {
   late TimelineChannelNotifier timelineChannel;
   late int refreshCount;
   late SettingsShell shell;
+  late Directory tmp;
 
   setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('settings-backup-');
     graph = AppGraph()
       ..bindStore(SyncStore.inMemory())
       ..bindBlobStore(InMemoryAttachmentBlobStore());
@@ -109,6 +111,7 @@ void main() {
       backupImportRepository: SyncStoreBackupImportRepository(
         graph: graph,
         cipher: _cipher,
+        scratch: DirectoryScratchSpace(() async => tmp),
       ),
       backupDeliveryPort: delivery,
       backupSavePort: save,
@@ -117,6 +120,10 @@ void main() {
       timelineChannel: timelineChannel,
       logger: Logger('test.settings'),
     );
+  });
+
+  tearDown(() async {
+    await tmp.delete(recursive: true);
   });
 
   test('export to share hands the bundle to the delivery port', () async {
@@ -245,6 +252,20 @@ void main() {
       expect(dispatched.last, isA<DataActionFinished>());
       // Nothing was restored yet.
       expect(await graph.store.readAll(EntityType.collection), isEmpty);
+    });
+
+    test('cancelling the replace drops the staged backup', () async {
+      source.path = await _otherIdentityBackup();
+      await shell.run(
+        const RunDataActionEffect(DataAction.importData),
+        dispatch: dispatched.add,
+      );
+      final staging = Directory('${tmp.path}/knit-backup-import');
+      expect(staging.existsSync(), isTrue);
+
+      await shell.run(const DiscardRestoreEffect(), dispatch: dispatched.add);
+
+      expect(staging.existsSync(), isFalse);
     });
 
     test('a wrong passphrase asks again and keeps the device', () async {

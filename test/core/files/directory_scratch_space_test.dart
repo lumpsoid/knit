@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -71,16 +72,28 @@ void main() {
       expect(recording.existsSync(), isTrue);
     });
 
-    test('fresh after sweep gets an empty directory', () async {
+    test('fresh waits for a sweep still reading the root', () async {
+      final gate = Completer<Directory>();
+      final delayed = DirectoryScratchSpace(() => gate.future);
       final stale = Directory('${root.path}/knit-share-import')..createSync();
       File('${stale.path}/stale').writeAsStringSync('old');
 
-      final sweeping = space.sweep();
-      final dir = await space.fresh('share-import');
+      final sweeping = delayed.sweep();
+      final freshing = delayed.fresh('share-import');
+      gate.complete(root);
+      final dir = await freshing;
       await sweeping;
 
       expect(Directory(dir).existsSync(), isTrue);
       expect(Directory(dir).listSync(), isEmpty);
+    });
+
+    test('a failing root does not throw', () async {
+      final failing = DirectoryScratchSpace(
+        () async => throw const FileSystemException('no temp'),
+      );
+
+      await expectLater(failing.sweep(), completes);
     });
 
     test('a missing root is fine', () async {

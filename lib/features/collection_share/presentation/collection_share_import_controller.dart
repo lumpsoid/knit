@@ -34,6 +34,9 @@ class CollectionShareImportController {
 
   final CollectionShareImportState state = CollectionShareImportState();
 
+  /// Set first by [dispose], so a plan still being read drops its own staging.
+  bool _disposed = false;
+
   /// Let the user pick a file, then read it. False when the pick was
   /// cancelled or failed (nothing to preview).
   Future<bool> pick() async {
@@ -58,7 +61,13 @@ class CollectionShareImportController {
   /// Validate the file at [path] into a preview.
   Future<void> read(String path) async {
     state.startReading();
-    (await _import.plan(path)).fold(
+    final result = await _import.plan(path);
+    if (_disposed) {
+      // The sheet closed mid-read: drop what the plan staged, touch no state.
+      if (result case Ok()) await _import.discard();
+      return;
+    }
+    result.fold(
       state.showPlan,
       (failure) => _fail(failure, 'the share file was not accepted'),
     );
@@ -92,6 +101,7 @@ class CollectionShareImportController {
 
   /// Drops what a preview staged unless it is being (or was) imported.
   void dispose() {
+    _disposed = true;
     if (state.status != ShareImportStatus.importing) {
       unawaited(_import.discard());
     }

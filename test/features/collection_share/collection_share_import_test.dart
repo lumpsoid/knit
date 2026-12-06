@@ -22,6 +22,14 @@ class _RecordingChannel implements TimelineChannelEmitter {
   void emit(TimelineChannelEvent event) => events.add(event);
 }
 
+/// Polls [done] for up to two seconds, since a real-IO delete outlasts one turn
+/// of the event queue.
+Future<void> eventually(bool Function() done) async {
+  for (var i = 0; i < 100 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
 void main() {
   late SyncStore sender;
   late AppGraph senderGraph;
@@ -347,18 +355,29 @@ void main() {
       expect(staging.existsSync(), isTrue);
 
       c.dispose();
-      await pumpEventQueue();
+      await eventually(() => !staging.existsSync());
       expect(staging.existsSync(), isFalse);
     });
 
-    test('dispose after confirm does not fail', () async {
+    test('dispose after an import leaves no staging dir', () async {
       final staging = Directory('${tmp.path}/knit-share-import');
       final c = stagedController();
       await c.open(await exportPath());
       expect(await c.confirm(), 'trip');
 
       c.dispose();
-      await pumpEventQueue();
+      await eventually(() => !staging.existsSync());
+      expect(staging.existsSync(), isFalse);
+    });
+
+    test('a plan that lands after dispose is dropped', () async {
+      final staging = Directory('${tmp.path}/knit-share-import');
+      final c = stagedController();
+      final reading = c.open(await exportPath());
+
+      c.dispose();
+      await reading;
+      await eventually(() => !staging.existsSync());
       expect(staging.existsSync(), isFalse);
     });
   });
