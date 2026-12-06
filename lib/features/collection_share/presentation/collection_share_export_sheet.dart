@@ -7,11 +7,12 @@ import 'package:knit/features/collection_share/presentation/collection_share_exp
 import 'package:knit/l10n/app_localizations.dart';
 
 /// The Collection ⋮ → "Share as file" sheet (docs/collection_share.md
-/// "Export"): the collection, its file size, the **Include media** toggle,
-/// the outside-links warning with **Include linked collections**, then
-/// **Send** (the OS share sheet) or **Save to file**. Owns and disposes
-/// its [controller]; pops with the [ShareExportOutcome] once the file went
-/// out.
+/// "Export"): the collection, the **Knit / Markdown** format choice, its file
+/// size, the **Include media** toggle, the outside-links warning with
+/// **Include linked collections** (Knit only: a Markdown copy has no links
+/// to follow), then **Send** (the OS share sheet) or **Save to file**. Owns
+/// and disposes its [controller]; pops with the [ShareExportOutcome] once the
+/// file went out.
 class CollectionShareExportSheet extends StatefulWidget {
   const CollectionShareExportSheet({super.key, required this.controller});
 
@@ -103,11 +104,35 @@ class _CollectionShareExportSheetState
     final estimate = state.estimate!;
     final sizes = state.sizes!;
     final title = estimate.title.isEmpty ? l10n.labelUntitled : estimate.title;
+    final markdown = state.format == ShareExportFormat.markdown;
     return [
       Text(
         l10n.shareExportSummary(title, estimate.cardCount),
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<ShareExportFormat>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(
+              value: ShareExportFormat.knit,
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: Text(l10n.shareExportFormatKnit),
+            ),
+            ButtonSegment(
+              value: ShareExportFormat.markdown,
+              icon: const Icon(Icons.article_outlined),
+              label: Text(l10n.shareExportFormatMarkdown),
+            ),
+          ],
+          selected: {state.format},
+          onSelectionChanged: state.busy
+              ? null
+              : (selection) => _controller.setFormat(selection.first),
         ),
       ),
       const SizedBox(height: 8),
@@ -124,7 +149,7 @@ class _CollectionShareExportSheetState
           value: state.includeMedia,
           onChanged: state.busy ? null : _controller.setIncludeMedia,
         ),
-      if (state.outsideCount > 0)
+      if (!markdown && state.outsideCount > 0)
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(
@@ -151,7 +176,7 @@ class _CollectionShareExportSheetState
             ],
           ),
         ),
-      if (state.linkedCollectionCount > 0)
+      if (!markdown && state.linkedCollectionCount > 0)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.shareExportIncludeLinked),
@@ -161,10 +186,11 @@ class _CollectionShareExportSheetState
           value: state.includeLinked,
           onChanged: state.busy ? null : _controller.setIncludeLinked,
         ),
-      Text(l10n.shareExportSize(formatByteSize(state.size ?? 0))),
+      if (!markdown)
+        Text(l10n.shareExportSize(formatByteSize(state.size ?? 0))),
       const SizedBox(height: 8),
       Text(
-        l10n.shareExportHint,
+        markdown ? l10n.shareExportMarkdownHint : l10n.shareExportHint,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),

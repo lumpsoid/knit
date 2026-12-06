@@ -2474,6 +2474,24 @@ abstract class AppLocalizations {
   /// **'The recipient sees it read-only, marked as from you, and can save their own copy.'**
   String get shareExportHint;
 
+  /// No description provided for @shareExportFormatKnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Knit'**
+  String get shareExportFormatKnit;
+
+  /// No description provided for @shareExportFormatMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown'**
+  String get shareExportFormatMarkdown;
+
+  /// No description provided for @shareExportMarkdownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A readable copy for other apps: the cards as Markdown, split by ---. With media it comes as a .zip with the files. Knit can\'t import it back.'**
+  String get shareExportMarkdownHint;
+
   /// No description provided for @shareExportSend.
   ///
   /// In en, this message translates to:

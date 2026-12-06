@@ -679,6 +679,9 @@
     }
   },
   "shareExportHint": "The recipient sees it read-only, marked as from you, and can save their own copy.",
+  "shareExportFormatKnit": "Knit",
+  "shareExportFormatMarkdown": "Markdown",
+  "shareExportMarkdownHint": "A readable copy for other apps: the cards as Markdown, split by ---. With media it comes as a .zip with the files. Knit can't import it back.",
   "shareExportSend": "Send",
   "shareExportSave": "Save to file",
   "shareExportFailed": "Couldn't create the file. Please try again.",

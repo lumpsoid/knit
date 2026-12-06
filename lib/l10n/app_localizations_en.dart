@@ -1466,6 +1466,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The recipient sees it read-only, marked as from you, and can save their own copy.';
 
   @override
+  String get shareExportFormatKnit => 'Knit';
+
+  @override
+  String get shareExportFormatMarkdown => 'Markdown';
+
+  @override
+  String get shareExportMarkdownHint =>
+      'A readable copy for other apps: the cards as Markdown, split by ---. With media it comes as a .zip with the files. Knit can\'t import it back.';
+
+  @override
   String get shareExportSend => 'Send';
 
   @override
