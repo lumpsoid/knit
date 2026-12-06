@@ -1,3 +1,4 @@
+export 'collection_markdown.dart';
 export 'collection_share_export_repository.dart';
 export 'collection_share_failure.dart';
 export 'collection_share_files.dart';
