@@ -36,7 +36,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.lumpsoid.knit"
+        // ONE-OFF (never merge): the pre-a365e55 id, so this installs over an old
+        // com.example.knit.staging build and keeps its data.
+        applicationId = "com.example.knit"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // record (audio capture) requires API 23+; floor the Flutter default to it.
@@ -85,7 +87,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            // ONE-OFF: the old builds were signed with the debug key; an update must match it.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
