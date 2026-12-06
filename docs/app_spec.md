@@ -1388,6 +1388,9 @@ Full design: **`docs/collection_share.md`**.
   someone else's stays a broken link. Such a file is manifest version 2 (`included`); a
   single-collection file stays version 1, and an older app refuses version 2 as "from a
   newer Knit".
+- **Markdown copy** — the sheet's Knit / Markdown picker can also write a readable copy
+  (`.md`, or `.zip` with `media/` when media is included). It is one-way: not importable.
+  Design: `docs/collection_share.md`, "Markdown (readable copy)".
 - **Import** = the §10.5 *subscription*: the whole file is validated first, every
   collection in it alike (signatures, author = that collection's owner, each op within its
   own collection's scope, and no op may target a local id with a different `created_by`),
