@@ -15,6 +15,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, '# Trip\n\nNotes\n\n---\n\na\n\n---\n\nb\n');
@@ -28,6 +29,7 @@ void main() {
           cards: [MarkdownCard(kind: CardKind.text, text: 'a')],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, 'a\n');
@@ -37,6 +39,7 @@ void main() {
       final export = CollectionMarkdown.render(
         const MarkdownSource(title: '', cards: []),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, '');
@@ -54,6 +57,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, 'a\n\n---\n\nb\n');
@@ -68,6 +72,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
       final inline = CollectionMarkdown.render(
         const MarkdownSource(
@@ -75,6 +80,7 @@ void main() {
           cards: [MarkdownCard(kind: CardKind.text, text: 'a --- b')],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(escaped.markdown, 'x\n\\---\n\\* * *\ny\n');
@@ -94,6 +100,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, 'pic\n\n*[photo]*\n');
@@ -113,6 +120,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
       final file = CollectionMarkdown.render(
         const MarkdownSource(
@@ -126,6 +134,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(audio.markdown, '*[audio: memo.m4a]*\n');
@@ -156,6 +165,7 @@ void main() {
           ],
         ),
         includeMedia: true,
+        mediaFolder: 'media',
       );
 
       expect(
@@ -188,6 +198,7 @@ void main() {
           ],
         ),
         includeMedia: true,
+        mediaFolder: 'media',
       );
 
       expect(
@@ -217,6 +228,7 @@ void main() {
           ],
         ),
         includeMedia: true,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, '*[photo]*\n');
@@ -233,10 +245,12 @@ void main() {
       final off = CollectionMarkdown.render(
         const MarkdownSource(title: '', cards: [card]),
         includeMedia: false,
+        mediaFolder: 'media',
       );
       final on = CollectionMarkdown.render(
         const MarkdownSource(title: '', cards: [card]),
         includeMedia: true,
+        mediaFolder: 'media',
       );
 
       expect(off.markdown, '*[photo]*\n');
@@ -259,6 +273,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, 't\n\n- → Trips\n- → card (in Home)\n');
@@ -277,6 +292,7 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, '- → Trips\n');
@@ -289,6 +305,7 @@ void main() {
           cards: [MarkdownCard(kind: CardKind.text, text: 'a\r\n---\r\nb')],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, 'a\n\\---\nb\n');
@@ -298,6 +315,7 @@ void main() {
       final export = CollectionMarkdown.render(
         const MarkdownSource(title: 'T', description: '---', cards: []),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, '# T\n\n\\---\n');
@@ -322,6 +340,7 @@ void main() {
           ],
         ),
         includeMedia: true,
+        mediaFolder: 'media',
       );
 
       expect(
@@ -349,6 +368,7 @@ void main() {
           ],
         ),
         includeMedia: true,
+        mediaFolder: 'media',
       );
 
       expect(export.files.single.path, 'media/01-${'x' * 76}.pdf');
@@ -367,9 +387,208 @@ void main() {
           ],
         ),
         includeMedia: false,
+        mediaFolder: 'media',
       );
 
       expect(export.markdown, '*[audio: a\\*b\\_c.m4a]*\n');
+    });
+
+    test(
+      'a media folder with spaces and # is percent-encoded in the link only',
+      () {
+        final export = CollectionMarkdown.render(
+          const MarkdownSource(
+            title: '',
+            cards: [
+              MarkdownCard(
+                kind: CardKind.image,
+                text: '',
+                media: [MarkdownMedia(contentHash: 'h1', mime: 'image/png')],
+              ),
+            ],
+          ),
+          includeMedia: true,
+          mediaFolder: 'Trip (2) #1-media',
+        );
+
+        expect(
+          export.markdown,
+          '![](Trip%20%282%29%20%231-media/01-photo.png)\n',
+        );
+        expect(export.files.single.path, 'Trip (2) #1-media/01-photo.png');
+      },
+    );
+
+    test('labels replace the English words in placeholders and fallbacks', () {
+      const labels = MarkdownLabels(
+        photo: 'фото',
+        audio: 'аудио',
+        file: 'файл',
+        card: 'карточка',
+        untitled: 'Без названия',
+        within: 'в',
+      );
+
+      final photo = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.image,
+              text: '',
+              media: [MarkdownMedia(contentHash: 'h1', mime: 'image/png')],
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+        labels: labels,
+      );
+      final audio = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.audio,
+              text: '',
+              media: [MarkdownMedia(contentHash: 'a', name: 'memo.m4a')],
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+        labels: labels,
+      );
+      final link = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.link,
+              text: '',
+              links: [MarkdownLink.card(label: '', collectionTitle: 'Дом')],
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+        labels: labels,
+      );
+      final unnamedAudio = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.audio,
+              text: '',
+              media: [MarkdownMedia(contentHash: 'a', mime: 'audio/mp4')],
+            ),
+          ],
+        ),
+        includeMedia: true,
+        mediaFolder: 'media',
+        labels: labels,
+      );
+      final photoOn = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.image,
+              text: '',
+              media: [MarkdownMedia(contentHash: 'h1', mime: 'image/png')],
+            ),
+          ],
+        ),
+        includeMedia: true,
+        mediaFolder: 'media',
+        labels: labels,
+      );
+
+      expect(photo.markdown, '*[фото]*\n');
+      expect(audio.markdown, '*[аудио: memo.m4a]*\n');
+      expect(link.markdown, '- → карточка (в Дом)\n');
+      expect(unnamedAudio.markdown, '[аудио](media/01-audio.m4a)\n');
+      expect(photoOn.markdown, '![](media/01-photo.png)\n');
+      expect(photoOn.files.single.path, 'media/01-photo.png');
+    });
+
+    test('a settled card wraps each line of its text, after block markers', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.text,
+              text: 'a\n\n- b\n> c\n## d',
+              settled: true,
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+      );
+
+      expect(export.markdown, '~~a~~\n\n- ~~b~~\n> ~~c~~\n## ~~d~~\n');
+    });
+
+    test('an emphasized card wraps each line, and drops trailing spaces', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.text,
+              text: '1. one  \n   two',
+              emphasized: true,
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+      );
+
+      expect(export.markdown, '1. **one**\n   **two**\n');
+    });
+
+    test('an emphasized image keeps its media line unmarked', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.image,
+              text: 'pic',
+              media: [MarkdownMedia(contentHash: 'h', mime: 'image/png')],
+              emphasized: true,
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+      );
+
+      expect(export.markdown, '**pic**\n\n*[photo]*\n');
+    });
+
+    test('a card both settled and emphasized gets only the settled mark', () {
+      final export = CollectionMarkdown.render(
+        const MarkdownSource(
+          title: '',
+          cards: [
+            MarkdownCard(
+              kind: CardKind.text,
+              text: 'a',
+              settled: true,
+              emphasized: true,
+            ),
+          ],
+        ),
+        includeMedia: false,
+        mediaFolder: 'media',
+      );
+
+      expect(export.markdown, '~~a~~\n');
     });
   });
 }

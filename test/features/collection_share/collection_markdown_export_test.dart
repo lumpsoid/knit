@@ -52,8 +52,12 @@ void main() {
       final markdown = utf8.decode(
         archive.findFile('Trip to Kyoto.md')!.content,
       );
-      expect(markdown, contains('![](media/01-photo.png)'));
-      expect(archive.findFile('media/01-photo.png')!.content, [7, 8, 9]);
+      expect(markdown, contains('![](Trip%20to%20Kyoto-media/01-photo.png)'));
+      expect(archive.findFile('Trip to Kyoto-media/01-photo.png')!.content, [
+        7,
+        8,
+        9,
+      ]);
     });
 
     test('media on with the blob missing writes a .md placeholder', () async {

@@ -79,6 +79,7 @@ class SyncStoreCollectionMarkdownExportRepository
             links: links[row.id] ?? const [],
           ),
       ];
+      final stem = CollectionShareFiles.stemOf(_titleOf(header));
       final rendered = CollectionMarkdown.render(
         MarkdownSource(
           title: _titleOf(header),
@@ -87,9 +88,9 @@ class SyncStoreCollectionMarkdownExportRepository
           cards: cards,
         ),
         includeMedia: includeMedia,
+        mediaFolder: '$stem-media',
       );
 
-      final stem = CollectionShareFiles.stemOf(_titleOf(header));
       final dir = await _scratch.fresh('share-markdown');
       final mdName = '$stem.$kMarkdownExtension';
       if (rendered.files.isEmpty) {
