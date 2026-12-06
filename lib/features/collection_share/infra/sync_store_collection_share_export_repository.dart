@@ -7,6 +7,7 @@ import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/features/collection_share/domain/collection_share_export_repository.dart';
 import 'package:knit/features/collection_share/domain/collection_share_failure.dart';
+import 'package:knit/features/collection_share/domain/collection_share_files.dart';
 import 'package:knit/features/collection_share/domain/collection_share_models.dart';
 import 'package:knit/features/collection_share/infra/collection_share_codec.dart';
 import 'package:knit/sync/sync.dart';
@@ -34,19 +35,6 @@ class SyncStoreCollectionShareExportRepository
   final CollectionShareCodec _codec;
   final DateTime Function() _now;
   final ScratchSpace _scratch;
-
-  /// Characters no file system takes in a name.
-  static final RegExp _unsafeName = RegExp(r'[\\/:*?"<>|\x00-\x1f]');
-
-  /// The longest file-name stem, in code points: a long title is cut to this.
-  /// The stem is a real file name, and file systems cap a name at 255 bytes.
-  /// A code point is up to 4 UTF-8 bytes, so 60 code points (240 bytes) plus
-  /// `.knitc` stays under the cap. 80 would let an emoji-heavy title (320
-  /// bytes) fail the export.
-  static const int _maxStemLength = 60;
-
-  /// Trailing spaces and dots, which a cut-off stem must not keep.
-  static final RegExp _trailingSpaceOrDot = RegExp(r'[ .]+$');
 
   @override
   Future<Result<CollectionShareEstimate, CollectionShareFailure>> estimate(
@@ -136,7 +124,8 @@ class SyncStoreCollectionShareExportRepository
             ),
         ],
       );
-      final fileName = '${_fileStem(title)}.$kCollectionShareExtension';
+      final fileName =
+          '${CollectionShareFiles.stemOf(title)}.$kCollectionShareExtension';
       final dir = await _scratch.fresh('share-export');
       final zipPath = '$dir/$fileName';
       await _writeShare(_codec, zipPath, manifest, set.ops, blobs);
@@ -167,17 +156,6 @@ class SyncStoreCollectionShareExportRepository
 
   static String _titleOf(Snapshot collection) =>
       (collection.content[CollectionSchema.colTitle] as String?)?.trim() ?? '';
-
-  /// The file-name stem for [title]: unsafe characters become spaces, the
-  /// stem is cut to [_maxStemLength] code points (never mid-character), and
-  /// trailing spaces and dots go. Empty, or only dots, falls back to
-  /// `collection`.
-  static String _fileStem(String title) {
-    final cleaned = title.replaceAll(_unsafeName, ' ').trim();
-    final cut = String.fromCharCodes(cleaned.runes.take(_maxStemLength));
-    final stem = cut.replaceAll(_trailingSpaceOrDot, '');
-    return stem.isEmpty ? 'collection' : stem;
-  }
 }
 
 /// Writes the share on a background isolate. Top-level, so the closure
