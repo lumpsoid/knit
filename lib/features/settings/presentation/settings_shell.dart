@@ -108,6 +108,8 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
         await _runReplaceDevice(bundle, passphrase, dispatch);
       case RunResetIdentityEffect():
         await _runResetIdentity(dispatch);
+      case DiscardRestoreEffect():
+        await _import.discard();
       case RunDataActionEffect(:final action):
         switch (action) {
           case DataAction.importData:
@@ -217,6 +219,7 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
           case RestoreKind.missingIdentity:
             // Unreachable here — Settings only opens with an identity.
             _log.warning('Restore planned without a device identity');
+            await _import.discard();
             _importFailed();
         }
       case Failure(:final error):

@@ -68,7 +68,11 @@ class SettingsUpdater
         );
       case ReplaceDeviceCancelled():
       case RestoreSettled():
-        return (state.copyWith(clearPendingRestore: true), null);
+        // A held bundle dropped here abandons its staged files.
+        return (
+          state.copyWith(clearPendingRestore: true),
+          state.pendingRestore == null ? null : const [DiscardRestoreEffect()],
+        );
       case ResetIdentityConfirmed():
         return (state.copyWith(busy: true), const [RunResetIdentityEffect()]);
       case DataActionFinished():

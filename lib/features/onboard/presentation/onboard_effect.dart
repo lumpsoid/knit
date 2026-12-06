@@ -27,3 +27,8 @@ class RestoreBackupEffect extends OnboardEffect {
   final BackupBundle bundle;
   final String passphrase;
 }
+
+/// Drop the staged files of a restore that was abandoned.
+class DiscardRestoreEffect extends OnboardEffect {
+  const DiscardRestoreEffect();
+}
