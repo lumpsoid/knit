@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-08
+
+### Added
+- **Share as file** can also write a collection as Markdown, a readable copy
+  for other apps: one `.md` file, or a `.zip` with the photos and files in a
+  folder next to it. Settled cards are struck through, emphasized cards are
+  bold, and links are listed under their card. Knit does not import it back.
+
 ### Changed
 - Backups and shared collections with lots of photos export and import
   without running out of memory or freezing the app: files are written and
