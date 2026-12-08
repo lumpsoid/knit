@@ -475,6 +475,7 @@ class _GeneratingViewState extends State<_GeneratingView>
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
         Text(
