@@ -650,11 +650,18 @@ too heavy for the machine agents work on. It runs on GitHub Actions instead.
   repo's own narrow command). Tests and lints run in the full gate. Never
   the whole suite locally.
 - **Full gate** (once, before landing; again after a rebase):
-  commit, then run `agent-ci`. It pushes the current work branch to GitHub,
-  waits for every workflow run on that commit, and prints one line per run.
-  For a red run it also prints the log's tail and path. It takes as long as
-  CI does, so run it in the background and wait for it to finish. Code that
-  already passed is reported `cached`, with no push.
+  commit, then run `agent-ci`, bare: not piped, since `| tail` hides its
+  exit code. It pushes the current work branch to GitHub, waits for every
+  workflow run on that commit, and prints one line per run, with a red
+  run's log tail and path. It takes as long as CI does, so run it in the
+  background (`timeout: 1800000`) and wait for it to exit.
+- **Nothing is known until `agent-ci` exits.** It may still be pushing, or
+  about to refuse; don't tell anyone CI is running. Its last line is the
+  verdict, and the exit code matches:
+  `CI PASSED` (0), `CI FAILED` (1: read the logs), `CI NOT RUN: <why>`
+  (2: nothing ran on GitHub; fix the why), `CI STILL RUNNING` (3: it
+  stopped waiting; run `agent-ci` again and it waits on the same runs
+  without pushing). Code that already passed is `CI PASSED ... (cached)`.
 - `agent-ci` is the one push allowed without asking: a work branch, to the
   CI remote. It refuses the main branch. Never push the main branch yourself.
 - Red CI is a failed gate like any other: read the log it names, fix it in a
