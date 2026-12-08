@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
@@ -121,6 +122,13 @@ void main() => bootstrap(Flavor.dev.config);
 /// from it (composition.md §2).
 void bootstrap(AppConfig config) {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The sqflite plugin covers Android, iOS and macOS; Linux and Windows open
+  // the same DB through FFI (the system SQLite library).
+  if (Platform.isLinux || Platform.isWindows) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
 
   // Composition routes the single package:logging stream: every layer logs to
   // a named Logger; here we drain Logger.root.onRecord into the Flutter/IDE

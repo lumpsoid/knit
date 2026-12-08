@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/schema/knit_migrations.dart';
 import 'package:knit/core/attachments/domain/legacy_attachment_split_migration.dart';
@@ -29,7 +31,11 @@ class ProductionInitializationRepository implements InitializationRepository {
 
   @override
   Future<void> initialize() async {
-    final dir = await getDatabasesPath();
+    // FFI's default databases path is under the working directory, so desktop
+    // keeps the DB beside its blobs in the app support dir.
+    final dir = Platform.isLinux || Platform.isWindows
+        ? (await getApplicationSupportDirectory()).path
+        : await getDatabasesPath();
     final db = await openDatabase('$dir/$_databaseName');
 
     await Migrator(
