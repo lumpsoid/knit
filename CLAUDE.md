@@ -300,9 +300,21 @@ the `lib/sync/` core below.
   feed's view state: the animated-list mirror, scroll, older-page paging and
   the focus reveal. The composer is a lightweight sub-controller inside this
   FCIS feature: `CollectionComposerController` + `CollectionComposerState`
-  hold the staged attachments, the recording and the inline panel.
-  `CollectionController.composer` exposes it. A send reaches the loop as
+  hold the staged attachments, the recording and the attach sheet's mode
+  (`AttachMode`) and Connection target. `CollectionController.composer`
+  exposes it. A send reaches the loop as
   `ComposerSubmitted(text, image/file/audio)`.
+- `collection` "+" attach sheet (§4.2, design `design/attach/attach_sheet.html`):
+  `AttachSheet` (`widgets/attach_sheet.dart`) is a modal over the composer
+  state: the mode's body above an `AttachModeRow` (Gallery · File · Audio ·
+  Connection), which an `AttachCaptionBar` replaces once
+  `hasAttachSelection` holds. The caption field is the composer's own
+  `TextEditingController`. Switching mode drops the selection; a recording
+  locks the row (`attachModeLocked`), and dismissing mid-recording cancels it.
+  Gallery is `AttachGalleryTiles` (Camera + system picker; the inline photo
+  grid is still to come), File `AttachFileOptions`, Audio `AttachAudioPanel`
+  (timer + waveform over `AudioRecorderPort.levels()`), Connection the
+  embedded card_links `LinkPickerView`.
 - Several images on one card (§4.2): a nullable, synced
   `card.more_attachment_ids` (v8 migration) holds an image card's further
   images after `attachment_id`, joined by "," (signed payloads carry strings
@@ -400,11 +412,12 @@ the `lib/sync/` core below.
   follows a tap through `LinkChip.openFrom`; `ShowCardConnections` (broken,
   "+N") opens the card's Connections. Multi-select's `IgnorePointer` makes
   them inert; reorder rows don't draw them.
-- Connection card (§4.2/§6.4): the "+" sheet (`AddBlockSheet` → `AddBlock`)
-  has no URL link block; a bare http(s) URL sent from any composer becomes a
-  link card (`CardKind.forText`). Its **Connection** block opens
-  `LinkPickerSheet` with card_links' `NewConnection` pick (a collection, never
-  this one, or any card via drilling) → `ConnectionCardRequested(kind, id)` →
+- Connection card (§4.2/§6.4): the "+" attach sheet has no URL link block; a
+  bare http(s) URL sent from any composer becomes a link card
+  (`CardKind.forText`). Its **Connection** mode embeds `LinkPickerView` with
+  card_links' `NewConnection` pick (a collection, never this one, or any card
+  via drilling); the chosen target is the selection, and send →
+  `ConnectionCardRequested(kind, id)` →
   `AddConnectionCardEffect` → `CollectionWriteRepository.addConnectionCard` →
   `SyncStore.createLinkedCard` (text-less `kind=link` card + its `link`, one
   transaction); the shell records a collection target as a link recent. Card

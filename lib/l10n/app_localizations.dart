@@ -656,12 +656,6 @@ abstract class AppLocalizations {
   /// **'Write a card…'**
   String get collectionComposerHint;
 
-  /// No description provided for @collectionAddBlockTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Add block'**
-  String get collectionAddBlockTooltip;
-
   /// No description provided for @collectionSendTooltip.
   ///
   /// In en, this message translates to:
@@ -733,18 +727,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connection'**
   String get collectionBlockConnection;
-
-  /// No description provided for @collectionBlockConnectionSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Link to a collection or card'**
-  String get collectionBlockConnectionSubtitle;
-
-  /// No description provided for @collectionBlockPhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Photo'**
-  String get collectionBlockPhoto;
 
   /// No description provided for @collectionBlockAudio.
   ///

@@ -7,13 +7,9 @@ import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 
 /// Whether an audio message is actively being captured, and if so its sub-state
-/// (§4.2). Null (the field is nullable) ⇒ no recording in flight: either the bar
-/// is idle/hidden or a recorded clip is already staged as the pending audio.
+/// (§4.2). Null (the field is nullable) ⇒ no recording in flight: either the
+/// Audio mode is idle or a recorded clip is already staged as the pending audio.
 enum AudioRecordingPhase { recording, paused }
-
-/// The inline panel the composer shows above its input row: the gallery/camera
-/// options ("+" → Photo) or the audio-recording bar ("+" → Audio). Exclusive.
-enum ComposerPanel { none, photoSources, audioBar }
 
 /// The attach sheet's modes (§4.2), in the order of its mode row.
 enum AttachMode { gallery, file, audio, connection }
@@ -41,14 +37,14 @@ class StagedImage {
 ///
 /// Holds what the user is composing but hasn't sent: picked images, a recorded
 /// clip, or a picked file (in memory only — nothing is stored or attached to a
-/// card until the composer is sent), the live recording phase, and which inline
-/// panel is open. The composer's text stays in the page's text field.
+/// card until the composer is sent), the live recording phase, and the attach
+/// sheet's mode and Connection target. The composer's text stays in the page's
+/// text field.
 class CollectionComposerState extends ChangeNotifier {
   List<StagedImage> _images = const [];
   PickedAudio? _pendingAudio;
   PickedFile? _pendingFile;
   AudioRecordingPhase? _recordingPhase;
-  ComposerPanel _panel = ComposerPanel.none;
   bool _optimizeImages = false;
   PickedImage? _optimizing;
   AttachMode _attachMode = AttachMode.gallery;
@@ -134,13 +130,6 @@ class CollectionComposerState extends ChangeNotifier {
   /// A recording in flight pins the attach sheet to Audio.
   bool get attachModeLocked => isRecordingAudio;
 
-  ComposerPanel get panel => _panel;
-  bool get showPhotoSources => _panel == ComposerPanel.photoSources;
-
-  /// Whether the audio bar was revealed via "+" → Audio (the idle reveal). The
-  /// bar also stays up while [recordingPhase] is set.
-  bool get showAudioBar => _panel == ComposerPanel.audioBar;
-
   /// Whether an audio recording is actively being captured (not merely staged).
   bool get isRecordingAudio => _recordingPhase != null;
 
@@ -155,7 +144,7 @@ class CollectionComposerState extends ChangeNotifier {
           _pendingAudio != null ||
           _pendingFile != null);
 
-  /// Build the send for [text] and drop what it carries, closing any panel.
+  /// Build the send for [text] and drop what it carries.
   /// One kind of attachment rides per send — the images win, then a file, then
   /// a clip; whatever else is staged stays for the next send. Call only when
   /// [canSend] holds. Optimised photos go in place of their originals.
@@ -169,7 +158,6 @@ class CollectionComposerState extends ChangeNotifier {
     if (images.isNotEmpty) _dropImages();
     if (file != null) _pendingFile = null;
     if (audio != null) _pendingAudio = null;
-    _panel = ComposerPanel.none;
     notifyListeners();
     return ComposerSubmitted(text, images: images, file: file, audio: audio);
   }
@@ -213,12 +201,6 @@ class CollectionComposerState extends ChangeNotifier {
     _connection = null;
     notifyListeners();
     return target;
-  }
-
-  void showPanel(ComposerPanel panel) {
-    if (panel == _panel) return;
-    _panel = panel;
-    notifyListeners();
   }
 
   /// Add [images] after the ones already staged.

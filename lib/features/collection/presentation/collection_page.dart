@@ -240,7 +240,7 @@ class _CollectionPageState extends State<CollectionPage> {
       ),
     );
     // Dismissed mid-recording: the recording goes with the sheet.
-    if (input.state.isRecordingAudio) unawaited(input.closeAudioBar());
+    if (input.state.isRecordingAudio) unawaited(input.cancelRecording());
   }
 
   Widget _attachSheet(
@@ -1129,27 +1129,14 @@ class _CollectionPageState extends State<CollectionPage> {
               ? (optimize) => unawaited(input.setOptimizeImages(optimize))
               : null,
           pendingFileName: composer.pendingFile?.name,
-          showPhotoSources: composer.showPhotoSources,
           hasPendingAudio: composer.pendingAudio != null,
-          showAudioBar: composer.showAudioBar,
-          recordingPhase: composer.recordingPhase,
           onSend: _submitComposer,
           onExpand: () => unawaited(_expandComposer()),
-          onAddBlock: () => unawaited(_openAttachSheet()),
-          onCancelPhotoSources: input.closePhotoSources,
-          onPickFromGallery: () =>
-              unawaited(input.pickImage(ImagePickerSource.gallery)),
-          onPickFromCamera: () =>
-              unawaited(input.pickImage(ImagePickerSource.camera)),
+          onAttach: () => unawaited(_openAttachSheet()),
           onAddImages: () => unawaited(_openAttachSheet()),
           onRemoveImage: (index) =>
               input.removeImage(composer.pendingImages[index]),
           onClearFile: input.clearFile,
-          onStartRecording: () => unawaited(input.startRecording()),
-          onPauseRecording: () => unawaited(input.pauseRecording()),
-          onResumeRecording: () => unawaited(input.resumeRecording()),
-          onStopRecording: () => unawaited(input.stopRecording()),
-          onCancelAudio: () => unawaited(input.closeAudioBar()),
           onClearAudio: input.clearAudio,
         );
       },

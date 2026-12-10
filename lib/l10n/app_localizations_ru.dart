@@ -337,9 +337,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionComposerHint => 'Напишите карточку…';
 
   @override
-  String get collectionAddBlockTooltip => 'Добавить блок';
-
-  @override
   String get collectionSendTooltip => 'Отправить';
 
   @override
@@ -398,13 +395,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get collectionBlockConnection => 'Связь';
-
-  @override
-  String get collectionBlockConnectionSubtitle =>
-      'Ссылка на коллекцию или карточку';
-
-  @override
-  String get collectionBlockPhoto => 'Фото';
 
   @override
   String get collectionBlockAudio => 'Аудио';

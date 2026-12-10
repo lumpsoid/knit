@@ -73,17 +73,10 @@ class CollectionComposerController {
 
   // --- photo -----------------------------------------------------------------
 
-  /// "+" → Photo: show the gallery/camera options above the input row.
-  void showPhotoSources() => state.showPanel(ComposerPanel.photoSources);
-
-  /// Leave the photo options without picking (the "✕" the "+" turns into).
-  void closePhotoSources() => state.showPanel(ComposerPanel.none);
-
-  /// A source was chosen: hide the options and stage what was picked — any
+  /// Gallery's Camera or system-picker tile: stage what was picked — any
   /// number of photos from the gallery, one shot from the camera — after the
   /// photos already staged (a cancelled pick changes nothing).
   Future<void> pickImage(ImagePickerSource source) async {
-    state.showPanel(ComposerPanel.none);
     final picked = switch (source) {
       ImagePickerSource.gallery => await _imagePicker.pickImages(),
       ImagePickerSource.camera => [
@@ -128,7 +121,7 @@ class CollectionComposerController {
 
   // --- file ------------------------------------------------------------------
 
-  /// "+" → File: open the platform picker and stage the chosen file.
+  /// File's "Browse device": open the platform picker and stage the file.
   Future<void> pickFile() async {
     final picked = await _filePicker.pickFile();
     if (_disposed || picked == null) return;
@@ -139,12 +132,9 @@ class CollectionComposerController {
 
   // --- audio -----------------------------------------------------------------
 
-  /// "+" → Audio: show the recording bar, idle until the user starts.
-  void showAudioBar() => state.showPanel(ComposerPanel.audioBar);
-
   /// Begin capturing. The phase is staged only once the recorder confirms it
   /// started; a denied microphone permission (or an error) says why and leaves
-  /// the bar idle.
+  /// Audio idle.
   Future<void> startRecording() async {
     try {
       final started = await _recorder.start();
@@ -181,11 +171,10 @@ class CollectionComposerController {
     await _safeRecorder(_recorder.resume, 'resume recording');
   }
 
-  /// Stop capturing: hide the bar now and stage the clip once the recorder hands
-  /// it back (nothing captured, or a failure, just leaves recording mode). The
-  /// bar stays up until then, since the phase is still set.
+  /// Stop capturing and stage the clip once the recorder hands it back
+  /// (nothing captured, or a failure, just leaves recording mode). The
+  /// recording shows until then, since the phase is still set.
   Future<void> stopRecording() async {
-    state.showPanel(ComposerPanel.none);
     PickedAudio? audio;
     try {
       audio = await _recorder.stop();
@@ -198,12 +187,9 @@ class CollectionComposerController {
     state.finishRecording(audio);
   }
 
-  /// Back out of the audio bar (its "✕"): hide it, and discard an in-flight
-  /// recording if one is running.
-  Future<void> closeAudioBar() async {
-    final recording = state.isRecordingAudio;
-    state.showPanel(ComposerPanel.none);
-    if (!recording) return;
+  /// The attach sheet went away mid-recording: discard the recording.
+  Future<void> cancelRecording() async {
+    if (!state.isRecordingAudio) return;
     state.discardRecording();
     await _safeRecorder(_recorder.cancel, 'cancel recording');
   }

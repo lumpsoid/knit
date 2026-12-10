@@ -332,9 +332,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionComposerHint => 'Write a card…';
 
   @override
-  String get collectionAddBlockTooltip => 'Add block';
-
-  @override
   String get collectionSendTooltip => 'Send';
 
   @override
@@ -391,13 +388,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionBlockConnection => 'Connection';
-
-  @override
-  String get collectionBlockConnectionSubtitle =>
-      'Link to a collection or card';
-
-  @override
-  String get collectionBlockPhoto => 'Photo';
 
   @override
   String get collectionBlockAudio => 'Audio';

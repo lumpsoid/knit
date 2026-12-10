@@ -200,21 +200,13 @@ void main() {
       expect(sent, isEmpty);
       expect(state().recordingPhase, AudioRecordingPhase.recording);
     });
-
-    test('a send closes an open panel', () {
-      composer.showPhotoSources();
-      composer.submit('hi');
-      expect(state().panel, ComposerPanel.none);
-    });
   });
 
   group('photo', () {
-    test('picking hides the options and stages the image', () async {
-      composer.showPhotoSources();
+    test('a camera shot is staged', () async {
       imagePicker.next = image;
       await composer.pickImage(ImagePickerSource.camera);
       expect(imagePicker.lastSource, ImagePickerSource.camera);
-      expect(state().showPhotoSources, isFalse);
       expect(state().pendingImages.single.original, same(image));
     });
 
@@ -273,15 +265,6 @@ void main() {
       await composer.pickImage(ImagePickerSource.gallery);
       composer.removeImage(state().pendingImages.first);
       expect(state().pendingImages.single.original, same(second));
-    });
-
-    test('photo options and the audio bar are exclusive', () {
-      composer.showPhotoSources();
-      composer.showAudioBar();
-      expect(state().showPhotoSources, isFalse);
-      expect(state().showAudioBar, isTrue);
-      composer.showPhotoSources();
-      expect(state().showAudioBar, isFalse);
     });
 
     test('a pick that lands after the page left is dropped', () async {
@@ -549,7 +532,6 @@ void main() {
 
   group('audio recording', () {
     test('a confirmed start enters the recording phase', () async {
-      composer.showAudioBar();
       await composer.startRecording();
       expect(recorder.calls, ['start']);
       expect(state().recordingPhase, AudioRecordingPhase.recording);
@@ -579,10 +561,8 @@ void main() {
       expect(recorder.calls, ['start', 'pause', 'resume']);
     });
 
-    test('stop hides the bar and stages the captured clip', () async {
-      composer.showAudioBar();
+    test('stop stages the captured clip', () async {
       await stageClip();
-      expect(state().showAudioBar, isFalse);
       expect(state().recordingPhase, isNull);
       expect(state().pendingAudio, same(audio));
     });
@@ -594,21 +574,17 @@ void main() {
       expect(state().pendingAudio, isNull);
     });
 
-    test('closing the bar mid-recording discards it', () async {
+    test('cancelling mid-recording discards it', () async {
       await stageClip();
-      composer.showAudioBar();
       await composer.startRecording();
-      await composer.closeAudioBar();
-      expect(state().showAudioBar, isFalse);
+      await composer.cancelRecording();
       expect(state().recordingPhase, isNull);
       expect(state().pendingAudio, isNull);
       expect(recorder.calls.last, 'cancel');
     });
 
-    test('closing the idle bar leaves the recorder alone', () async {
-      composer.showAudioBar();
-      await composer.closeAudioBar();
-      expect(state().showAudioBar, isFalse);
+    test('cancelling with no recording leaves the recorder alone', () async {
+      await composer.cancelRecording();
       expect(recorder.calls, isEmpty);
     });
 
