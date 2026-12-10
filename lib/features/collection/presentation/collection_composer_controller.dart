@@ -159,6 +159,9 @@ class CollectionComposerController {
     }
   }
 
+  /// The live input level for the recording's waveform (0 … 1).
+  Stream<double> recordingLevels() => _recorder.levels();
+
   /// Pause/Resume flip the phase optimistically, then tell the recorder; a
   /// recorder failure is logged only.
   Future<void> pauseRecording() async {

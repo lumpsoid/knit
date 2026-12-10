@@ -85,6 +85,9 @@ class _FakeRecorder implements AudioRecorderPort {
   }
 
   @override
+  Stream<double> levels() => const Stream.empty();
+
+  @override
   Future<void> cancel() async => calls.add('cancel');
 }
 

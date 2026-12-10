@@ -434,6 +434,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Files';
 
   @override
+  String get collectionAttachTitleAudio => 'Voice note';
+
+  @override
+  String get collectionAttachRecordHint => 'Tap to record';
+
+  @override
+  String get collectionAttachClipHint =>
+      'Send it, or discard it and record again.';
+
+  @override
   String get collectionAddMorePhotos => 'Add more photos';
 
   @override

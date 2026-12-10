@@ -25,6 +25,10 @@ abstract class AudioRecorderPort {
   /// recorded. The temp file is consumed — the bytes ride home in [PickedAudio].
   Future<PickedAudio?> stop();
 
+  /// The input level while recording, 0 (silence) to 1 (loud), a few times a
+  /// second — what a live waveform draws. Emits nothing while paused.
+  Stream<double> levels();
+
   /// Discard an in-flight recording without producing audio (the user backed
   /// out). A no-op if nothing is recording.
   Future<void> cancel();

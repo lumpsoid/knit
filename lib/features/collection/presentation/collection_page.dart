@@ -25,6 +25,7 @@ import 'package:knit/features/collection/presentation/collection_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
 import 'package:knit/features/collection/presentation/image_gallery_page.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_actions_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
@@ -238,6 +239,8 @@ class _CollectionPageState extends State<CollectionPage> {
         builder: (sheetContext, _) => _attachSheet(sheetContext, input.state),
       ),
     );
+    // Dismissed mid-recording: the recording goes with the sheet.
+    if (input.state.isRecordingAudio) unawaited(input.closeAudioBar());
   }
 
   Widget _attachSheet(
@@ -257,23 +260,31 @@ class _CollectionPageState extends State<CollectionPage> {
       locked: composer.attachModeLocked,
       title: switch (composer.attachMode) {
         AttachMode.file => l10n.collectionAttachTitleFiles,
+        AttachMode.audio => l10n.collectionAttachTitleAudio,
         _ => l10n.collectionAttachTitlePhotos,
       },
       onModeSelected: (mode) {
         switch (mode) {
-          // Until they move into the sheet, Audio and Connection leave it
-          // for the composer's recording bar and the link picker.
-          case AttachMode.audio:
-            Navigator.of(sheetContext).pop();
-            input.showAudioBar();
+          // Until it moves into the sheet, Connection leaves it for the link
+          // picker.
           case AttachMode.connection:
             Navigator.of(sheetContext).pop();
             unawaited(_pickConnection());
-          case AttachMode.gallery || AttachMode.file:
+          case AttachMode.gallery || AttachMode.file || AttachMode.audio:
             input.setAttachMode(mode);
         }
       },
       body: switch (composer.attachMode) {
+        AttachMode.audio => AttachAudioPanel(
+          phase: composer.recordingPhase,
+          hasClip: composer.pendingAudio != null,
+          levels: input.recordingLevels,
+          onStart: () => unawaited(input.startRecording()),
+          onPause: () => unawaited(input.pauseRecording()),
+          onResume: () => unawaited(input.resumeRecording()),
+          onStop: () => unawaited(input.stopRecording()),
+          onDiscard: input.clearAudio,
+        ),
         AttachMode.file => AttachFileOptions(
           onBrowse: () => unawaited(input.pickFile()),
         ),
@@ -295,8 +306,8 @@ class _CollectionPageState extends State<CollectionPage> {
     );
   }
 
-  /// The selection above the caption: the photos (with Optimize size), the
-  /// file or the clip — the composer's own staged previews.
+  /// The selection above the caption: the photos (with Optimize size) or the
+  /// file — the composer's own staged previews.
   Widget _attachPreview(CollectionComposerState composer) {
     final input = _composerInput;
     if (composer.hasPendingImages) {
@@ -324,7 +335,8 @@ class _CollectionPageState extends State<CollectionPage> {
     if (file != null) {
       return PendingFilePreview(name: file.name, onClear: input.clearFile);
     }
-    return PendingAudioPreview(onClear: input.clearAudio);
+    // The clip shows in the Audio body itself.
+    return const SizedBox.shrink();
   }
 
   /// The Connection block (§4.2): pick another collection, a card in any

@@ -59,6 +59,8 @@ class _UnusedAudioRecorder implements AudioRecorderPort {
   @override
   Future<PickedAudio?> stop() => throw UnimplementedError();
   @override
+  Stream<double> levels() => const Stream.empty();
+  @override
   Future<void> cancel() async {}
 }
 

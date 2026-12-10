@@ -812,6 +812,24 @@ abstract class AppLocalizations {
   /// **'Files'**
   String get collectionAttachTitleFiles;
 
+  /// No description provided for @collectionAttachTitleAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get collectionAttachTitleAudio;
+
+  /// No description provided for @collectionAttachRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to record'**
+  String get collectionAttachRecordHint;
+
+  /// No description provided for @collectionAttachClipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it, or discard it and record again.'**
+  String get collectionAttachClipHint;
+
   /// No description provided for @collectionAddMorePhotos.
   ///
   /// In en, this message translates to:

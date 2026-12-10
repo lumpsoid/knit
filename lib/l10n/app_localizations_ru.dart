@@ -441,6 +441,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Файлы';
 
   @override
+  String get collectionAttachTitleAudio => 'Голосовая заметка';
+
+  @override
+  String get collectionAttachRecordHint => 'Нажмите, чтобы записать';
+
+  @override
+  String get collectionAttachClipHint =>
+      'Отправьте или удалите и запишите заново.';
+
+  @override
   String get collectionAddMorePhotos => 'Добавить ещё фото';
 
   @override

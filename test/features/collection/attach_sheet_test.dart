@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_sheet.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
@@ -110,5 +111,51 @@ void main() {
     expect(find.byIcon(Icons.send), findsNothing);
     await tester.tap(find.byType(FloatingActionButton));
     expect(sends, 0);
+  });
+
+  group('Audio body', () {
+    late List<String> calls;
+    setUp(() => calls = []);
+
+    Widget panel({AudioRecordingPhase? phase, bool hasClip = false}) =>
+        AttachAudioPanel(
+          phase: phase,
+          hasClip: hasClip,
+          levels: () => const Stream.empty(),
+          onStart: () => calls.add('start'),
+          onPause: () => calls.add('pause'),
+          onResume: () => calls.add('resume'),
+          onStop: () => calls.add('stop'),
+          onDiscard: () => calls.add('discard'),
+        );
+
+    testWidgets('idle: the big button starts', (tester) async {
+      await tester.pumpWidget(host(SizedBox(height: 500, child: panel())));
+      expect(find.text('Tap to record'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.mic));
+      expect(calls, ['start']);
+    });
+
+    testWidgets('recording: stop, and pause beside it', (tester) async {
+      await tester.pumpWidget(
+        host(
+          SizedBox(
+            height: 500,
+            child: panel(phase: AudioRecordingPhase.recording),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.pause));
+      await tester.tap(find.byIcon(Icons.stop));
+      expect(calls, ['pause', 'stop']);
+    });
+
+    testWidgets('a staged clip can be discarded', (tester) async {
+      await tester.pumpWidget(
+        host(SizedBox(height: 500, child: panel(hasClip: true))),
+      );
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      expect(calls, ['discard']);
+    });
   });
 }
