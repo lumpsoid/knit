@@ -424,6 +424,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Files';
 
   @override
+  String get collectionAttachTitleRecent => 'Recent';
+
+  @override
+  String get collectionAttachAllPhotos => 'All photos…';
+
+  @override
+  String get collectionAttachLimitedBanner =>
+      'You let Knit see only some photos.';
+
+  @override
+  String get collectionAttachManage => 'Manage';
+
+  @override
+  String get collectionAttachAllowHint =>
+      'Allow photo access to see your recent photos here.';
+
+  @override
+  String get collectionAttachAllowAccess => 'Allow access';
+
+  @override
   String collectionAttachConnectionTo(String title) {
     return 'Connection → $title';
   }

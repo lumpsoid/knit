@@ -6,6 +6,7 @@ import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
 import 'package:knit/core/attachments/domain/attachment_write_repository.dart';
 import 'package:knit/core/attachments/domain/audio_recorder_port.dart';
 import 'package:knit/core/attachments/domain/file_picker_port.dart';
+import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/attachments/domain/image_optimizer_port.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
@@ -52,6 +53,7 @@ class CollectionController {
     required ImageOptimizerPort imageOptimizer,
     required AudioRecorderPort audioRecorder,
     required FilePickerPort filePicker,
+    required GalleryPort gallery,
     required CardShareRepository shareRepository,
     required LinkLauncher linkLauncher,
     required CollectionDetailsController collectionDetails,
@@ -99,6 +101,7 @@ class CollectionController {
       imageOptimizer: imageOptimizer,
       audioRecorder: audioRecorder,
       filePicker: filePicker,
+      gallery: gallery,
       onSend: sink.dispatch,
       onMessage: (message) =>
           effectEmitter.push(CollectionShowMessageUiEffect(message)),

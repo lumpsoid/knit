@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/attachments/domain/image_optimization.dart';
 import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
@@ -19,9 +20,18 @@ enum AttachMode { gallery, file, audio, connection }
 /// [alreadySmall] when there was nothing worth saving.
 @immutable
 class StagedImage {
-  const StagedImage(this.original, {this.optimized, this.alreadySmall = false});
+  const StagedImage(
+    this.original, {
+    this.optimized,
+    this.alreadySmall = false,
+    this.galleryId,
+  });
 
   final PickedImage original;
+
+  /// The library photo it was picked from in the inline grid; null for a
+  /// camera shot or a system-picker pick.
+  final String? galleryId;
   final PickedImage? optimized;
   final bool alreadySmall;
 
@@ -49,6 +59,10 @@ class CollectionComposerState extends ChangeNotifier {
   PickedImage? _optimizing;
   AttachMode _attachMode = AttachMode.gallery;
   LinkTarget? _connection;
+  GalleryAccess? _galleryAccess;
+  List<GalleryPhoto> _gallery = const [];
+  bool _galleryHasMore = true;
+  final Set<String> _galleryLoading = {};
 
   /// The picked images, in pick order, shown as thumbnails above the input
   /// field. One send makes one image card holding them all. Clearing just
@@ -126,6 +140,27 @@ class CollectionComposerState extends ChangeNotifier {
 
   /// The Connection mode's chosen target, until it is sent.
   LinkTarget? get connectionTarget => _connection;
+
+  /// What the inline grid may read; null until Gallery has asked.
+  GalleryAccess? get galleryAccess => _galleryAccess;
+
+  /// The library's recent photos loaded so far, newest first.
+  List<GalleryPhoto> get galleryPhotos => _gallery;
+
+  /// Whether more photos may follow [galleryPhotos].
+  bool get galleryHasMore => _galleryHasMore;
+
+  /// The library photo [id]'s place in the pick order (1-based, counting every
+  /// staged photo), or null when it isn't picked.
+  int? galleryPickNumber(String id) {
+    for (var i = 0; i < _images.length; i++) {
+      if (_images[i].galleryId == id) return i + 1;
+    }
+    return null;
+  }
+
+  /// The library photo [id]'s original is being read.
+  bool isLoadingGalleryPhoto(String id) => _galleryLoading.contains(id);
 
   /// A recording in flight pins the attach sheet to Audio.
   bool get attachModeLocked => isRecordingAudio;
@@ -252,6 +287,7 @@ class CollectionComposerState extends ChangeNotifier {
                 source,
                 optimized: optimized,
                 alreadySmall: optimized == null,
+                galleryId: i.galleryId,
               )
             : i,
     ];
@@ -261,6 +297,51 @@ class CollectionComposerState extends ChangeNotifier {
   void _dropImages() {
     _images = const [];
     _optimizing = null;
+  }
+
+  void setGalleryAccess(GalleryAccess access) {
+    _galleryAccess = access;
+    if (!access.canList) {
+      _gallery = const [];
+      _galleryHasMore = false;
+    }
+    notifyListeners();
+  }
+
+  /// Start the photo list over (access changed, or the sheet reopened).
+  void resetGallery() {
+    _gallery = const [];
+    _galleryHasMore = true;
+    notifyListeners();
+  }
+
+  /// Append a page of [photos]; a short page means the library ran out.
+  void addGalleryPage(List<GalleryPhoto> photos, {required int pageSize}) {
+    _gallery = [..._gallery, ...photos];
+    _galleryHasMore = photos.length >= pageSize;
+    notifyListeners();
+  }
+
+  void startLoadingGalleryPhoto(String id) {
+    _galleryLoading.add(id);
+    notifyListeners();
+  }
+
+  /// The original of library photo [id] arrived (null: it is gone): stage it
+  /// after the photos already staged.
+  void finishLoadingGalleryPhoto(String id, PickedImage? image) {
+    _galleryLoading.remove(id);
+    if (image != null && galleryPickNumber(id) == null) {
+      _images = [..._images, StagedImage(image, galleryId: id)];
+    }
+    notifyListeners();
+  }
+
+  /// Unpick library photo [id].
+  void removeGalleryPhoto(String id) {
+    for (final image in _images) {
+      if (image.galleryId == id) return removeImage(image);
+    }
   }
 
   void stageFile(PickedFile file) {

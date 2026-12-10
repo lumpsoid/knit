@@ -311,8 +311,12 @@ the `lib/sync/` core below.
   `hasAttachSelection` holds. The caption field is the composer's own
   `TextEditingController`. Switching mode drops the selection; a recording
   locks the row (`attachModeLocked`), and dismissing mid-recording cancels it.
-  Gallery is `AttachGalleryTiles` (Camera + system picker; the inline photo
-  grid is still to come), File `AttachFileOptions`, Audio `AttachAudioPanel`
+  Gallery is `AttachGalleryGrid`: the library's recent photos (images only,
+  60 a page) behind the `GalleryPort` (`PhotoManagerGallery` on Android/iOS,
+  `NoGallery` on desktop), asked for on every open. A tap reads the original
+  into a `StagedImage.galleryId`, numbered by its place among the staged
+  photos. Without access it is `AttachGalleryTiles` (Camera + system picker,
+  "Allow access" once denied). File `AttachFileOptions`, Audio `AttachAudioPanel`
   (timer + waveform over `AudioRecorderPort.levels()`), Connection the
   embedded card_links `LinkPickerView`.
 - Several images on one card (§4.2): a nullable, synced

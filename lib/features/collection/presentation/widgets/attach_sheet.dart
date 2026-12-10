@@ -341,16 +341,19 @@ class AttachCaptionBar extends StatelessWidget {
 }
 
 /// Gallery's body without an inline photo grid: a Camera tile and a "Choose
-/// from gallery" tile (the system picker).
+/// from gallery" tile (the system picker). With [onAllowAccess] (access was
+/// denied) an "Allow access" offer follows.
 class AttachGalleryTiles extends StatelessWidget {
   const AttachGalleryTiles({
     super.key,
     required this.onCamera,
     required this.onGallery,
+    this.onAllowAccess,
   });
 
   final VoidCallback onCamera;
   final VoidCallback onGallery;
+  final VoidCallback? onAllowAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -378,6 +381,23 @@ class AttachGalleryTiles extends StatelessWidget {
             ),
           ],
         ),
+        if (onAllowAccess case final allow?) ...[
+          const SizedBox(height: 24),
+          Text(
+            l10n.collectionAttachAllowHint,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Center(
+            child: FilledButton.tonal(
+              onPressed: allow,
+              child: Text(l10n.collectionAttachAllowAccess),
+            ),
+          ),
+        ],
       ],
     );
   }

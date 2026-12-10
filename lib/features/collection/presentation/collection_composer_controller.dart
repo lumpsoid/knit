@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 import 'package:knit/core/attachments/domain/audio_recorder_port.dart';
 import 'package:knit/core/attachments/domain/file_picker_port.dart';
+import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/attachments/domain/image_optimizer_port.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/domain/picked_audio.dart';
@@ -24,6 +27,7 @@ class CollectionComposerController {
     required ImageOptimizerPort imageOptimizer,
     required AudioRecorderPort audioRecorder,
     required FilePickerPort filePicker,
+    required GalleryPort gallery,
     required void Function(ComposerSubmitted send) onSend,
     required void Function(CollectionMessage message) onMessage,
     Logger? logger,
@@ -31,6 +35,7 @@ class CollectionComposerController {
        _imageOptimizer = imageOptimizer,
        _recorder = audioRecorder,
        _filePicker = filePicker,
+       _gallery = gallery,
        _onSend = onSend,
        _onMessage = onMessage,
        _log = logger ?? Logger('knit.collection');
@@ -39,6 +44,7 @@ class CollectionComposerController {
   final ImageOptimizerPort _imageOptimizer;
   final AudioRecorderPort _recorder;
   final FilePickerPort _filePicker;
+  final GalleryPort _gallery;
   final void Function(ComposerSubmitted send) _onSend;
   final void Function(CollectionMessage message) _onMessage;
   final Logger _log;
@@ -60,10 +66,131 @@ class CollectionComposerController {
   // --- attach sheet --------------------------------------------------------
 
   /// "+": the attach sheet opens on what is staged, else on Gallery.
-  void openAttach() => state.openAttach();
+  void openAttach() {
+    state.openAttach();
+    if (state.attachMode == AttachMode.gallery) unawaited(_showGallery());
+  }
 
   /// A tap on the sheet's mode row.
-  void setAttachMode(AttachMode mode) => state.setAttachMode(mode);
+  void setAttachMode(AttachMode mode) {
+    final was = state.attachMode;
+    state.setAttachMode(mode);
+    if (was != AttachMode.gallery && state.attachMode == AttachMode.gallery) {
+      unawaited(_showGallery());
+    }
+  }
+
+  // --- inline gallery --------------------------------------------------------
+
+  /// Photos per page of the inline grid.
+  static const int galleryPageSize = 60;
+
+  /// Thumbnails kept for the grid, newest request last.
+  static const int _thumbnailCap = 300;
+
+  final LinkedHashMap<String, Future<Uint8List?>> _thumbnails = LinkedHashMap();
+  bool _loadingGalleryPage = false;
+
+  /// Ask for library access (the system asks once) and list the first page
+  /// of recent photos. Asked on every open: access may have changed since.
+  Future<void> _showGallery() async {
+    GalleryAccess access;
+    try {
+      access = await _gallery.requestAccess();
+    } catch (e, s) {
+      _log.severe('Gallery access failed', e, s);
+      access = GalleryAccess.unsupported;
+    }
+    if (_disposed) return;
+    state.setGalleryAccess(access);
+    if (!access.canList) return;
+    state.resetGallery();
+    await loadMoreGallery();
+  }
+
+  /// The grid neared its end: list the next page.
+  Future<void> loadMoreGallery() async {
+    final access = state.galleryAccess;
+    if (_loadingGalleryPage ||
+        !state.galleryHasMore ||
+        access == null ||
+        !access.canList) {
+      return;
+    }
+    _loadingGalleryPage = true;
+    try {
+      final page = await _gallery.recent(
+        start: state.galleryPhotos.length,
+        count: galleryPageSize,
+      );
+      if (!_disposed) state.addGalleryPage(page, pageSize: galleryPageSize);
+    } catch (e, s) {
+      _log.severe('Gallery listing failed', e, s);
+    } finally {
+      _loadingGalleryPage = false;
+    }
+  }
+
+  /// Library photo [id]'s thumbnail, read once and kept for a while.
+  Future<Uint8List?> galleryThumbnail(String id) {
+    final cached = _thumbnails.remove(id);
+    final thumb =
+        cached ??
+        _gallery.thumbnail(id).catchError((Object e, StackTrace s) {
+          _log.severe('Gallery thumbnail failed', e, s);
+          return null;
+        });
+    _thumbnails[id] = thumb;
+    if (_thumbnails.length > _thumbnailCap) {
+      _thumbnails.remove(_thumbnails.keys.first);
+    }
+    return thumb;
+  }
+
+  /// A tap on a grid photo: pick it (its original joins the staged photos,
+  /// numbered in pick order), or unpick it. A tap while its original is
+  /// still being read does nothing.
+  Future<void> toggleGalleryPhoto(String id) async {
+    if (state.galleryPickNumber(id) != null) {
+      state.removeGalleryPhoto(id);
+      return;
+    }
+    if (state.isLoadingGalleryPhoto(id)) return;
+    state.startLoadingGalleryPhoto(id);
+    PickedImage? image;
+    try {
+      image = await _gallery.load(id);
+    } catch (e, s) {
+      _log.severe('Gallery photo read failed', e, s);
+      image = null;
+    }
+    if (_disposed) return;
+    state.finishLoadingGalleryPhoto(id, image);
+    await _optimizePendingImages();
+  }
+
+  /// "Allow access" on a denied Gallery: ask again, and when the system
+  /// won't ask any more, open the app's settings.
+  Future<void> allowGalleryAccess() async {
+    final access = await _gallery.requestAccess();
+    if (_disposed) return;
+    if (!access.canList) {
+      await _gallery.openSettings();
+      return;
+    }
+    state.setGalleryAccess(access);
+    state.resetGallery();
+    await loadMoreGallery();
+  }
+
+  /// "Manage" on limited access: change which photos are shared, then list
+  /// them again.
+  Future<void> manageGalleryAccess() async {
+    await _gallery.manageLimitedAccess();
+    if (_disposed) return;
+    _thumbnails.clear();
+    await _showGallery();
+  }
 
   /// A target tapped in the Connection mode: chosen, or un-chosen again.
   void chooseConnection(LinkTarget target) => state.chooseConnection(target);

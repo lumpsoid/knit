@@ -794,6 +794,42 @@ abstract class AppLocalizations {
   /// **'Files'**
   String get collectionAttachTitleFiles;
 
+  /// No description provided for @collectionAttachTitleRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get collectionAttachTitleRecent;
+
+  /// No description provided for @collectionAttachAllPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'All photos…'**
+  String get collectionAttachAllPhotos;
+
+  /// No description provided for @collectionAttachLimitedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You let Knit see only some photos.'**
+  String get collectionAttachLimitedBanner;
+
+  /// No description provided for @collectionAttachManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get collectionAttachManage;
+
+  /// No description provided for @collectionAttachAllowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow photo access to see your recent photos here.'**
+  String get collectionAttachAllowHint;
+
+  /// No description provided for @collectionAttachAllowAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access'**
+  String get collectionAttachAllowAccess;
+
   /// No description provided for @collectionAttachConnectionTo.
   ///
   /// In en, this message translates to:

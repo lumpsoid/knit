@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
+import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
 import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
@@ -26,6 +27,7 @@ import 'package:knit/features/collection/presentation/collection_ui_effect.dart'
 import 'package:knit/features/collection/presentation/image_gallery_page.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_gallery_grid.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_actions_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
@@ -271,7 +273,10 @@ class _CollectionPageState extends State<CollectionPage> {
         AttachMode.file => l10n.collectionAttachTitleFiles,
         AttachMode.audio => l10n.collectionAttachTitleAudio,
         AttachMode.connection => l10n.collectionConnectionPickerTitle,
-        AttachMode.gallery => l10n.collectionAttachTitlePhotos,
+        AttachMode.gallery =>
+          composer.galleryAccess?.canList ?? false
+              ? l10n.collectionAttachTitleRecent
+              : l10n.collectionAttachTitlePhotos,
       },
       onModeSelected: (mode) {
         switch (mode) {
@@ -321,11 +326,7 @@ class _CollectionPageState extends State<CollectionPage> {
         AttachMode.file => AttachFileOptions(
           onBrowse: () => unawaited(input.pickFile()),
         ),
-        AttachMode.gallery => AttachGalleryTiles(
-          onCamera: () => unawaited(input.pickImage(ImagePickerSource.camera)),
-          onGallery: () =>
-              unawaited(input.pickImage(ImagePickerSource.gallery)),
-        ),
+        AttachMode.gallery => _galleryBody(composer),
       },
       captionBar: composer.hasAttachSelection
           ? AttachCaptionBar(
@@ -338,6 +339,36 @@ class _CollectionPageState extends State<CollectionPage> {
                   : null,
               preview: _attachPreview(composer),
             )
+          : null,
+    );
+  }
+
+  /// Gallery's body: the library's recent photos when it may be read, else
+  /// Camera and the system picker (with "Allow access" once denied).
+  Widget _galleryBody(CollectionComposerState composer) {
+    final input = _composerInput;
+    void camera() => unawaited(input.pickImage(ImagePickerSource.camera));
+    void browse() => unawaited(input.pickImage(ImagePickerSource.gallery));
+    final access = composer.galleryAccess;
+    if (access != null && access.canList) {
+      return AttachGalleryGrid(
+        photoIds: [for (final p in composer.galleryPhotos) p.id],
+        pickNumberOf: composer.galleryPickNumber,
+        isLoading: composer.isLoadingGalleryPhoto,
+        thumbnail: input.galleryThumbnail,
+        onToggle: (id) => unawaited(input.toggleGalleryPhoto(id)),
+        onCamera: camera,
+        onBrowse: browse,
+        onNearEnd: () => unawaited(input.loadMoreGallery()),
+        limited: access == GalleryAccess.limited,
+        onManage: () => unawaited(input.manageGalleryAccess()),
+      );
+    }
+    return AttachGalleryTiles(
+      onCamera: camera,
+      onGallery: browse,
+      onAllowAccess: access == GalleryAccess.denied
+          ? () => unawaited(input.allowGalleryAccess())
           : null,
     );
   }

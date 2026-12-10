@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_gallery_grid.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_sheet.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
@@ -156,6 +157,52 @@ void main() {
       );
       await tester.tap(find.byIcon(Icons.delete_outline));
       expect(calls, ['discard']);
+    });
+  });
+
+  group('Gallery grid', () {
+    Widget grid({
+      required List<String> tapped,
+      Map<String, int> picked = const {},
+      bool limited = false,
+    }) => SizedBox(
+      height: 500,
+      child: AttachGalleryGrid(
+        photoIds: const ['a', 'b', 'c'],
+        pickNumberOf: (id) => picked[id],
+        isLoading: (_) => false,
+        thumbnail: (_) async => null,
+        onToggle: tapped.add,
+        onCamera: () => tapped.add('camera'),
+        onBrowse: () => tapped.add('browse'),
+        onNearEnd: () {},
+        limited: limited,
+        onManage: () => tapped.add('manage'),
+      ),
+    );
+
+    testWidgets('camera first, photos, then All photos', (tester) async {
+      final tapped = <String>[];
+      await tester.pumpWidget(host(grid(tapped: tapped)));
+      await tester.tap(find.text('Camera'));
+      await tester.tap(find.text('All photos…'));
+      expect(tapped, ['camera', 'browse']);
+    });
+
+    testWidgets('picked photos carry their number', (tester) async {
+      final tapped = <String>[];
+      await tester.pumpWidget(
+        host(grid(tapped: tapped, picked: {'c': 1, 'a': 2})),
+      );
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('limited access leads with Manage', (tester) async {
+      final tapped = <String>[];
+      await tester.pumpWidget(host(grid(tapped: tapped, limited: true)));
+      await tester.tap(find.text('Manage'));
+      expect(tapped, ['manage']);
     });
   });
 }

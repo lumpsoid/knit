@@ -185,6 +185,12 @@
   "collectionAttachBrowseDeviceSubtitle": "Any file, from the system picker",
   "collectionAttachTitlePhotos": "Photos",
   "collectionAttachTitleFiles": "Files",
+  "collectionAttachTitleRecent": "Recent",
+  "collectionAttachAllPhotos": "All photos…",
+  "collectionAttachLimitedBanner": "You let Knit see only some photos.",
+  "collectionAttachManage": "Manage",
+  "collectionAttachAllowHint": "Allow photo access to see your recent photos here.",
+  "collectionAttachAllowAccess": "Allow access",
   "collectionAttachConnectionTo": "Connection → {title}",
   "@collectionAttachConnectionTo": {
     "placeholders": {

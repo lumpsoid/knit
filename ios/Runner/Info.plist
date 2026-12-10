@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Knit shows your recent photos so you can add them to your cards.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Knit records short audio messages you add to your cards.</string>
 </dict>

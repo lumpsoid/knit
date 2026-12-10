@@ -62,6 +62,46 @@ class _FakeFilePicker implements FilePickerPort {
   Future<PickedFile?> pickFile() async => next;
 }
 
+class _FakeGallery implements GalleryPort {
+  GalleryAccess access = GalleryAccess.full;
+
+  /// The library, newest first.
+  List<String> ids = [];
+  final Map<String, PickedImage> originals = {};
+  Completer<PickedImage?>? gate;
+  int asks = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<GalleryAccess> requestAccess() async {
+    asks++;
+    return access;
+  }
+
+  @override
+  Future<List<GalleryPhoto>> recent({
+    required int start,
+    required int count,
+  }) async => [for (final id in ids.skip(start).take(count)) GalleryPhoto(id)];
+
+  @override
+  Future<Uint8List?> thumbnail(String id, {int size = 256}) async =>
+      Uint8List.fromList([id.length]);
+
+  @override
+  Future<PickedImage?> load(String id) async {
+    final gate = this.gate;
+    if (gate != null) return gate.future;
+    return originals[id];
+  }
+
+  @override
+  Future<void> manageLimitedAccess() async {}
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+}
+
 class _FakeRecorder implements AudioRecorderPort {
   bool grant = true;
   Object? startError;
@@ -117,6 +157,7 @@ void main() {
   late _FakeOptimizer optimizer;
   late _FakeFilePicker filePicker;
   late _FakeRecorder recorder;
+  late _FakeGallery gallery;
   late List<ComposerSubmitted> sent;
   late List<CollectionMessage> messages;
   late CollectionComposerController composer;
@@ -127,6 +168,7 @@ void main() {
     optimizer = _FakeOptimizer();
     filePicker = _FakeFilePicker();
     recorder = _FakeRecorder();
+    gallery = _FakeGallery();
     sent = [];
     messages = [];
     disposed = false;
@@ -135,6 +177,7 @@ void main() {
       imageOptimizer: optimizer,
       audioRecorder: recorder,
       filePicker: filePicker,
+      gallery: gallery,
       onSend: sent.add,
       onMessage: messages.add,
       logger: Logger('test.composer'),
@@ -515,6 +558,112 @@ void main() {
       expect(sent.single.images, [image]);
       expect(sent.single.text, 'caption');
       expect(state().hasAttachSelection, isFalse);
+    });
+  });
+
+  group('inline gallery', () {
+    PickedImage photo(int n) =>
+        PickedImage(bytes: Uint8List.fromList([n]), mime: 'image/jpeg');
+
+    /// Let the sheet's open (access, then the first page) finish.
+    Future<void> settle() => pumpEventQueue();
+
+    test('opening asks for access and lists the first page', () async {
+      gallery.ids = ['a', 'b', 'c'];
+      composer.openAttach();
+      await settle();
+      expect(gallery.asks, 1);
+      expect(state().galleryAccess, GalleryAccess.full);
+      expect(state().galleryPhotos.map((p) => p.id), ['a', 'b', 'c']);
+      expect(state().galleryHasMore, isFalse);
+    });
+
+    test('denied access lists nothing', () async {
+      gallery
+        ..access = GalleryAccess.denied
+        ..ids = ['a'];
+      composer.openAttach();
+      await settle();
+      expect(state().galleryPhotos, isEmpty);
+    });
+
+    test('pages follow until the library runs out', () async {
+      final size = CollectionComposerController.galleryPageSize;
+      gallery.ids = [for (var i = 0; i < size + 5; i++) 'p$i'];
+      composer.openAttach();
+      await settle();
+      expect(state().galleryPhotos, hasLength(size));
+      expect(state().galleryHasMore, isTrue);
+      await composer.loadMoreGallery();
+      expect(state().galleryPhotos, hasLength(size + 5));
+      expect(state().galleryHasMore, isFalse);
+    });
+
+    test(
+      'picks are numbered in pick order and unpick on a second tap',
+      () async {
+        gallery
+          ..ids = ['a', 'b']
+          ..originals.addAll({'a': photo(1), 'b': photo(2)});
+        composer.openAttach();
+        await settle();
+        await composer.toggleGalleryPhoto('b');
+        await composer.toggleGalleryPhoto('a');
+        expect(state().galleryPickNumber('b'), 1);
+        expect(state().galleryPickNumber('a'), 2);
+        expect(state().hasAttachSelection, isTrue);
+
+        await composer.toggleGalleryPhoto('b');
+        expect(state().galleryPickNumber('b'), isNull);
+        expect(state().galleryPickNumber('a'), 1);
+        expect(
+          state().pendingImages.single.original,
+          same(gallery.originals['a']),
+        );
+      },
+    );
+
+    test('a camera shot counts in the pick order', () async {
+      gallery
+        ..ids = ['a']
+        ..originals['a'] = photo(1);
+      imagePicker.next = image;
+      composer.openAttach();
+      await settle();
+      await composer.pickImage(ImagePickerSource.camera);
+      await composer.toggleGalleryPhoto('a');
+      expect(state().galleryPickNumber('a'), 2);
+    });
+
+    test('a tap while the original loads does nothing more', () async {
+      final gate = Completer<PickedImage?>();
+      gallery
+        ..ids = ['a']
+        ..gate = gate;
+      final first = composer.toggleGalleryPhoto('a');
+      expect(state().isLoadingGalleryPhoto('a'), isTrue);
+      await composer.toggleGalleryPhoto('a');
+      gate.complete(photo(1));
+      await first;
+      expect(state().pendingImages, hasLength(1));
+      expect(state().isLoadingGalleryPhoto('a'), isFalse);
+    });
+
+    test('a photo gone from the library is not staged', () async {
+      gallery.ids = ['a'];
+      await composer.toggleGalleryPhoto('a');
+      expect(state().pendingImages, isEmpty);
+    });
+
+    test('Allow access opens settings when the system will not ask', () async {
+      gallery.access = GalleryAccess.denied;
+      await composer.allowGalleryAccess();
+      expect(gallery.settingsOpened, 1);
+    });
+
+    test('thumbnails are read once', () {
+      final a = composer.galleryThumbnail('a');
+      expect(composer.galleryThumbnail('a'), same(a));
     });
   });
 

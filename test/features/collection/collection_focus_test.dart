@@ -64,6 +64,24 @@ class _UnusedAudioRecorder implements AudioRecorderPort {
   Future<void> cancel() async {}
 }
 
+class _NoGallery implements GalleryPort {
+  @override
+  Future<GalleryAccess> requestAccess() async => GalleryAccess.unsupported;
+  @override
+  Future<List<GalleryPhoto>> recent({
+    required int start,
+    required int count,
+  }) async => const [];
+  @override
+  Future<Uint8List?> thumbnail(String id, {int size = 256}) async => null;
+  @override
+  Future<PickedImage?> load(String id) async => null;
+  @override
+  Future<void> manageLimitedAccess() async {}
+  @override
+  Future<void> openSettings() async {}
+}
+
 class _UnusedFilePicker implements FilePickerPort {
   @override
   Future<PickedFile?> pickFile() => throw UnimplementedError();
@@ -201,6 +219,7 @@ void main() {
         imagePicker: _UnusedImagePicker(),
         imageOptimizer: const PackageImageOptimizer(),
         audioRecorder: _UnusedAudioRecorder(),
+        gallery: _NoGallery(),
         filePicker: _UnusedFilePicker(),
         shareRepository: _UnusedShare(),
         linkLauncher: linkLauncher,

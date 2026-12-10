@@ -431,6 +431,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Файлы';
 
   @override
+  String get collectionAttachTitleRecent => 'Недавние';
+
+  @override
+  String get collectionAttachAllPhotos => 'Все фото…';
+
+  @override
+  String get collectionAttachLimitedBanner =>
+      'Knit видит только выбранные вами фото.';
+
+  @override
+  String get collectionAttachManage => 'Изменить';
+
+  @override
+  String get collectionAttachAllowHint =>
+      'Разрешите доступ к фото, чтобы видеть здесь недавние снимки.';
+
+  @override
+  String get collectionAttachAllowAccess => 'Разрешить доступ';
+
+  @override
   String collectionAttachConnectionTo(String title) {
     return 'Связь → $title';
   }

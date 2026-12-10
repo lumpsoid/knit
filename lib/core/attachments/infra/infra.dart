@@ -2,6 +2,8 @@ export 'audioplayers_audio_player.dart';
 export 'file_picker_adapter.dart';
 export 'filesystem_attachment_blob_store.dart';
 export 'image_picker_adapter.dart';
+export 'no_gallery.dart';
+export 'photo_manager_gallery.dart';
 export 'in_memory_attachment_blob_store.dart';
 export 'package_image_optimizer.dart';
 export 'record_audio_recorder.dart';

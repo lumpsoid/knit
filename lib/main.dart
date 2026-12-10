@@ -169,6 +169,13 @@ void bootstrap(AppConfig config) {
   unawaited(scratch.sweep());
   // Saving an export: on Android the native streaming save (the system dialog
   // and a chunked copy); desktop's file picker copies the finished file.
+  // The attach sheet's inline photo grid (§4.2) reads the photo library on
+  // phones; desktop has none and falls back to the system picker. Copies the
+  // library made of picked originals go with the earlier run.
+  final GalleryPort gallery = Platform.isAndroid || Platform.isIOS
+      ? const PhotoManagerGallery()
+      : const NoGallery();
+  if (Platform.isAndroid) unawaited(PhotoManagerGallery.sweepCache());
   final FileSavePort savePort = Platform.isAndroid
       ? MethodChannelFileSavePort()
       : const FilePickerFileSavePort();
@@ -407,6 +414,7 @@ void bootstrap(AppConfig config) {
       imageOptimizer: imageOptimizer,
       audioRecorder: RecordAudioRecorder(),
       filePicker: const FilePickerAdapter(),
+      gallery: gallery,
       shareRepository: const SharePlusCardShareRepository(),
       linkLauncher: const UrlLauncherLinkLauncher(),
       collectionDetails: collectionDetails,
