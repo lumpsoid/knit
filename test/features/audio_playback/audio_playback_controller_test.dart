@@ -167,4 +167,35 @@ void main() {
     expect(c.snapshot.value.isActive, isFalse);
     expect(player.calls, isEmpty, reason: 'never reached play()');
   });
+
+  group('a clip not stored yet', () {
+    final staged = Uint8List.fromList([9, 9]);
+
+    test('plays from its bytes under its key, without the read port', () async {
+      final c = controllerWith(Failure(const AttachmentNotFound('x')));
+      await c.toggleBytes('staged', staged, mime: 'audio/mp4');
+      expect(c.snapshot.value.cardId, 'staged');
+      expect(player.lastBytes, same(staged));
+    });
+
+    test('a second tap pauses it', () async {
+      final c = controllerWith(Ok(clip));
+      await c.toggleBytes('staged', staged, mime: 'audio/mp4');
+      player.emitPhase(PlaybackPhase.playing);
+      await pumpEventQueue();
+      await c.toggleBytes('staged', staged, mime: 'audio/mp4');
+      expect(player.calls, ['play', 'pause']);
+    });
+
+    test('new bytes under the same key start over', () async {
+      final c = controllerWith(Ok(clip));
+      await c.toggleBytes('staged', staged, mime: 'audio/mp4');
+      player.emitPhase(PlaybackPhase.playing);
+      await pumpEventQueue();
+      final rerecorded = Uint8List.fromList([7]);
+      await c.toggleBytes('staged', rerecorded, mime: 'audio/mp4');
+      expect(player.calls, ['play', 'play']);
+      expect(player.lastBytes, same(rerecorded));
+    });
+  });
 }

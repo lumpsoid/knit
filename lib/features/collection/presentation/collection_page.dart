@@ -243,6 +243,17 @@ class _CollectionPageState extends State<CollectionPage> {
     );
     // Dismissed mid-recording: the recording goes with the sheet.
     if (input.state.isRecordingAudio) unawaited(input.cancelRecording());
+    _stopStagedClip();
+  }
+
+  /// The playback key the staged recording plays under, in place of a card id.
+  static const String _stagedClipKey = 'composer:staged-clip';
+
+  /// Stop the staged recording's preview, if that is what plays.
+  void _stopStagedClip() {
+    if (_playback.snapshot.value.cardId == _stagedClipKey) {
+      unawaited(_playback.close());
+    }
   }
 
   Widget _attachSheet(
@@ -294,15 +305,32 @@ class _CollectionPageState extends State<CollectionPage> {
         }
       },
       body: switch (composer.attachMode) {
-        AttachMode.audio => AttachAudioPanel(
-          phase: composer.recordingPhase,
-          hasClip: composer.pendingAudio != null,
-          levels: input.recordingLevels,
-          onStart: () => unawaited(input.startRecording()),
-          onPause: () => unawaited(input.pauseRecording()),
-          onResume: () => unawaited(input.resumeRecording()),
-          onStop: () => unawaited(input.stopRecording()),
-          onDiscard: input.clearAudio,
+        AttachMode.audio => ValueListenableBuilder(
+          valueListenable: _playback.snapshot,
+          builder: (context, playing, _) => AttachAudioPanel(
+            phase: composer.recordingPhase,
+            hasClip: composer.pendingAudio != null,
+            levels: input.recordingLevels,
+            onStart: () => unawaited(input.startRecording()),
+            onPause: () => unawaited(input.pauseRecording()),
+            onResume: () => unawaited(input.resumeRecording()),
+            onStop: () => unawaited(input.stopRecording()),
+            onDiscard: () {
+              _stopStagedClip();
+              input.clearAudio();
+            },
+            onPlayClip: switch (composer.pendingAudio) {
+              final clip? => () => unawaited(
+                _playback.toggleBytes(
+                  _stagedClipKey,
+                  clip.bytes,
+                  mime: clip.mime,
+                ),
+              ),
+              null => null,
+            },
+            clipPlaying: playing.cardId == _stagedClipKey && playing.isPlaying,
+          ),
         ),
         AttachMode.connection => LinkPickerView(
           state: CollectionScope.cardLinks.state,

@@ -128,6 +128,7 @@ void main() {
           onResume: () => calls.add('resume'),
           onStop: () => calls.add('stop'),
           onDiscard: () => calls.add('discard'),
+          onPlayClip: () => calls.add('play'),
         );
 
     testWidgets('idle: the big button starts', (tester) async {
@@ -157,6 +158,14 @@ void main() {
       );
       await tester.tap(find.byIcon(Icons.delete_outline));
       expect(calls, ['discard']);
+    });
+
+    testWidgets('a staged clip plays before it is sent', (tester) async {
+      await tester.pumpWidget(
+        host(SizedBox(height: 500, child: panel(hasClip: true))),
+      );
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      expect(calls, ['play']);
     });
   });
 

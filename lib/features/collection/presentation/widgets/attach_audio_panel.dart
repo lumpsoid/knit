@@ -7,7 +7,7 @@ import 'package:knit/l10n/app_localizations.dart';
 /// The attach sheet's Audio body (§4.2): a timer, a live waveform and a big
 /// record button. Idle, the button starts; while capturing it stops, with
 /// pause/resume beside it. Once a clip is staged ([hasClip]) it shows the clip
-/// and its length, with a discard.
+/// and its length, with play/pause ([onPlayClip], [clipPlaying]) and a discard.
 ///
 /// The clock and the waveform are view state: the clock ticks while
 /// [phase] is recording, and the bars follow [levels] (0 … 1).
@@ -22,6 +22,8 @@ class AttachAudioPanel extends StatefulWidget {
     required this.onResume,
     required this.onStop,
     required this.onDiscard,
+    this.onPlayClip,
+    this.clipPlaying = false,
   });
 
   /// Null ⇒ not recording (idle, or a clip is staged).
@@ -35,6 +37,10 @@ class AttachAudioPanel extends StatefulWidget {
   final VoidCallback onResume;
   final VoidCallback onStop;
   final VoidCallback onDiscard;
+
+  /// Play or pause the staged clip; null ⇒ no play button.
+  final VoidCallback? onPlayClip;
+  final bool clipPlaying;
 
   @override
   State<AttachAudioPanel> createState() => _AttachAudioPanelState();
@@ -183,10 +189,14 @@ class _AttachAudioPanelState extends State<AttachAudioPanel> {
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: theme.colorScheme.onPrimary,
-                  child: const Icon(Icons.mic),
+                IconButton.filled(
+                  tooltip: widget.clipPlaying
+                      ? l10n.collectionAudioPause
+                      : l10n.collectionAudioPlay,
+                  icon: Icon(
+                    widget.clipPlaying ? Icons.pause : Icons.play_arrow,
+                  ),
+                  onPressed: widget.onPlayClip,
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(l10n.collectionAudioMessage)),

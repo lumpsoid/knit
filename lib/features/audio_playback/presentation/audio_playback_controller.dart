@@ -103,6 +103,34 @@ class AudioPlaybackController {
     }
   }
 
+  /// Play a clip that isn't stored yet (the attach sheet's recording) under
+  /// [key], which stands in for a card id. Tapping again pauses, resumes or
+  /// replays it like [toggle]; other [bytes] under the same key start over.
+  Future<void> toggleBytes(
+    String key,
+    Uint8List bytes, {
+    required String mime,
+  }) async {
+    final current = _snapshot.value;
+    if (current.cardId != key || !identical(bytes, _bytes)) {
+      final token = ++_loadToken;
+      _bytes = bytes;
+      _mime = mime;
+      _snapshot.value = PlaybackSnapshot(
+        cardId: key,
+        phase: PlaybackPhase.loading,
+      );
+      try {
+        await _player.play(bytes, mime: mime);
+      } catch (e, s) {
+        _log.severe('Audio play failed', e, s);
+        if (token == _loadToken) _snapshot.value = const PlaybackSnapshot();
+      }
+      return;
+    }
+    await togglePlayPause();
+  }
+
   /// The bar's play/pause button — acts on whatever clip is loaded.
   Future<void> togglePlayPause() async {
     final current = _snapshot.value;
