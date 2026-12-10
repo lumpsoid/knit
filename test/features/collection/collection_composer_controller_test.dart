@@ -4,12 +4,16 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/collection/domain/collection_failure.dart';
+import 'package:knit/features/collection/domain/recent_files.dart';
+import 'package:knit/features/collection/domain/recent_files_read_repository.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_controller.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
 import 'package:logging/logging.dart';
+import 'package:result_dart/result_dart.dart';
 
 class _FakeImagePicker implements ImagePickerPort {
   PickedImage? next;
@@ -102,6 +106,24 @@ class _FakeGallery implements GalleryPort {
   Future<void> openSettings() async => settingsOpened++;
 }
 
+class _FakeRecentFiles implements RecentFilesReadRepository {
+  List<RecentFile> files = [];
+
+  @override
+  Future<Result<List<RecentFile>, CollectionFailure>> storedFiles() async =>
+      Ok(files);
+}
+
+class _FakeAttachmentRead implements AttachmentReadRepository {
+  final Map<String, AttachmentBytes> stored = {};
+
+  @override
+  Future<Result<AttachmentBytes, AttachmentFailure>> bytesOf(String id) async {
+    final bytes = stored[id];
+    return bytes == null ? Failure(AttachmentBytesMissing(id)) : Ok(bytes);
+  }
+}
+
 class _FakeRecorder implements AudioRecorderPort {
   bool grant = true;
   Object? startError;
@@ -158,6 +180,8 @@ void main() {
   late _FakeFilePicker filePicker;
   late _FakeRecorder recorder;
   late _FakeGallery gallery;
+  late _FakeRecentFiles recentFiles;
+  late _FakeAttachmentRead attachmentRead;
   late List<ComposerSubmitted> sent;
   late List<CollectionMessage> messages;
   late CollectionComposerController composer;
@@ -169,6 +193,8 @@ void main() {
     filePicker = _FakeFilePicker();
     recorder = _FakeRecorder();
     gallery = _FakeGallery();
+    recentFiles = _FakeRecentFiles();
+    attachmentRead = _FakeAttachmentRead();
     sent = [];
     messages = [];
     disposed = false;
@@ -178,6 +204,8 @@ void main() {
       audioRecorder: recorder,
       filePicker: filePicker,
       gallery: gallery,
+      recentFiles: recentFiles,
+      attachmentRead: attachmentRead,
       onSend: sent.add,
       onMessage: messages.add,
       logger: Logger('test.composer'),
@@ -676,6 +704,48 @@ void main() {
       expect(state().pendingFile, same(file));
       composer.clearFile();
       expect(state().pendingFile, isNull);
+    });
+  });
+
+  group('already in Knit', () {
+    RecentFile stored(String id, {String hash = '', int at = 0}) => RecentFile(
+      attachmentId: id,
+      name: '$id.pdf',
+      size: 3,
+      contentHash: hash.isEmpty ? id : hash,
+      storedAt: at,
+    );
+
+    test('File mode lists the stored files, newest first, once each', () async {
+      recentFiles.files = [
+        stored('old', at: 1),
+        stored('new', at: 3),
+        stored('copy', hash: 'new', at: 2),
+      ];
+      composer.setAttachMode(AttachMode.file);
+      await pumpEventQueue();
+      expect(state().recentFiles!.map((f) => f.attachmentId), ['new', 'old']);
+    });
+
+    test('picking one stages a copy of its bytes; again unstages it', () async {
+      attachmentRead.stored['a'] = AttachmentBytes(
+        bytes: Uint8List.fromList([1]),
+        mime: 'application/pdf',
+        name: 'a.pdf',
+      );
+      final a = stored('a');
+      await composer.pickRecentFile(a);
+      expect(state().pendingFile!.name, 'a.pdf');
+      expect(state().pendingFileFrom, 'a');
+
+      await composer.pickRecentFile(a);
+      expect(state().pendingFile, isNull);
+    });
+
+    test('a file whose bytes are not here says so', () async {
+      await composer.pickRecentFile(stored('gone'));
+      expect(state().pendingFile, isNull);
+      expect(messages, [CollectionMessage.fileUnavailable]);
     });
   });
 

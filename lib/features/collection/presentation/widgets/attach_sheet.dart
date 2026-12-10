@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
@@ -453,16 +454,44 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// File's body: "Browse device" opens the system file picker.
+/// One "Already in Knit" row — a widget-owned view-model (widgets.md §1).
+@immutable
+class StoredFileRow {
+  const StoredFileRow({
+    required this.name,
+    required this.size,
+    this.selected = false,
+    this.loading = false,
+  });
+
+  final String name;
+
+  /// Bytes, shown as a size.
+  final int size;
+  final bool selected;
+  final bool loading;
+}
+
+/// File's body: "Browse device" opens the system file picker, and "Already in
+/// Knit" lists files stored here before ([storedFiles]; null while they load),
+/// a tap on one picking it again ([onPickStored]).
 class AttachFileOptions extends StatelessWidget {
-  const AttachFileOptions({super.key, required this.onBrowse});
+  const AttachFileOptions({
+    super.key,
+    required this.onBrowse,
+    this.storedFiles = const [],
+    this.onPickStored,
+  });
 
   final VoidCallback onBrowse;
+  final List<StoredFileRow>? storedFiles;
+  final ValueChanged<int>? onPickStored;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    final stored = storedFiles;
     return ListView(
       children: [
         ListTile(
@@ -475,6 +504,42 @@ class AttachFileOptions extends StatelessWidget {
           subtitle: Text(l10n.collectionAttachBrowseDeviceSubtitle),
           onTap: onBrowse,
         ),
+        if (stored == null)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (stored.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(
+              l10n.collectionAttachAlreadyInKnit,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          for (var i = 0; i < stored.length; i++)
+            ListTile(
+              selected: stored[i].selected,
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: Text(
+                stored[i].name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(formatByteSize(stored[i].size)),
+              trailing: stored[i].loading
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : stored[i].selected
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: onPickStored == null ? null : () => onPickStored!(i),
+            ),
+        ],
       ],
     );
   }

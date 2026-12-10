@@ -144,6 +144,8 @@ class _CollectionPageState extends State<CollectionPage> {
           CollectionMessage.micPermissionDenied =>
             l10n.collectionAudioPermissionDenied,
           CollectionMessage.linkOpenFailed => l10n.collectionLinkOpenFailed,
+          CollectionMessage.fileUnavailable =>
+            l10n.collectionAttachFileUnavailable,
         };
         ScaffoldMessenger.of(
           context,
@@ -353,6 +355,19 @@ class _CollectionPageState extends State<CollectionPage> {
         ),
         AttachMode.file => AttachFileOptions(
           onBrowse: () => unawaited(input.pickFile()),
+          storedFiles: composer.recentFiles == null
+              ? null
+              : [
+                  for (final f in composer.recentFiles!)
+                    StoredFileRow(
+                      name: f.name,
+                      size: f.size,
+                      selected: composer.pendingFileFrom == f.attachmentId,
+                      loading: composer.loadingRecentFile == f.attachmentId,
+                    ),
+                ],
+          onPickStored: (i) =>
+              unawaited(input.pickRecentFile(composer.recentFiles![i])),
         ),
         AttachMode.gallery => _galleryBody(composer),
       },

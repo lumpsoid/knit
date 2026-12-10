@@ -5,6 +5,7 @@ import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/collection/domain/recent_files.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 
 /// Whether an audio message is actively being captured, and if so its sub-state
@@ -63,6 +64,9 @@ class CollectionComposerState extends ChangeNotifier {
   List<GalleryPhoto> _gallery = const [];
   bool _galleryHasMore = true;
   final Set<String> _galleryLoading = {};
+  List<RecentFile>? _recentFiles;
+  String? _pendingFileFrom;
+  String? _loadingRecentFile;
 
   /// The picked images, in pick order, shown as thumbnails above the input
   /// field. One send makes one image card holding them all. Clearing just
@@ -162,6 +166,15 @@ class CollectionComposerState extends ChangeNotifier {
   /// The library photo [id]'s original is being read.
   bool isLoadingGalleryPhoto(String id) => _galleryLoading.contains(id);
 
+  /// File mode's "Already in Knit"; null while it loads.
+  List<RecentFile>? get recentFiles => _recentFiles;
+
+  /// The stored attachment [pendingFile] was taken from, if it was.
+  String? get pendingFileFrom => _pendingFileFrom;
+
+  /// The stored file whose bytes are being read.
+  String? get loadingRecentFile => _loadingRecentFile;
+
   /// A recording in flight pins the attach sheet to Audio.
   bool get attachModeLocked => isRecordingAudio;
 
@@ -191,7 +204,10 @@ class CollectionComposerState extends ChangeNotifier {
     final file = images.isEmpty ? _pendingFile : null;
     final audio = images.isEmpty && file == null ? _pendingAudio : null;
     if (images.isNotEmpty) _dropImages();
-    if (file != null) _pendingFile = null;
+    if (file != null) {
+      _pendingFile = null;
+      _pendingFileFrom = null;
+    }
     if (audio != null) _pendingAudio = null;
     notifyListeners();
     return ComposerSubmitted(text, images: images, file: file, audio: audio);
@@ -218,6 +234,7 @@ class CollectionComposerState extends ChangeNotifier {
     _attachMode = mode;
     _dropImages();
     _pendingFile = null;
+    _pendingFileFrom = null;
     _pendingAudio = null;
     _connection = null;
     notifyListeners();
@@ -344,13 +361,26 @@ class CollectionComposerState extends ChangeNotifier {
     }
   }
 
-  void stageFile(PickedFile file) {
+  /// Stage [file]; [from] names the stored attachment it was taken from.
+  void stageFile(PickedFile file, {String? from}) {
     _pendingFile = file;
+    _pendingFileFrom = from;
     notifyListeners();
   }
 
   void clearFile() {
     _pendingFile = null;
+    _pendingFileFrom = null;
+    notifyListeners();
+  }
+
+  void setRecentFiles(List<RecentFile> files) {
+    _recentFiles = files;
+    notifyListeners();
+  }
+
+  void setLoadingRecentFile(String? attachmentId) {
+    _loadingRecentFile = attachmentId;
     notifyListeners();
   }
 

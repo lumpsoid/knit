@@ -316,8 +316,12 @@ the `lib/sync/` core below.
   `NoGallery` on desktop), asked for on every open. A tap reads the original
   into a `StagedImage.galleryId`, numbered by its place among the staged
   photos. Without access it is `AttachGalleryTiles` (Camera + system picker,
-  "Allow access" once denied). File `AttachFileOptions`, Audio `AttachAudioPanel`
-  (timer + waveform over `AudioRecorderPort.levels()`), Connection the
+  "Allow access" once denied). File `AttachFileOptions`: Browse device, then "Already in Knit" through the
+  narrow `RecentFilesReadRepository` (live `kind=file` attachments) and the
+  pure `RecentFiles.pick` (newest first, one per content hash, 20); a pick
+  stages the bytes read back (`pendingFileFrom`). Audio `AttachAudioPanel`
+  (timer + waveform over `AudioRecorderPort.levels()`; the staged clip plays
+  through `AudioPlaybackController.toggleBytes`), Connection the
   embedded card_links `LinkPickerView`.
 - Several images on one card (§4.2): a nullable, synced
   `card.more_attachment_ids` (v8 migration) holds an image card's further

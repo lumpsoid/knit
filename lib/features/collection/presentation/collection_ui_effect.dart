@@ -11,6 +11,7 @@ enum CollectionMessage {
   deleteFailed,
   micPermissionDenied,
   linkOpenFailed,
+  fileUnavailable,
 }
 
 /// Show a transient message (e.g. a write failed) — a snackbar. Carries a

@@ -223,13 +223,15 @@ deleted. Archiving takes it off the home timeline without losing anything.
     allowed photos under a "Manage" banner; without access, or on a platform without a
     photo library, the body is two tiles, Camera and "Choose from gallery" (the system
     picker), and an "Allow access" button.
-  - **File:** "Browse device" (the system file picker). The picked file is the
-    selection; like any picked file it is judged by its mime, so a photo still makes an
+  - **File:** "Browse device" (the system file picker), then **Already in Knit**: the
+    files stored on this device, newest first, the same content listed once, up to 20.
+    Picking one sends a copy of it (a file whose bytes this device doesn't hold says so).
+    The picked file is the selection; like any picked file it is judged by its mime, so a photo still makes an
     image card (the gallery pick keeps the original bytes anyway).
   - **Audio:** a big record button with a timer and a live waveform; while recording it
     turns into stop, with pause/resume beside it, and the mode row is locked. Stopping
     gives a clip preview (play, duration, discard) as the selection. Dismissing the sheet
-    mid-recording discards the recording.
+    mid-recording discards the recording. The staged clip plays before it is sent.
   - **Connection:** the link picker (§4.4) at its collections level, embedded: search, its
     "Recent" row (collections only), then the collections. Link a collection directly, or
     drill into one with ›, this collection included, and pick a card in it. Never this

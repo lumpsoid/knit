@@ -424,6 +424,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Files';
 
   @override
+  String get collectionAttachFileUnavailable =>
+      'That file isn\'t on this device.';
+
+  @override
+  String get collectionAttachAlreadyInKnit => 'Already in Knit';
+
+  @override
   String get collectionAttachTitleRecent => 'Recent';
 
   @override

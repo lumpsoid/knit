@@ -794,6 +794,18 @@ abstract class AppLocalizations {
   /// **'Files'**
   String get collectionAttachTitleFiles;
 
+  /// No description provided for @collectionAttachFileUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That file isn\'t on this device.'**
+  String get collectionAttachFileUnavailable;
+
+  /// No description provided for @collectionAttachAlreadyInKnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in Knit'**
+  String get collectionAttachAlreadyInKnit;
+
   /// No description provided for @collectionAttachTitleRecent.
   ///
   /// In en, this message translates to:

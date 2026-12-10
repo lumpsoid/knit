@@ -172,6 +172,8 @@
   "collectionAttachBrowseDeviceSubtitle": "Любой файл через системный выбор",
   "collectionAttachTitlePhotos": "Фото",
   "collectionAttachTitleFiles": "Файлы",
+  "collectionAttachFileUnavailable": "Этого файла нет на устройстве.",
+  "collectionAttachAlreadyInKnit": "Уже в Knit",
   "collectionAttachTitleRecent": "Недавние",
   "collectionAttachAllPhotos": "Все фото…",
   "collectionAttachLimitedBanner": "Knit видит только выбранные вами фото.",

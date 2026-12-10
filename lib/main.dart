@@ -35,6 +35,7 @@ import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/collection/infra/share_plus_card_share_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_card_move_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_outline_read_repository.dart';
+import 'package:knit/features/collection/infra/sync_store_recent_files_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/collection/infra/url_launcher_link_launcher.dart';
@@ -415,6 +416,9 @@ void bootstrap(AppConfig config) {
       audioRecorder: RecordAudioRecorder(),
       filePicker: const FilePickerAdapter(),
       gallery: gallery,
+      recentFilesReadRepository: SyncStoreRecentFilesReadRepository(
+        graph: graph,
+      ),
       shareRepository: const SharePlusCardShareRepository(),
       linkLauncher: const UrlLauncherLinkLauncher(),
       collectionDetails: collectionDetails,

@@ -185,6 +185,8 @@
   "collectionAttachBrowseDeviceSubtitle": "Any file, from the system picker",
   "collectionAttachTitlePhotos": "Photos",
   "collectionAttachTitleFiles": "Files",
+  "collectionAttachFileUnavailable": "That file isn't on this device.",
+  "collectionAttachAlreadyInKnit": "Already in Knit",
   "collectionAttachTitleRecent": "Recent",
   "collectionAttachAllPhotos": "All photos…",
   "collectionAttachLimitedBanner": "You let Knit see only some photos.",

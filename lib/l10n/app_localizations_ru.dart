@@ -431,6 +431,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Файлы';
 
   @override
+  String get collectionAttachFileUnavailable =>
+      'Этого файла нет на устройстве.';
+
+  @override
+  String get collectionAttachAlreadyInKnit => 'Уже в Knit';
+
+  @override
   String get collectionAttachTitleRecent => 'Недавние';
 
   @override
