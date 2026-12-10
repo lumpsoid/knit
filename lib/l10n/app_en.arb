@@ -188,6 +188,13 @@
   "collectionAttachBrowseDeviceSubtitle": "Any file, from the system picker",
   "collectionAttachTitlePhotos": "Photos",
   "collectionAttachTitleFiles": "Files",
+  "collectionAttachConnectionTo": "Connection → {title}",
+  "@collectionAttachConnectionTo": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "collectionAttachLabelHint": "Label (optional)…",
   "collectionAttachTitleAudio": "Voice note",
   "collectionAttachRecordHint": "Tap to record",
   "collectionAttachClipHint": "Send it, or discard it and record again.",

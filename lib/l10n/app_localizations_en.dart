@@ -434,6 +434,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Files';
 
   @override
+  String collectionAttachConnectionTo(String title) {
+    return 'Connection → $title';
+  }
+
+  @override
+  String get collectionAttachLabelHint => 'Label (optional)…';
+
+  @override
   String get collectionAttachTitleAudio => 'Voice note';
 
   @override

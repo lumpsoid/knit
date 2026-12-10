@@ -812,6 +812,18 @@ abstract class AppLocalizations {
   /// **'Files'**
   String get collectionAttachTitleFiles;
 
+  /// No description provided for @collectionAttachConnectionTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection → {title}'**
+  String collectionAttachConnectionTo(String title);
+
+  /// No description provided for @collectionAttachLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Label (optional)…'**
+  String get collectionAttachLabelHint;
+
   /// No description provided for @collectionAttachTitleAudio.
   ///
   /// In en, this message translates to:

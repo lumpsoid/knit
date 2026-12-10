@@ -57,12 +57,12 @@ class LinkPickerSheet extends StatefulWidget {
       ),
     );
     if (!wantsNew || !context.mounted) return choice;
-    return _newCollection(context, links.state, newFrom);
+    return newCollection(context, links.state, newFrom);
   }
 
   /// The "New collection" line grown from [origin]: a title to create, or one
   /// of the collections [state] may link to when the title reads like it.
-  static Future<LinkPickerChoice?> _newCollection(
+  static Future<LinkPickerChoice?> newCollection(
     BuildContext context,
     CardLinksState state,
     Rect? origin,
@@ -97,6 +97,61 @@ class LinkPickerSheet extends StatefulWidget {
 }
 
 class _LinkPickerSheetState extends State<LinkPickerSheet> {
+  @override
+  Widget build(BuildContext context) {
+    final onNew = widget.onNewCollection;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        child: LinkPickerView(
+          state: widget.state,
+          onOpenCollection: widget.onOpenCollection,
+          onChoice: (choice) => Navigator.of(context).pop(choice),
+          onNewCollection: onNew == null
+              ? null
+              : (origin) {
+                  onNew(origin);
+                  Navigator.of(context).pop();
+                },
+        ),
+      ),
+    );
+  }
+}
+
+/// The link picker's two levels (§4.4) without a sheet around them, so the
+/// attach sheet's Connection mode (§4.2) can embed them: the collections (a
+/// "Recent" row, a "New collection" row with [onNewCollection], ✓ marks), and
+/// one drilled collection's cards. A tap reports its [LinkPickerChoice] through
+/// [onChoice]. [selectedId] highlights a target chosen but not yet used, and
+/// [showHeader] off leaves the title to the host.
+class LinkPickerView extends StatefulWidget {
+  const LinkPickerView({
+    super.key,
+    required this.state,
+    required this.onOpenCollection,
+    required this.onChoice,
+    this.onNewCollection,
+    this.selectedId,
+    this.showHeader = true,
+    this.shrinkWrap = true,
+  });
+
+  final CardLinksState state;
+  final ValueChanged<String> onOpenCollection;
+  final ValueChanged<LinkPickerChoice> onChoice;
+  final ValueChanged<Rect?>? onNewCollection;
+  final String? selectedId;
+  final bool showHeader;
+  final bool shrinkWrap;
+
+  @override
+  State<LinkPickerView> createState() => _LinkPickerViewState();
+}
+
+class _LinkPickerViewState extends State<LinkPickerView> {
   /// The collection currently drilled into; null ⇒ the collections list.
   String? _drilledId;
 
@@ -105,28 +160,19 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
     widget.onOpenCollection(collection.id);
   }
 
-  /// Pop what tapping [target] means: link it, or unlink a ✓ one.
+  /// Report what tapping [target] means: link it, or unlink a ✓ one.
   void _choose(LinkTarget target) =>
-      Navigator.of(context).pop(widget.state.choose(target));
+      widget.onChoice(widget.state.choose(target));
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
-        ),
-        child: ListenableBuilder(
-          listenable: widget.state,
-          builder: (context, _) {
-            final drilledId = _drilledId;
-            if (drilledId == null) return _collectionsList();
-            return _cardsList(drilledId);
-          },
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.state,
+    builder: (context, _) {
+      final drilledId = _drilledId;
+      if (drilledId == null) return _collectionsList();
+      return _cardsList(drilledId);
+    },
+  );
 
   Widget _collectionsList() {
     final l10n = AppLocalizations.of(context);
@@ -142,23 +188,25 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
     );
     // With nothing to link to yet, a new collection is still offered.
     if (collections.isEmpty && onNew == null) return nothingToLink;
+    final selectedId = widget.selectedId;
     return ListView(
-      shrinkWrap: true,
+      shrinkWrap: widget.shrinkWrap,
       children: [
-        _SheetHeader(switch (state.source) {
-          LinkFromMine() => l10n.collectionLinkFromMineTitle,
-          NewConnection() => l10n.collectionConnectionPickerTitle,
-          LinkSelection(:final cardIds) => l10n.collectionLinkSelectedTitle(
-            cardIds.length,
-          ),
-          LinkFilterPick() => l10n.searchLinkedTo,
-          _ => l10n.collectionLinkFinderTitle,
-        }),
+        if (widget.showHeader)
+          _SheetHeader(switch (state.source) {
+            LinkFromMine() => l10n.collectionLinkFromMineTitle,
+            NewConnection() => l10n.collectionConnectionPickerTitle,
+            LinkSelection(:final cardIds) => l10n.collectionLinkSelectedTitle(
+              cardIds.length,
+            ),
+            LinkFilterPick() => l10n.searchLinkedTo,
+            _ => l10n.collectionLinkFinderTitle,
+          }),
         RecentTargetsRow(
           labels: [for (final c in recents) _collectionLabel(l10n, c)],
           checked: {
             for (var i = 0; i < recents.length; i++)
-              if (state.isLinked(recents[i])) i,
+              if (state.isLinked(recents[i]) || recents[i].id == selectedId) i,
           },
           onSelected: (i) => _choose(recents[i]),
         ),
@@ -174,13 +222,13 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
                       ? null
                       : box.localToGlobal(Offset.zero) & box.size,
                 );
-                Navigator.of(context).pop();
               },
             ),
           ),
         if (collections.isEmpty) nothingToLink,
         for (final c in collections)
           ListTile(
+            selected: c.id == selectedId,
             leading: const Icon(Icons.workspaces_outline),
             title: Text(
               _collectionLabel(l10n, c),
@@ -223,8 +271,9 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
     final state = widget.state;
     final collection = state.collection(collectionId);
     final cards = state.cardsIn(collectionId);
+    final selectedId = widget.selectedId;
     return ListView(
-      shrinkWrap: true,
+      shrinkWrap: widget.shrinkWrap,
       children: [
         ListTile(
           leading: const Icon(Icons.arrow_back),
@@ -234,6 +283,7 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
         const Divider(height: 1),
         if (collection != null && state.canLinkToCollection(collectionId))
           ListTile(
+            selected: collectionId == selectedId,
             leading: const Icon(Icons.workspaces_outline),
             title: Text(
               (state.source is LinkFilterPick
@@ -260,6 +310,7 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
           _SheetHeader(l10n.collectionOrACardInIt),
           for (final card in cards)
             ListTile(
+              selected: card.id == selectedId,
               leading: const Icon(Icons.sticky_note_2_outlined),
               title: Text(
                 card.label.trim().isEmpty

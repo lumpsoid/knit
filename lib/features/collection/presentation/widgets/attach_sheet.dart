@@ -263,9 +263,13 @@ class AttachCaptionBar extends StatelessWidget {
     required this.onSend,
     this.count = 0,
     this.busy = false,
+    this.hint,
   });
 
   final Widget preview;
+
+  /// The caption field's hint; null ⇒ "Add a caption…".
+  final String? hint;
   final TextEditingController captionController;
   final VoidCallback onSend;
   final int count;
@@ -295,7 +299,7 @@ class AttachCaptionBar extends StatelessWidget {
                   keyboardType: TextInputType.multiline,
                   textInputAction: TextInputAction.newline,
                   decoration: InputDecoration(
-                    hintText: l10n.collectionAttachCaptionHint,
+                    hintText: hint ?? l10n.collectionAttachCaptionHint,
                     filled: true,
                     fillColor: scheme.surfaceContainerHighest,
                     border: OutlineInputBorder(

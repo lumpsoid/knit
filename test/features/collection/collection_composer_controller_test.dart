@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_controller.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
@@ -476,6 +478,50 @@ void main() {
       expect(state().attachModeLocked, isTrue);
       composer.setAttachMode(AttachMode.gallery);
       expect(state().attachMode, AttachMode.audio);
+    });
+
+    test('a Connection target is its selection, and a second tap drops it', () {
+      const trips = LinkTarget(
+        kind: ConnectedEntityKind.collection,
+        id: 'trips',
+        label: 'Trips',
+      );
+      composer.openAttach();
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      expect(state().connectionTarget, same(trips));
+      expect(state().hasAttachSelection, isTrue);
+      composer.chooseConnection(trips);
+      expect(state().hasAttachSelection, isFalse);
+    });
+
+    test('sending the Connection hands its target over once', () {
+      const trips = LinkTarget(
+        kind: ConnectedEntityKind.collection,
+        id: 'trips',
+        label: 'Trips',
+      );
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      expect(composer.takeConnection(), same(trips));
+      expect(composer.takeConnection(), isNull);
+      expect(sent, isEmpty);
+    });
+
+    test('leaving Connection, or reopening the sheet, drops the target', () {
+      const trips = LinkTarget(
+        kind: ConnectedEntityKind.collection,
+        id: 'trips',
+        label: 'Trips',
+      );
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().connectionTarget, isNull);
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      composer.openAttach();
+      expect(state().connectionTarget, isNull);
     });
 
     test('a send from the sheet carries the selection and clears it', () async {

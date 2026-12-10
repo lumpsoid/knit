@@ -441,6 +441,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAttachTitleFiles => 'Файлы';
 
   @override
+  String collectionAttachConnectionTo(String title) {
+    return 'Связь → $title';
+  }
+
+  @override
+  String get collectionAttachLabelHint => 'Подпись (необязательно)…';
+
+  @override
   String get collectionAttachTitleAudio => 'Голосовая заметка';
 
   @override

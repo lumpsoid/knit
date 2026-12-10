@@ -250,8 +250,17 @@ class _CollectionPageState extends State<CollectionPage> {
     final l10n = AppLocalizations.of(context);
     final input = _composerInput;
     void send() {
-      if (!_composerInput.submit(_composer.text)) return;
-      _composer.clear();
+      // A Connection's caption is its label; the input clears once the card
+      // is saved (CollectionComposerTextUsedUiEffect).
+      final target = composer.attachMode == AttachMode.connection
+          ? input.takeConnection()
+          : null;
+      if (target != null) {
+        _connect(LinkTargetPicked(target));
+      } else {
+        if (!input.submit(_composer.text)) return;
+        _composer.clear();
+      }
       Navigator.of(sheetContext).pop();
     }
 
@@ -261,16 +270,21 @@ class _CollectionPageState extends State<CollectionPage> {
       title: switch (composer.attachMode) {
         AttachMode.file => l10n.collectionAttachTitleFiles,
         AttachMode.audio => l10n.collectionAttachTitleAudio,
-        _ => l10n.collectionAttachTitlePhotos,
+        AttachMode.connection => l10n.collectionConnectionPickerTitle,
+        AttachMode.gallery => l10n.collectionAttachTitlePhotos,
       },
       onModeSelected: (mode) {
         switch (mode) {
-          // Until it moves into the sheet, Connection leaves it for the link
-          // picker.
-          case AttachMode.connection:
-            Navigator.of(sheetContext).pop();
-            unawaited(_pickConnection());
-          case AttachMode.gallery || AttachMode.file || AttachMode.audio:
+          case AttachMode.connection when composer.attachMode != mode:
+            input.setAttachMode(mode);
+            unawaited(
+              CollectionScope.cardLinks.openPicker(
+                NewConnection(
+                  collectionId: _controller.stateHolder.value.collectionId,
+                ),
+              ),
+            );
+          case _:
             input.setAttachMode(mode);
         }
       },
@@ -285,10 +299,29 @@ class _CollectionPageState extends State<CollectionPage> {
           onStop: () => unawaited(input.stopRecording()),
           onDiscard: input.clearAudio,
         ),
+        AttachMode.connection => LinkPickerView(
+          state: CollectionScope.cardLinks.state,
+          showHeader: false,
+          shrinkWrap: false,
+          selectedId: composer.connectionTarget?.id,
+          onOpenCollection: (id) =>
+              unawaited(CollectionScope.cardLinks.openCollection(id)),
+          onChoice: (choice) {
+            // A new card has no links yet, so nothing is ever unpicked.
+            if (choice case LinkTargetPicked(:final target)) {
+              input.chooseConnection(target);
+            }
+          },
+          // The new-collection line grows over the page, not the sheet.
+          onNewCollection: (origin) {
+            Navigator.of(sheetContext).pop();
+            unawaited(_connectToNewCollection(origin));
+          },
+        ),
         AttachMode.file => AttachFileOptions(
           onBrowse: () => unawaited(input.pickFile()),
         ),
-        _ => AttachGalleryTiles(
+        AttachMode.gallery => AttachGalleryTiles(
           onCamera: () => unawaited(input.pickImage(ImagePickerSource.camera)),
           onGallery: () =>
               unawaited(input.pickImage(ImagePickerSource.gallery)),
@@ -300,14 +333,17 @@ class _CollectionPageState extends State<CollectionPage> {
               count: composer.pendingImages.length,
               busy: composer.optimizingImage,
               onSend: send,
+              hint: composer.attachMode == AttachMode.connection
+                  ? l10n.collectionAttachLabelHint
+                  : null,
               preview: _attachPreview(composer),
             )
           : null,
     );
   }
 
-  /// The selection above the caption: the photos (with Optimize size) or the
-  /// file — the composer's own staged previews.
+  /// The selection above the caption: the photos (with Optimize size), the
+  /// file (the composer's own staged previews), or the Connection's target.
   Widget _attachPreview(CollectionComposerState composer) {
     final input = _composerInput;
     if (composer.hasPendingImages) {
@@ -335,25 +371,42 @@ class _CollectionPageState extends State<CollectionPage> {
     if (file != null) {
       return PendingFilePreview(name: file.name, onClear: input.clearFile);
     }
+    final target = composer.connectionTarget;
+    if (target != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
+        child: Text(
+          AppLocalizations.of(context).collectionAttachConnectionTo(
+            target.label.trim().isEmpty
+                ? AppLocalizations.of(context).labelUntitled
+                : target.label.trim(),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
     // The clip shows in the Audio body itself.
     return const SizedBox.shrink();
   }
 
-  /// The Connection block (§4.2): pick another collection, a card in any
-  /// collection, or a new collection, then append a card pointing at it. The
-  /// text typed in the composer may become its label; the input then clears
-  /// once the card is saved, and stays when the picker is dismissed.
-  Future<void> _pickConnection() async {
-    final picked = await LinkPickerSheet.show(
+  /// The attach sheet's "New collection" row (§4.2): the shared title line,
+  /// grown from [origin], then a Connection card to what it gives.
+  Future<void> _connectToNewCollection(Rect? origin) async {
+    final choice = await LinkPickerSheet.newCollection(
       context,
-      links: CollectionScope.cardLinks,
-      source: NewConnection(
-        collectionId: _controller.stateHolder.value.collectionId,
-      ),
+      CollectionScope.cardLinks.state,
+      origin,
     );
-    if (!mounted) return;
+    if (mounted) _connect(choice);
+  }
+
+  /// Append a Connection card (§4.2) for [choice]: to a collection or card, or
+  /// to a new collection. The composer text becomes its label, and the input
+  /// clears once the card is saved.
+  void _connect(LinkPickerChoice? choice) {
     final composerText = _composer.text;
-    switch (picked) {
+    switch (choice) {
       case LinkTargetPicked(:final target):
         _controller.dispatch(
           ConnectionCardRequested(

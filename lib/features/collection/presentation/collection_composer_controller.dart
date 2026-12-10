@@ -7,6 +7,7 @@ import 'package:knit/core/attachments/domain/image_optimizer_port.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
+import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
@@ -63,6 +64,12 @@ class CollectionComposerController {
 
   /// A tap on the sheet's mode row.
   void setAttachMode(AttachMode mode) => state.setAttachMode(mode);
+
+  /// A target tapped in the Connection mode: chosen, or un-chosen again.
+  void chooseConnection(LinkTarget target) => state.chooseConnection(target);
+
+  /// Send the chosen Connection: hands its target over and drops it.
+  LinkTarget? takeConnection() => state.takeConnection();
 
   // --- photo -----------------------------------------------------------------
 

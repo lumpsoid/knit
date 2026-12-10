@@ -3,6 +3,7 @@ import 'package:knit/core/attachments/domain/image_optimization.dart';
 import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
+import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 
 /// Whether an audio message is actively being captured, and if so its sub-state
@@ -51,6 +52,7 @@ class CollectionComposerState extends ChangeNotifier {
   bool _optimizeImages = false;
   PickedImage? _optimizing;
   AttachMode _attachMode = AttachMode.gallery;
+  LinkTarget? _connection;
 
   /// The picked images, in pick order, shown as thumbnails above the input
   /// field. One send makes one image card holding them all. Clearing just
@@ -123,8 +125,11 @@ class CollectionComposerState extends ChangeNotifier {
     AttachMode.gallery => _images.isNotEmpty,
     AttachMode.file => _pendingFile != null,
     AttachMode.audio => _pendingAudio != null,
-    AttachMode.connection => false,
+    AttachMode.connection => _connection != null,
   };
+
+  /// The Connection mode's chosen target, until it is sent.
+  LinkTarget? get connectionTarget => _connection;
 
   /// A recording in flight pins the attach sheet to Audio.
   bool get attachModeLocked => isRecordingAudio;
@@ -172,6 +177,7 @@ class CollectionComposerState extends ChangeNotifier {
   /// The attach sheet opens: on the mode of what is already staged, so it
   /// shows as the selection, else on Gallery.
   void openAttach() {
+    _connection = null;
     _attachMode = _images.isNotEmpty
         ? AttachMode.gallery
         : _pendingFile != null
@@ -190,7 +196,23 @@ class CollectionComposerState extends ChangeNotifier {
     _dropImages();
     _pendingFile = null;
     _pendingAudio = null;
+    _connection = null;
     notifyListeners();
+  }
+
+  /// Choose [target] for the Connection; choosing it again un-chooses it.
+  void chooseConnection(LinkTarget target) {
+    _connection = _connection?.id == target.id ? null : target;
+    notifyListeners();
+  }
+
+  /// The chosen target, now being sent; the selection is gone.
+  LinkTarget? takeConnection() {
+    final target = _connection;
+    if (target == null) return null;
+    _connection = null;
+    notifyListeners();
+    return target;
   }
 
   void showPanel(ComposerPanel panel) {
