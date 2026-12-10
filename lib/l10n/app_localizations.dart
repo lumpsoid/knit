@@ -770,6 +770,48 @@ abstract class AppLocalizations {
   /// **'Camera'**
   String get collectionPhotoSourceCamera;
 
+  /// No description provided for @collectionAttachTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get collectionAttachTooltip;
+
+  /// No description provided for @collectionAttachCaptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a caption…'**
+  String get collectionAttachCaptionHint;
+
+  /// No description provided for @collectionAttachChooseFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get collectionAttachChooseFromGallery;
+
+  /// No description provided for @collectionAttachBrowseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse device'**
+  String get collectionAttachBrowseDevice;
+
+  /// No description provided for @collectionAttachBrowseDeviceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Any file, from the system picker'**
+  String get collectionAttachBrowseDeviceSubtitle;
+
+  /// No description provided for @collectionAttachTitlePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get collectionAttachTitlePhotos;
+
+  /// No description provided for @collectionAttachTitleFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get collectionAttachTitleFiles;
+
   /// No description provided for @collectionAddMorePhotos.
   ///
   /// In en, this message translates to:

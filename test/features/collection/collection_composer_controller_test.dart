@@ -426,6 +426,66 @@ void main() {
     });
   });
 
+  group('attach sheet', () {
+    test('opens on Gallery with nothing staged', () {
+      composer.setAttachMode(AttachMode.file);
+      composer.openAttach();
+      expect(state().attachMode, AttachMode.gallery);
+      expect(state().hasAttachSelection, isFalse);
+    });
+
+    test('opens on the mode of what is staged, as its selection', () async {
+      filePicker.next = file;
+      await composer.pickFile();
+      composer.openAttach();
+      expect(state().attachMode, AttachMode.file);
+      expect(state().hasAttachSelection, isTrue);
+    });
+
+    test('photos picked in Gallery are its selection', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.camera);
+      expect(state().hasAttachSelection, isTrue);
+    });
+
+    test('switching mode drops the selection', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.gallery);
+      composer.setAttachMode(AttachMode.file);
+      expect(state().attachMode, AttachMode.file);
+      expect(state().pendingImages, isEmpty);
+      expect(state().hasAttachSelection, isFalse);
+    });
+
+    test('tapping the current mode keeps the selection', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.gallery);
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().pendingImages, hasLength(1));
+    });
+
+    test('a recording pins the sheet to its mode', () async {
+      composer.setAttachMode(AttachMode.audio);
+      await composer.startRecording();
+      expect(state().attachModeLocked, isTrue);
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().attachMode, AttachMode.audio);
+    });
+
+    test('a send from the sheet carries the selection and clears it', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.gallery);
+      expect(composer.submit('caption'), isTrue);
+      expect(sent.single.images, [image]);
+      expect(sent.single.text, 'caption');
+      expect(state().hasAttachSelection, isFalse);
+    });
+  });
+
   group('file', () {
     test('a picked file is staged; a cancelled pick changes nothing', () async {
       await composer.pickFile();

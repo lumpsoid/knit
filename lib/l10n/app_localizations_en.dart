@@ -412,6 +412,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionPhotoSourceCamera => 'Camera';
 
   @override
+  String get collectionAttachTooltip => 'Attach';
+
+  @override
+  String get collectionAttachCaptionHint => 'Add a caption…';
+
+  @override
+  String get collectionAttachChooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get collectionAttachBrowseDevice => 'Browse device';
+
+  @override
+  String get collectionAttachBrowseDeviceSubtitle =>
+      'Any file, from the system picker';
+
+  @override
+  String get collectionAttachTitlePhotos => 'Photos';
+
+  @override
+  String get collectionAttachTitleFiles => 'Files';
+
+  @override
   String get collectionAddMorePhotos => 'Add more photos';
 
   @override

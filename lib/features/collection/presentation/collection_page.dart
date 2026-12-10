@@ -24,7 +24,8 @@ import 'package:knit/features/collection/presentation/collection_scope.dart';
 import 'package:knit/features/collection/presentation/collection_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
 import 'package:knit/features/collection/presentation/image_gallery_page.dart';
-import 'package:knit/features/collection/presentation/widgets/add_block_sheet.dart';
+import 'package:knit/features/collection/presentation/collection_composer_state.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_actions_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/features/collection/presentation/widgets/card_image_grid.dart';
@@ -220,29 +221,110 @@ class _CollectionPageState extends State<CollectionPage> {
     if (sent == true && mounted) _submitComposer();
   }
 
-  Future<void> _openAddBlock() async {
-    final block = await showModalBottomSheet<AddBlock>(
+  /// "+" (§4.2): the attach sheet over the composer's state. Its caption field
+  /// is the composer's own text, so typed text carries in and back out.
+  Future<void> _openAttachSheet() async {
+    final input = _composerInput;
+    input.openAttach();
+    FocusScope.of(context).unfocus();
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (_) => const AddBlockSheet(),
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: false,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: input.state,
+        builder: (sheetContext, _) => _attachSheet(sheetContext, input.state),
+      ),
     );
-    if (block == null || !mounted) return;
-    switch (block) {
-      case AddBlock.connection:
-        await _pickConnection();
-      case AddBlock.photo:
-        // Reveal the inline gallery/camera options above the composer; choosing
-        // one opens the picker. The photo only becomes a card when the user
-        // sends, so they can add a caption, clear it, or repick first.
-        _composerInput.showPhotoSources();
-      case AddBlock.audio:
-        // Reveal the inline recording bar above the composer; the user records,
-        // optionally adds a caption, and sends — mirroring the photo flow.
-        _composerInput.showAudioBar();
-      case AddBlock.file:
-        // Open the platform picker straight away; the chosen file becomes a
-        // pending preview above the composer (the user can caption it, then send).
-        unawaited(_composerInput.pickFile());
+  }
+
+  Widget _attachSheet(
+    BuildContext sheetContext,
+    CollectionComposerState composer,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final input = _composerInput;
+    void send() {
+      if (!_composerInput.submit(_composer.text)) return;
+      _composer.clear();
+      Navigator.of(sheetContext).pop();
     }
+
+    return AttachSheet(
+      mode: composer.attachMode,
+      locked: composer.attachModeLocked,
+      title: switch (composer.attachMode) {
+        AttachMode.file => l10n.collectionAttachTitleFiles,
+        _ => l10n.collectionAttachTitlePhotos,
+      },
+      onModeSelected: (mode) {
+        switch (mode) {
+          // Until they move into the sheet, Audio and Connection leave it
+          // for the composer's recording bar and the link picker.
+          case AttachMode.audio:
+            Navigator.of(sheetContext).pop();
+            input.showAudioBar();
+          case AttachMode.connection:
+            Navigator.of(sheetContext).pop();
+            unawaited(_pickConnection());
+          case AttachMode.gallery || AttachMode.file:
+            input.setAttachMode(mode);
+        }
+      },
+      body: switch (composer.attachMode) {
+        AttachMode.file => AttachFileOptions(
+          onBrowse: () => unawaited(input.pickFile()),
+        ),
+        _ => AttachGalleryTiles(
+          onCamera: () => unawaited(input.pickImage(ImagePickerSource.camera)),
+          onGallery: () =>
+              unawaited(input.pickImage(ImagePickerSource.gallery)),
+        ),
+      },
+      captionBar: composer.hasAttachSelection
+          ? AttachCaptionBar(
+              captionController: _composer,
+              count: composer.pendingImages.length,
+              busy: composer.optimizingImage,
+              onSend: send,
+              preview: _attachPreview(composer),
+            )
+          : null,
+    );
+  }
+
+  /// The selection above the caption: the photos (with Optimize size), the
+  /// file or the clip — the composer's own staged previews.
+  Widget _attachPreview(CollectionComposerState composer) {
+    final input = _composerInput;
+    if (composer.hasPendingImages) {
+      return PendingImagesPreview(
+        images: [
+          for (final image in composer.pendingImages)
+            PendingImageThumb(
+              bytes: image.original.bytes,
+              optimizing: composer.isOptimizing(image),
+            ),
+        ],
+        size: composer.pendingImagesSize,
+        onRemove: (index) => input.removeImage(composer.pendingImages[index]),
+        onAdd: () => unawaited(input.pickImage(ImagePickerSource.gallery)),
+        optimize: composer.optimizeImages,
+        optimizedSize: composer.optimizedImagesSize,
+        optimizing: composer.optimizingImage,
+        alreadySmall: composer.imagesAlreadySmall,
+        onOptimizeChanged: composer.canOptimizePendingImages
+            ? (optimize) => unawaited(input.setOptimizeImages(optimize))
+            : null,
+      );
+    }
+    final file = composer.pendingFile;
+    if (file != null) {
+      return PendingFilePreview(name: file.name, onClear: input.clearFile);
+    }
+    return PendingAudioPreview(onClear: input.clearAudio);
   }
 
   /// The Connection block (§4.2): pick another collection, a card in any
@@ -988,13 +1070,13 @@ class _CollectionPageState extends State<CollectionPage> {
           recordingPhase: composer.recordingPhase,
           onSend: _submitComposer,
           onExpand: () => unawaited(_expandComposer()),
-          onAddBlock: _openAddBlock,
+          onAddBlock: () => unawaited(_openAttachSheet()),
           onCancelPhotoSources: input.closePhotoSources,
           onPickFromGallery: () =>
               unawaited(input.pickImage(ImagePickerSource.gallery)),
           onPickFromCamera: () =>
               unawaited(input.pickImage(ImagePickerSource.camera)),
-          onAddImages: input.showPhotoSources,
+          onAddImages: () => unawaited(_openAttachSheet()),
           onRemoveImage: (index) =>
               input.removeImage(composer.pendingImages[index]),
           onClearFile: input.clearFile,

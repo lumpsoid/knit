@@ -14,6 +14,9 @@ enum AudioRecordingPhase { recording, paused }
 /// options ("+" → Photo) or the audio-recording bar ("+" → Audio). Exclusive.
 enum ComposerPanel { none, photoSources, audioBar }
 
+/// The attach sheet's modes (§4.2), in the order of its mode row.
+enum AttachMode { gallery, file, audio, connection }
+
 /// One photo staged in the composer (§4.2): the picked [original] and, once
 /// "Optimize size" has run on it, its smaller [optimized] copy — or
 /// [alreadySmall] when there was nothing worth saving.
@@ -47,6 +50,7 @@ class CollectionComposerState extends ChangeNotifier {
   ComposerPanel _panel = ComposerPanel.none;
   bool _optimizeImages = false;
   PickedImage? _optimizing;
+  AttachMode _attachMode = AttachMode.gallery;
 
   /// The picked images, in pick order, shown as thumbnails above the input
   /// field. One send makes one image card holding them all. Clearing just
@@ -110,6 +114,21 @@ class CollectionComposerState extends ChangeNotifier {
     return null;
   }
 
+  /// The attach sheet's current mode.
+  AttachMode get attachMode => _attachMode;
+
+  /// What the attach sheet's current mode has selected: its photos, its file
+  /// or its recorded clip. A selection turns the mode row into the caption bar.
+  bool get hasAttachSelection => switch (_attachMode) {
+    AttachMode.gallery => _images.isNotEmpty,
+    AttachMode.file => _pendingFile != null,
+    AttachMode.audio => _pendingAudio != null,
+    AttachMode.connection => false,
+  };
+
+  /// A recording in flight pins the attach sheet to Audio.
+  bool get attachModeLocked => isRecordingAudio;
+
   ComposerPanel get panel => _panel;
   bool get showPhotoSources => _panel == ComposerPanel.photoSources;
 
@@ -148,6 +167,30 @@ class CollectionComposerState extends ChangeNotifier {
     _panel = ComposerPanel.none;
     notifyListeners();
     return ComposerSubmitted(text, images: images, file: file, audio: audio);
+  }
+
+  /// The attach sheet opens: on the mode of what is already staged, so it
+  /// shows as the selection, else on Gallery.
+  void openAttach() {
+    _attachMode = _images.isNotEmpty
+        ? AttachMode.gallery
+        : _pendingFile != null
+        ? AttachMode.file
+        : _pendingAudio != null
+        ? AttachMode.audio
+        : AttachMode.gallery;
+    notifyListeners();
+  }
+
+  /// Switch the attach sheet to [mode]. The selection goes with the mode it
+  /// was made in. Ignored while a recording pins the sheet to Audio.
+  void setAttachMode(AttachMode mode) {
+    if (mode == _attachMode || attachModeLocked) return;
+    _attachMode = mode;
+    _dropImages();
+    _pendingFile = null;
+    _pendingAudio = null;
+    notifyListeners();
   }
 
   void showPanel(ComposerPanel panel) {

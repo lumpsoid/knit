@@ -56,6 +56,14 @@ class CollectionComposerController {
     return true;
   }
 
+  // --- attach sheet --------------------------------------------------------
+
+  /// "+": the attach sheet opens on what is staged, else on Gallery.
+  void openAttach() => state.openAttach();
+
+  /// A tap on the sheet's mode row.
+  void setAttachMode(AttachMode mode) => state.setAttachMode(mode);
+
   // --- photo -----------------------------------------------------------------
 
   /// "+" → Photo: show the gallery/camera options above the input row.

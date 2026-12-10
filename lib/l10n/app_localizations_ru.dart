@@ -419,6 +419,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionPhotoSourceCamera => 'Камера';
 
   @override
+  String get collectionAttachTooltip => 'Прикрепить';
+
+  @override
+  String get collectionAttachCaptionHint => 'Добавьте подпись…';
+
+  @override
+  String get collectionAttachChooseFromGallery => 'Выбрать из галереи';
+
+  @override
+  String get collectionAttachBrowseDevice => 'Обзор устройства';
+
+  @override
+  String get collectionAttachBrowseDeviceSubtitle =>
+      'Любой файл через системный выбор';
+
+  @override
+  String get collectionAttachTitlePhotos => 'Фото';
+
+  @override
+  String get collectionAttachTitleFiles => 'Файлы';
+
+  @override
   String get collectionAddMorePhotos => 'Добавить ещё фото';
 
   @override
