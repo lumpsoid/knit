@@ -223,8 +223,9 @@ deleted. Archiving takes it off the home timeline without losing anything.
     allowed photos under a "Manage" banner; without access, or on a platform without a
     photo library, the body is two tiles, Camera and "Choose from gallery" (the system
     picker), and an "Allow access" button.
-  - **File:** "Browse device" (the system file picker) and "Photo as file" (a photo
-    sent as a file card, not an image card). The picked file is the selection.
+  - **File:** "Browse device" (the system file picker). The picked file is the
+    selection; like any picked file it is judged by its mime, so a photo still makes an
+    image card (the gallery pick keeps the original bytes anyway).
   - **Audio:** a big record button with a timer and a live waveform; while recording it
     turns into stop, with pause/resume beside it, and the mode row is locked. Stopping
     gives a clip preview (play, duration, discard) as the selection. Dismissing the sheet
