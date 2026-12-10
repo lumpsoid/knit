@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knit — attach sheet (Telegram/Signal style)</title>
+<style>
+  /* M3 roles approximated from the app seed #5B6CFF (main.dart _seedColor). */
+  :root {
+    --primary:#4355B9; --on-primary:#fff; --primary-c:#DEE0FF; --on-primary-c:#00105C;
+    --surface:#FBF8FF; --surface-c:#EFEDF4; --surface-ch:#E3E1EC; --surface-low:#F5F2FA;
+    --on-surface:#1B1B21; --on-surface-v:#46464F; --outline:#767680; --outline-v:#C6C5D0;
+    --scrim:rgba(0,0,0,.32); --bubble:#fff; --amber:#B8860B;
+  }
+  .dark {
+    --primary:#BAC3FF; --on-primary:#0F2385; --primary-c:#293CA0; --on-primary-c:#DEE0FF;
+    --surface:#131318; --surface-c:#1F1F25; --surface-ch:#34343A; --surface-low:#1B1B21;
+    --on-surface:#E4E1E9; --on-surface-v:#C6C5D0; --outline:#90909A; --outline-v:#46464F;
+    --scrim:rgba(0,0,0,.5); --bubble:#2A2A31;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 Roboto, system-ui, sans-serif; background:#d9d9e3;
+         display:flex; gap:32px; padding:24px; align-items:flex-start; justify-content:center; flex-wrap:wrap; }
+  .controls { width:300px; background:#fff; border-radius:16px; padding:16px 18px; color:#222;
+              box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  .controls h1 { font-size:17px; margin:0 0 4px; }
+  .controls p { color:#555; margin:4px 0 12px; font-size:12.5px; }
+  .controls fieldset { border:0; padding:0; margin:0 0 14px; }
+  .controls legend { font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#666; margin-bottom:6px; }
+  .controls label { display:block; margin:3px 0; cursor:pointer; }
+  .controls .note { font-size:12px; color:#666; border-left:3px solid #5B6CFF; padding-left:8px; margin-top:4px; }
+
+  /* ---------- phone ---------- */
+  .phone { width:390px; height:820px; border-radius:44px; background:#111; padding:10px; box-shadow:0 20px 50px rgba(0,0,0,.25); }
+  .screen { position:relative; width:100%; height:100%; border-radius:36px; overflow:hidden;
+            background:var(--surface); color:var(--on-surface); display:flex; flex-direction:column; }
+  .statusbar { height:32px; display:flex; justify-content:space-between; align-items:center; padding:0 22px; font-size:12.5px; font-weight:500; }
+  .appbar { height:56px; display:flex; align-items:center; gap:10px; padding:0 8px 0 4px; }
+  .appbar .title { flex:1; font-size:19px; }
+  .icon { width:40px; height:40px; border-radius:20px; display:grid; place-items:center; cursor:pointer; color:var(--on-surface-v); flex:none; }
+  .icon:hover { background:color-mix(in srgb, var(--on-surface) 8%, transparent); }
+  .icon svg { width:24px; height:24px; fill:currentColor; }
+
+  .feed { flex:1; overflow:hidden; padding:8px 14px; display:flex; flex-direction:column; justify-content:flex-end; gap:8px; }
+  .bubble { align-self:flex-start; max-width:82%; background:var(--bubble); border-radius:18px; padding:9px 13px;
+            box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .bubble.img { padding:4px; } .bubble.img .ph { width:220px; height:150px; border-radius:14px; }
+  .bubble .chip { display:inline-block; margin-top:6px; font-size:12px; color:var(--primary); background:var(--primary-c); border-radius:10px; padding:2px 8px; }
+
+  .composer { padding:4px 8px 10px; display:flex; align-items:flex-end; gap:2px; background:var(--surface); }
+  .composer .field { flex:1; min-height:40px; background:var(--surface-ch); border-radius:24px; padding:9px 16px;
+                     color:var(--on-surface); outline:none; }
+  .composer .field:empty::before { content:"Write a card…"; color:var(--on-surface-v); }
+  .send { color:var(--primary); }
+
+  /* ---------- sheet ---------- */
+  .scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; pointer-events:none; transition:opacity .22s; }
+  .open .scrim { opacity:1; pointer-events:auto; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; height:62%; background:var(--surface-low);
+           border-radius:28px 28px 0 0; transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.2,1), height .28s cubic-bezier(.2,.8,.2,1);
+           display:flex; flex-direction:column; overflow:hidden; }
+  .open .sheet { transform:none; }
+  .sheet.expanded { height:calc(100% - 32px); border-radius:0; }
+  .handle { height:22px; display:grid; place-items:center; cursor:ns-resize; flex:none; }
+  .handle::after { content:""; width:32px; height:4px; border-radius:2px; background:var(--outline-v); }
+  .sheet-head { display:flex; align-items:center; padding:0 8px 6px 18px; flex:none; min-height:40px; }
+  .sheet-head .t { flex:1; font-size:16px; font-weight:500; display:flex; align-items:center; gap:4px; }
+  .sheet-head .t .caret { font-size:11px; color:var(--on-surface-v); }
+  .sheet-body { flex:1; overflow:auto; position:relative; }
+  .sheet-body::-webkit-scrollbar { display:none; }
+
+  /* bottom area: tab row OR selection bar */
+  .sheet-foot { flex:none; background:var(--surface-low); border-top:1px solid color-mix(in srgb, var(--outline-v) 60%, transparent); }
+  .tabs { display:flex; justify-content:space-around; padding:8px 6px 14px; }
+  .tab { display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; width:76px; font-size:12px; color:var(--on-surface-v); user-select:none; }
+  .tab .disc { width:52px; height:52px; border-radius:26px; display:grid; place-items:center; transition:transform .15s, box-shadow .15s; }
+  .tab .disc svg { width:26px; height:26px; fill:#fff; }
+  .tab.active { color:var(--on-surface); font-weight:600; }
+  /* telegram style: coloured discs, active one ringed */
+  .style-telegram .tab .disc { background:var(--c); }
+  .style-telegram .tab.active .disc { box-shadow:0 0 0 3px var(--surface-low), 0 0 0 5px var(--c); }
+  /* signal style: tonal pills, active one filled */
+  .style-signal .tab .disc { width:64px; height:36px; border-radius:18px; background:var(--surface-ch); }
+  .style-signal .tab .disc svg { width:22px; height:22px; fill:var(--on-surface-v); }
+  .style-signal .tab.active .disc { background:var(--primary-c); }
+  .style-signal .tab.active .disc svg { fill:var(--on-primary-c); }
+  .style-signal .tabs { padding-top:10px; }
+
+  .selbar { display:none; padding:8px 10px 14px; gap:6px; align-items:flex-end; }
+  .has-sel .selbar { display:flex; } .has-sel .tabs { display:none; }
+  .selbar .cap { flex:1; display:flex; flex-direction:column; gap:6px; }
+  .selbar .capfield { background:var(--surface-ch); border-radius:22px; padding:9px 14px; min-height:40px; outline:none; color:var(--on-surface); }
+  .selbar .capfield:empty::before { content:attr(data-hint); color:var(--on-surface-v); }
+  .selbar .opts { display:flex; gap:6px; flex-wrap:wrap; }
+  .pill { font-size:12px; border:1px solid var(--outline-v); border-radius:8px; padding:4px 10px; cursor:pointer; color:var(--on-surface-v); display:inline-flex; gap:4px; align-items:center; }
+  .pill.on { background:var(--primary-c); color:var(--on-primary-c); border-color:transparent; }
+  .fab { width:48px; height:48px; border-radius:16px; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; cursor:pointer; position:relative; flex:none; }
+  .fab svg { width:24px; height:24px; fill:currentColor; }
+  .fab .badge { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; border-radius:10px; background:var(--on-surface); color:var(--surface);
+                font-size:11px; font-weight:700; display:grid; place-items:center; padding:0 5px; border:2px solid var(--surface-low); }
+
+  /* gallery */
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:0 2px; }
+  .cell { position:relative; aspect-ratio:1; cursor:pointer; overflow:hidden; }
+  .cell .ph { position:absolute; inset:0; transition:transform .15s; }
+  .cell.sel .ph { transform:scale(.88); border-radius:8px; }
+  .cell .tick { position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:12px; border:2px solid #fff;
+                background:rgba(0,0,0,.18); color:#fff; font-size:12px; font-weight:700; display:grid; place-items:center; }
+  .cell.sel .tick { background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+  .cell .dur { position:absolute; left:6px; bottom:5px; color:#fff; font-size:11px; text-shadow:0 1px 2px #000; }
+  .cell.camera { background:#222; display:grid; place-items:center; color:#fff; }
+  .cell.camera::before { content:""; position:absolute; inset:0; background:radial-gradient(circle at 40% 35%, #5a6a7a, #1b2026 70%); filter:blur(2px); }
+  .cell.camera svg { position:relative; width:34px; height:34px; fill:#fff; }
+  .cell.browse { background:var(--surface-ch); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:var(--on-surface-v); font-size:12px; text-align:center; }
+  .cell.browse svg { width:28px; height:28px; fill:currentColor; }
+  .banner { margin:0 10px 8px; padding:10px 12px; border-radius:14px; background:var(--surface-c); font-size:12.5px; color:var(--on-surface-v); display:flex; gap:10px; align-items:center; }
+  .banner b { color:var(--primary); cursor:pointer; white-space:nowrap; }
+  .empty { padding:30px 28px; text-align:center; color:var(--on-surface-v); }
+  .empty .big { width:72px; height:72px; margin:0 auto 12px; border-radius:36px; background:var(--surface-ch); display:grid; place-items:center; }
+  .empty .big svg { width:36px; height:36px; fill:var(--on-surface-v); }
+  .btn { display:inline-block; margin-top:12px; padding:10px 20px; border-radius:20px; background:var(--primary); color:var(--on-primary); cursor:pointer; font-weight:500; }
+  .btn.tonal { background:var(--primary-c); color:var(--on-primary-c); }
+
+  /* list rows */
+  .row { display:flex; align-items:center; gap:14px; padding:10px 18px; cursor:pointer; }
+  .row:hover { background:color-mix(in srgb, var(--on-surface) 5%, transparent); }
+  .row .lead { width:42px; height:42px; border-radius:21px; display:grid; place-items:center; flex:none; background:var(--surface-ch); }
+  .row .lead.sq { border-radius:10px; }
+  .row .lead svg { width:22px; height:22px; fill:var(--on-surface-v); }
+  .row .lead.accent { background:var(--primary-c); } .row .lead.accent svg { fill:var(--on-primary-c); }
+  .row .txt { flex:1; min-width:0; } .row .txt .a { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .txt .b { font-size:12px; color:var(--on-surface-v); }
+  .row .trail { color:var(--on-surface-v); font-size:12px; }
+  .row.sel { background:var(--primary-c); } .row.sel .txt .b { color:var(--on-primary-c); }
+  .row.sel .trail { color:var(--on-primary-c); font-weight:600; }
+  .section { padding:12px 18px 4px; font-size:12px; font-weight:600; color:var(--primary); letter-spacing:.02em; }
+  .search { margin:0 12px 6px; background:var(--surface-ch); border-radius:24px; padding:9px 16px; color:var(--on-surface-v); display:flex; gap:8px; align-items:center; }
+  .search svg { width:20px; height:20px; fill:currentColor; }
+  .chips { display:flex; gap:6px; padding:4px 16px 6px; flex-wrap:wrap; }
+  .chips .pill { border-radius:16px; padding:6px 12px; font-size:13px; }
+
+  /* audio */
+  .audio { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:16px; padding:10px; }
+  .timer { font-size:34px; font-variant-numeric:tabular-nums; font-weight:300; }
+  .wave { display:flex; align-items:center; gap:3px; height:56px; }
+  .wave i { width:4px; border-radius:2px; background:var(--outline-v); height:6px; transition:height .12s; }
+  .rec .wave i { background:var(--primary); }
+  .recbtn { width:84px; height:84px; border-radius:42px; background:#D93025; display:grid; place-items:center; cursor:pointer;
+            box-shadow:0 0 0 0 rgba(217,48,37,.4); }
+  .rec .recbtn { animation:pulse 1.4s infinite; border-radius:24px; }
+  .recbtn svg { width:36px; height:36px; fill:#fff; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(217,48,37,.45)} 70%{box-shadow:0 0 0 18px rgba(217,48,37,0)} 100%{box-shadow:0 0 0 0 rgba(217,48,37,0)} }
+  .audio .hint { color:var(--on-surface-v); font-size:12.5px; }
+  .audio .side { display:flex; align-items:center; gap:28px; }
+  .clip { display:flex; align-items:center; gap:12px; background:var(--surface-c); border-radius:24px; padding:8px 16px 8px 8px; width:86%; }
+  .clip .play { width:40px; height:40px; border-radius:20px; background:var(--primary); display:grid; place-items:center; flex:none; }
+  .clip .play svg { width:22px; height:22px; fill:var(--on-primary); }
+  .clip .wave { flex:1; height:30px; } .clip .wave i { background:var(--primary); }
+
+  .crumb { display:flex; align-items:center; gap:4px; padding:4px 10px 4px 6px; }
+  .preview-target { font-size:12.5px; color:var(--on-surface-v); padding:0 4px; }
+  .preview-target b { color:var(--on-surface); }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <h1>Attach sheet</h1>
+  <p>Tap <b>+</b> in the composer. The sheet has a mode row at the bottom (Telegram / Signal). The sheet's body shows that mode's items. Select something and the mode row turns into a caption + send bar. Tap the handle to expand.</p>
+
+  <fieldset><legend>Mode row style</legend>
+    <label><input type="radio" name="style" value="telegram" checked> Telegram: coloured discs</label>
+    <label><input type="radio" name="style" value="signal"> Signal: tonal pills</label>
+  </fieldset>
+
+  <fieldset><legend>Opens on</legend>
+    <label><input type="radio" name="opens" value="gallery" checked> Always Gallery (Telegram)</label>
+    <label><input type="radio" name="opens" value="last"> Last used mode</label>
+  </fieldset>
+
+  <fieldset><legend>Gallery access</legend>
+    <label><input type="radio" name="perm" value="granted" checked> Granted: inline recent photos</label>
+    <label><input type="radio" name="perm" value="limited"> Limited (Android 14 partial)</label>
+    <label><input type="radio" name="perm" value="none"> None / no inline grid</label>
+    <div class="note">An inline grid needs a new dep (<code>photo_manager</code>) + READ_MEDIA_IMAGES. "None" is what we can ship on today's <code>image_picker</code>.</div>
+  </fieldset>
+
+  <fieldset><legend>Theme</legend>
+    <label><input type="radio" name="theme" value="light" checked> Light</label>
+    <label><input type="radio" name="theme" value="dark"> Dark</label>
+  </fieldset>
+
+  <fieldset><legend>Composer</legend>
+    <label><input type="checkbox" id="prefill"> Text already typed (it becomes the caption / Connection label)</label>
+  </fieldset>
+</div>
+
+<div class="phone"><div class="screen style-telegram" id="screen">
+  <div class="statusbar"><span>9:41</span><span>▂▄▆ ◔ 82%</span></div>
+  <div class="appbar">
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></div>
+    <div class="title">Trip to Lisbon</div>
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></div>
+  </div>
+  <div class="feed">
+    <div class="bubble">Book the tram 28 early, queue gets long after 10.</div>
+    <div class="bubble img"><div class="ph" style="background:linear-gradient(135deg,#f6b26b,#c0504d 60%,#3d2b56)"></div></div>
+    <div class="bubble">Pastéis de Belém — closed Mondays?<br><span class="chip">→ Food spots</span></div>
+  </div>
+  <div class="composer">
+    <div class="icon" id="plus" title="Attach"><svg viewBox="0 0 24 24"><path d="M13 7h-2v4H7v2h4v4h2v-4h4v-2h-4zm-1-5a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg></div>
+    <div class="field" id="composerField" contenteditable></div>
+    <div class="icon send"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="handle" id="handle"></div>
+    <div class="sheet-head" id="head"></div>
+    <div class="sheet-body" id="body"></div>
+    <div class="sheet-foot">
+      <div class="selbar">
+        <div class="cap">
+          <div class="opts" id="opts"></div>
+          <div class="capfield" id="caption" contenteditable data-hint="Add a caption…"></div>
+        </div>
+        <div class="fab" id="sendSel"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg><span class="badge" id="badge"></span></div>
+      </div>
+      <div class="tabs" id="tabs"></div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+const I = {
+  gallery:'<path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5z"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9z"/>',
+  audio:'<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/>',
+  connection:'<path d="M17 7h-4v2h4a3 3 0 0 1 0 6h-4v2h4a5 5 0 0 0 0-10zm-6 8H7a3 3 0 0 1 0-6h4V7H7a5 5 0 0 0 0 10h4zm-3-4h8v2H8z"/>',
+  camera:'<path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2z"/>',
+  folder:'<path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/>',
+  image:'<path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5z"/>',
+  pdf:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9z"/>',
+  hub:'<path d="M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5 22a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm14 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM11 8h2v4.6l4.6 4.5-1.4 1.4L12 14.3l-4.2 4.2-1.4-1.4L11 12.6z"/>',
+  card:'<path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM6 10h12v2H6zm0 4h8v2H6z"/>',
+  chevron:'<path d="M10 6 8.6 7.4 13.2 12l-4.6 4.6L10 18l6-6z"/>',
+  back:'<path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/>',
+  search:'<path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>',
+  more:'<path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>',
+  stop:'<path d="M6 6h12v12H6z"/>', pause:'<path d="M6 19h4V5H6zm8-14v14h4V5z"/>', play:'<path d="M8 5v14l11-7z"/>',
+  del:'<path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/>',
+  add:'<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+
+const MODES = [
+  { id:'gallery', label:'Gallery', c:'#4C8DF6' },
+  { id:'file', label:'File', c:'#3BA3B5' },
+  { id:'audio', label:'Audio', c:'#E2574C' },
+  { id:'connection', label:'Connection', c:'#8E6BE8' },
+];
+
+const PHOTOS = Array.from({length:23}, (_, i) => {
+  const h = (i*47 + 12) % 360, h2 = (h + 40 + i*13) % 360;
+  return { id:i, bg:`linear-gradient(${(i*37)%360}deg, hsl(${h} 55% 62%), hsl(${h2} 45% 32%))`, video: i % 7 === 3 ? `0:${10+i}` : null };
+});
+const FILES = [
+  { name:'Lisbon-hotel-booking.pdf', meta:'214 KB · in Trip to Lisbon', icon:'pdf' },
+  { name:'tram-map.png', meta:'1.2 MB · in Trip to Lisbon', icon:'image' },
+  { name:'packing-list.txt', meta:'3 KB · in Weekend away', icon:'pdf' },
+];
+const COLLS = [
+  { id:'food', title:'Food spots', n:18 }, { id:'reading', title:'Reading list', n:42 },
+  { id:'weekend', title:'Weekend away', n:9 }, { id:'ideas', title:'Ideas', n:73 },
+  { id:'work', title:'Work notes', n:120 }, { id:'gifts', title:'Gift ideas', n:6 },
+];
+const CARDS = { food:['Pastéis de Belém','Time Out Market — go hungry','Cervejaria Ramiro, book ahead','A Ginjinha shot by Rossio'] };
+
+const S = { open:false, mode:'gallery', last:'gallery', sel:[], file:null, target:null, drill:null,
+            rec:'idle', secs:0, optimize:false, asFile:false, expanded:false };
+const $ = (id) => document.getElementById(id);
+const screen = $('screen'), sheet = $('sheet');
+const opt = (n) => document.querySelector(`input[name=${n}]:checked`).value;
+
+function openSheet() {
+  S.open = true; S.mode = opt('opens') === 'last' ? S.last : 'gallery';
+  S.expanded = false; resetSelection();
+  $('caption').textContent = $('composerField').textContent;
+  render();
+}
+function closeSheet() {
+  S.open = false; S.last = S.mode; stopTimer();
+  $('composerField').textContent = $('caption').textContent;
+  render();
+}
+function resetSelection() { S.sel = []; S.file = null; S.target = null; S.drill = null; S.rec = 'idle'; S.secs = 0; stopTimer(); }
+function setMode(m) {
+  if (S.mode === m) return;
+  if (S.rec === 'rec' || S.rec === 'paused') return; // recording pins the mode
+  S.mode = m; resetSelection(); render();
+}
+function hasSelection() {
+  return (S.mode === 'gallery' && S.sel.length) || (S.mode === 'file' && S.file) ||
+         (S.mode === 'audio' && S.rec === 'done') || (S.mode === 'connection' && S.target);
+}
+
+function render() {
+  screen.classList.toggle('open', S.open);
+  sheet.classList.toggle('expanded', S.expanded);
+  screen.className = screen.className.replace(/style-\w+/, 'style-' + opt('style'));
+  screen.classList.toggle('dark', opt('theme') === 'dark');
+  screen.classList.toggle('has-sel', !!hasSelection());
+  renderTabs(); renderHead(); renderBody(); renderSelbar();
+}
+
+function renderTabs() {
+  $('tabs').innerHTML = MODES.map(m => `
+    <div class="tab ${m.id === S.mode ? 'active' : ''}" data-mode="${m.id}" style="--c:${m.c}">
+      <div class="disc">${svg(m.id)}</div><div>${m.label}</div></div>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
+}
+
+function renderHead() {
+  let t = '', act = '';
+  if (S.mode === 'gallery') {
+    t = opt('perm') === 'none' ? 'Photos' : 'Recent <span class="caret">▼</span>';
+    act = `<div class="icon" title="System picker">${svg('more')}</div>`;
+  } else if (S.mode === 'file') t = 'Files';
+  else if (S.mode === 'audio') t = 'Voice note';
+  else if (S.mode === 'connection') {
+    if (S.drill) { $('head').innerHTML = `<div class="crumb"><div class="icon" id="up">${svg('back')}</div><div class="t">${coll(S.drill).title}</div></div>`;
+      $('up').onclick = () => { S.drill = null; S.target = null; render(); }; return; }
+    t = 'Connect to…';
+  }
+  $('head').innerHTML = `<div class="t">${t}</div>${act}`;
+}
+const coll = (id) => COLLS.find(c => c.id === id);
+
+function renderBody() {
+  const b = $('body');
+  if (S.mode === 'gallery') b.innerHTML = galleryHtml();
+  if (S.mode === 'file') b.innerHTML = fileHtml();
+  if (S.mode === 'audio') b.innerHTML = audioHtml();
+  if (S.mode === 'connection') b.innerHTML = connHtml();
+  wireBody();
+}
+
+function galleryHtml() {
+  const perm = opt('perm');
+  if (perm === 'none') return `
+    <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px; padding:6px 14px">
+      <div class="cell camera" data-act="camera" style="border-radius:18px">${svg('camera')}</div>
+      <div class="cell browse" data-act="browse" style="border-radius:18px">${svg('gallery')}Choose from gallery</div>
+    </div>
+    <div class="empty" style="padding-top:18px">Allow photo access to see your recent photos here.<br><span class="btn tonal">Allow access</span></div>`;
+  const photos = perm === 'limited' ? PHOTOS.slice(0, 5) : PHOTOS;
+  const banner = perm === 'limited'
+    ? `<div class="banner">You let Knit see only some photos.<b>Manage</b></div>` : '';
+  const cells = photos.map(p => {
+    const k = S.sel.indexOf(p.id);
+    return `<div class="cell ${k >= 0 ? 'sel' : ''}" data-photo="${p.id}"><div class="ph" style="background:${p.bg}"></div>
+      ${p.video ? `<span class="dur">▶ ${p.video}</span>` : ''}<span class="tick">${k >= 0 ? k + 1 : ''}</span></div>`;
+  }).join('');
+  return banner + `<div class="grid"><div class="cell camera" data-act="camera">${svg('camera')}</div>${cells}
+    <div class="cell browse" data-act="browse">${svg('gallery')}All photos…</div></div>`;
+}
+
+function fileHtml() {
+  const rows = FILES.map((f, i) => `
+    <div class="row ${S.file === i ? 'sel' : ''}" data-file="${i}"><div class="lead sq">${svg(f.icon)}</div>
+      <div class="txt"><div class="a">${f.name}</div><div class="b">${f.meta}</div></div>
+      ${S.file === i ? '<span class="trail">✓</span>' : ''}</div>`).join('');
+  return `
+    <div class="row" data-act="browse"><div class="lead accent">${svg('folder')}</div>
+      <div class="txt"><div class="a">Browse device</div><div class="b">Any file, from the system picker</div></div></div>
+    <div class="row" data-act="photoAsFile"><div class="lead accent">${svg('image')}</div>
+      <div class="txt"><div class="a">Photo as file</div><div class="b">Original bytes, no preview grid</div></div></div>
+    <div class="section">Already in Knit</div>${rows}`;
+}
+
+function audioHtml() {
+  const bars = Array.from({length:28}, (_, i) => `<i style="height:${S.rec === 'rec' ? 6 + Math.round(Math.abs(Math.sin(S.secs * 3 + i)) * 44) : 6}px"></i>`).join('');
+  const t = `${Math.floor(S.secs / 60)}:${String(S.secs % 60).padStart(2, '0')}`;
+  if (S.rec === 'done') return `<div class="audio">
+      <div class="clip"><div class="play">${svg('play')}</div>
+        <div class="wave">${Array.from({length:30},(_,i)=>`<i style="height:${6+Math.round(Math.abs(Math.sin(i*1.7))*22)}px"></i>`).join('')}</div><span>${t}</span></div>
+      <div class="side"><div class="icon" data-act="discard" title="Discard">${svg('del')}</div></div>
+      <div class="hint">Send it, or discard and record again.</div></div>`;
+  const big = S.rec === 'idle' ? svg('audio') : svg('stop');
+  const side = S.rec === 'idle' ? '' : `<div class="icon" data-act="pause" title="${S.rec === 'paused' ? 'Resume' : 'Pause'}">${svg(S.rec === 'paused' ? 'play' : 'pause')}</div>`;
+  return `<div class="audio ${S.rec === 'rec' ? 'rec' : ''}">
+      <div class="timer">${t}</div><div class="wave">${bars}</div>
+      <div class="side"><div style="width:40px"></div><div class="recbtn" data-act="rec">${big}</div>${side || '<div style="width:40px"></div>'}</div>
+      <div class="hint">${S.rec === 'idle' ? 'Tap to record' : S.rec === 'paused' ? 'Paused' : 'Recording… tap ■ to finish'}</div></div>`;
+}
+
+function connHtml() {
+  if (S.drill) {
+    const cards = (CARDS[S.drill] || ['A card', 'Another card']);
+    return `<div class="row ${S.target?.kind === 'collection' ? 'sel' : ''}" data-target="collection:${S.drill}">
+        <div class="lead accent">${svg('hub')}</div><div class="txt"><div class="a">The whole collection</div><div class="b">${coll(S.drill).n} cards</div></div></div>
+      <div class="section">Or one card</div>` +
+      cards.map((c, i) => `<div class="row ${S.target?.id === S.drill + i ? 'sel' : ''}" data-target="card:${S.drill + i}:${c}">
+        <div class="lead sq">${svg('card')}</div><div class="txt"><div class="a">${c}</div></div></div>`).join('');
+  }
+  const recents = ['Food spots', 'Ideas', 'Reading list'];
+  return `<div class="search">${svg('search')}Search collections and cards</div>
+    <div class="section">Recent</div>
+    <div class="chips">${recents.map(r => { const c = COLLS.find(x => x.title === r);
+      return `<span class="pill ${S.target?.id === c.id ? 'on' : ''}" data-target="collection:${c.id}">${r}</span>`; }).join('')}</div>
+    <div class="section">Collections</div>
+    <div class="row" data-act="newColl"><div class="lead accent">${svg('add')}</div><div class="txt"><div class="a">New collection</div></div></div>` +
+    COLLS.map(c => `<div class="row ${S.target?.id === c.id ? 'sel' : ''}" data-target="collection:${c.id}">
+      <div class="lead">${svg('hub')}</div><div class="txt"><div class="a">${c.title}</div><div class="b">${c.n} cards</div></div>
+      <div class="icon" data-drill="${c.id}" title="Pick a card">${svg('chevron')}</div></div>`).join('');
+}
+
+function wireBody() {
+  const b = $('body');
+  b.querySelectorAll('[data-photo]').forEach(el => el.onclick = () => {
+    const id = +el.dataset.photo, k = S.sel.indexOf(id);
+    k >= 0 ? S.sel.splice(k, 1) : S.sel.push(id); render();
+  });
+  b.querySelectorAll('[data-file]').forEach(el => el.onclick = () => { const i = +el.dataset.file; S.file = S.file === i ? null : i; render(); });
+  b.querySelectorAll('[data-drill]').forEach(el => el.onclick = (e) => { e.stopPropagation(); S.drill = el.dataset.drill; S.target = null; render(); });
+  b.querySelectorAll('[data-target]').forEach(el => el.onclick = () => {
+    const [kind, id, title] = el.dataset.target.split(':');
+    S.target = S.target?.id === id ? null : { kind, id, title: kind === 'collection' ? coll(id).title : title }; render();
+  });
+  b.querySelectorAll('[data-act]').forEach(el => el.onclick = () => {
+    const a = el.dataset.act;
+    if (a === 'camera') toast('Opens the camera; the shot joins the selection');
+    if (a === 'browse') toast('Opens the system picker (today\'s image_picker / file_picker)');
+    if (a === 'photoAsFile') toast('System photo picker, sent as a file card');
+    if (a === 'newColl') toast('Grows into the shared New collection line (showNewCollectionBar)');
+    if (a === 'rec') { if (S.rec === 'idle') { S.rec = 'rec'; startTimer(); } else { S.rec = 'done'; stopTimer(); } render(); }
+    if (a === 'pause') { if (S.rec === 'rec') { S.rec = 'paused'; stopTimer(); } else { S.rec = 'rec'; startTimer(); } render(); }
+    if (a === 'discard') { S.rec = 'idle'; S.secs = 0; render(); }
+  });
+}
+
+function renderSelbar() {
+  let opts = '', hint = 'Add a caption…', n = '';
+  if (S.mode === 'gallery' && S.sel.length) {
+    n = S.sel.length;
+    opts = `<span class="pill ${S.optimize ? 'on' : ''}" data-o="optimize">${S.optimize ? '✓ ' : ''}Optimize size</span>
+            <span class="pill">${S.sel.length} photo${S.sel.length > 1 ? 's' : ''} · one card</span>`;
+  } else if (S.mode === 'file' && S.file !== null) {
+    opts = `<span class="pill">${FILES[S.file].name}</span>`;
+  } else if (S.mode === 'audio' && S.rec === 'done') {
+    opts = `<span class="pill">Voice note · ${S.secs}s</span>`;
+  } else if (S.mode === 'connection' && S.target) {
+    hint = 'Label (optional)…';
+    opts = `<span class="preview-target">Connection → <b>${S.target.title}</b></span>`;
+  }
+  $('opts').innerHTML = opts; $('caption').dataset.hint = hint;
+  $('badge').textContent = n; $('badge').style.display = n ? '' : 'none';
+  $('opts').querySelectorAll('[data-o=optimize]').forEach(el => el.onclick = () => { S.optimize = !S.optimize; render(); });
+}
+
+let timer = null;
+function startTimer() { stopTimer(); timer = setInterval(() => { S.secs++; if (S.mode === 'audio') renderBody(); }, 1000); }
+function stopTimer() { clearInterval(timer); timer = null; }
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, { position:'absolute', left:'16px', right:'16px', bottom:'150px', background:'#323238', color:'#fff',
+    padding:'12px 16px', borderRadius:'8px', fontSize:'13px', zIndex:9, boxShadow:'0 4px 12px rgba(0,0,0,.3)' });
+  screen.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+
+function send() {
+  let what = '';
+  if (S.mode === 'gallery') what = `image card with ${S.sel.length} photo${S.sel.length > 1 ? 's' : ''}`;
+  if (S.mode === 'file') what = 'file card';
+  if (S.mode === 'audio') what = 'audio card';
+  if (S.mode === 'connection') what = `Connection card → ${S.target.title}`;
+  const cap = $('caption').textContent.trim();
+  const feed = document.querySelector('.feed');
+  const bub = document.createElement('div'); bub.className = 'bubble';
+  bub.innerHTML = `<i style="color:var(--on-surface-v)">[${what}]</i>${cap ? '<br>' + cap : ''}`;
+  feed.appendChild(bub);
+  $('caption').textContent = ''; $('composerField').textContent = '';
+  S.open = false; S.last = S.mode; resetSelection(); render();
+}
+
+$('plus').onclick = openSheet;
+$('scrim').onclick = closeSheet;
+$('handle').onclick = () => { S.expanded = !S.expanded; render(); };
+$('sendSel').onclick = send;
+$('prefill').onchange = (e) => { $('composerField').textContent = e.target.checked ? 'Our hotel, check-in after 3pm' : ''; };
+document.querySelectorAll('.controls input[type=radio]').forEach(r => r.onchange = render);
+render();
+</script>
+</body>
+</html>
