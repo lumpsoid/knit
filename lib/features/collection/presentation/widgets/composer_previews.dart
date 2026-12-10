@@ -3,50 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
-/// The inline photo-source options shown above the composer when the user
-/// chose Photo from "+": gallery on the left, camera on the right (§4.2). Takes
-/// primitives only (widgets.md §1) — two callbacks, one per source.
-class PhotoSourceOptions extends StatelessWidget {
-  const PhotoSourceOptions({
-    super.key,
-    required this.onGallery,
-    required this.onCamera,
-  });
-  final VoidCallback onGallery;
-  final VoidCallback onCamera;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton.icon(
-              onPressed: onGallery,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: Text(l10n.collectionPhotoSourceGallery),
-            ),
-            TextButton.icon(
-              onPressed: onCamera,
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: Text(l10n.collectionPhotoSourceCamera),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// One staged photo in a [PendingImagesPreview] — a widget-owned view-model
 /// (widgets.md §1): its [bytes], and whether the optimiser is working on it.
 @immutable

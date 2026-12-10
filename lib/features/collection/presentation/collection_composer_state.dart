@@ -1,27 +1,38 @@
 import 'package:flutter/foundation.dart';
+import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/attachments/domain/image_optimization.dart';
 import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
+import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/collection/domain/recent_files.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 
 /// Whether an audio message is actively being captured, and if so its sub-state
-/// (§4.2). Null (the field is nullable) ⇒ no recording in flight: either the bar
-/// is idle/hidden or a recorded clip is already staged as the pending audio.
+/// (§4.2). Null (the field is nullable) ⇒ no recording in flight: either the
+/// Audio mode is idle or a recorded clip is already staged as the pending audio.
 enum AudioRecordingPhase { recording, paused }
 
-/// The inline panel the composer shows above its input row: the gallery/camera
-/// options ("+" → Photo) or the audio-recording bar ("+" → Audio). Exclusive.
-enum ComposerPanel { none, photoSources, audioBar }
+/// The attach sheet's modes (§4.2), in the order of its mode row.
+enum AttachMode { gallery, file, audio, connection }
 
 /// One photo staged in the composer (§4.2): the picked [original] and, once
 /// "Optimize size" has run on it, its smaller [optimized] copy — or
 /// [alreadySmall] when there was nothing worth saving.
 @immutable
 class StagedImage {
-  const StagedImage(this.original, {this.optimized, this.alreadySmall = false});
+  const StagedImage(
+    this.original, {
+    this.optimized,
+    this.alreadySmall = false,
+    this.galleryId,
+  });
 
   final PickedImage original;
+
+  /// The library photo it was picked from in the inline grid; null for a
+  /// camera shot or a system-picker pick.
+  final String? galleryId;
   final PickedImage? optimized;
   final bool alreadySmall;
 
@@ -37,16 +48,25 @@ class StagedImage {
 ///
 /// Holds what the user is composing but hasn't sent: picked images, a recorded
 /// clip, or a picked file (in memory only — nothing is stored or attached to a
-/// card until the composer is sent), the live recording phase, and which inline
-/// panel is open. The composer's text stays in the page's text field.
+/// card until the composer is sent), the live recording phase, and the attach
+/// sheet's mode and Connection target. The composer's text stays in the page's
+/// text field.
 class CollectionComposerState extends ChangeNotifier {
   List<StagedImage> _images = const [];
   PickedAudio? _pendingAudio;
   PickedFile? _pendingFile;
   AudioRecordingPhase? _recordingPhase;
-  ComposerPanel _panel = ComposerPanel.none;
   bool _optimizeImages = false;
   PickedImage? _optimizing;
+  AttachMode _attachMode = AttachMode.gallery;
+  LinkTarget? _connection;
+  GalleryAccess? _galleryAccess;
+  List<GalleryPhoto> _gallery = const [];
+  bool _galleryHasMore = true;
+  final Set<String> _galleryLoading = {};
+  List<RecentFile>? _recentFiles;
+  String? _pendingFileFrom;
+  String? _loadingRecentFile;
 
   /// The picked images, in pick order, shown as thumbnails above the input
   /// field. One send makes one image card holding them all. Clearing just
@@ -110,12 +130,53 @@ class CollectionComposerState extends ChangeNotifier {
     return null;
   }
 
-  ComposerPanel get panel => _panel;
-  bool get showPhotoSources => _panel == ComposerPanel.photoSources;
+  /// The attach sheet's current mode.
+  AttachMode get attachMode => _attachMode;
 
-  /// Whether the audio bar was revealed via "+" → Audio (the idle reveal). The
-  /// bar also stays up while [recordingPhase] is set.
-  bool get showAudioBar => _panel == ComposerPanel.audioBar;
+  /// What the attach sheet's current mode has selected: its photos, its file
+  /// or its recorded clip. A selection turns the mode row into the caption bar.
+  bool get hasAttachSelection => switch (_attachMode) {
+    AttachMode.gallery => _images.isNotEmpty,
+    AttachMode.file => _pendingFile != null,
+    AttachMode.audio => _pendingAudio != null,
+    AttachMode.connection => _connection != null,
+  };
+
+  /// The Connection mode's chosen target, until it is sent.
+  LinkTarget? get connectionTarget => _connection;
+
+  /// What the inline grid may read; null until Gallery has asked.
+  GalleryAccess? get galleryAccess => _galleryAccess;
+
+  /// The library's recent photos loaded so far, newest first.
+  List<GalleryPhoto> get galleryPhotos => _gallery;
+
+  /// Whether more photos may follow [galleryPhotos].
+  bool get galleryHasMore => _galleryHasMore;
+
+  /// The library photo [id]'s place in the pick order (1-based, counting every
+  /// staged photo), or null when it isn't picked.
+  int? galleryPickNumber(String id) {
+    for (var i = 0; i < _images.length; i++) {
+      if (_images[i].galleryId == id) return i + 1;
+    }
+    return null;
+  }
+
+  /// The library photo [id]'s original is being read.
+  bool isLoadingGalleryPhoto(String id) => _galleryLoading.contains(id);
+
+  /// File mode's "Already in Knit"; null while it loads.
+  List<RecentFile>? get recentFiles => _recentFiles;
+
+  /// The stored attachment [pendingFile] was taken from, if it was.
+  String? get pendingFileFrom => _pendingFileFrom;
+
+  /// The stored file whose bytes are being read.
+  String? get loadingRecentFile => _loadingRecentFile;
+
+  /// A recording in flight pins the attach sheet to Audio.
+  bool get attachModeLocked => isRecordingAudio;
 
   /// Whether an audio recording is actively being captured (not merely staged).
   bool get isRecordingAudio => _recordingPhase != null;
@@ -131,7 +192,7 @@ class CollectionComposerState extends ChangeNotifier {
           _pendingAudio != null ||
           _pendingFile != null);
 
-  /// Build the send for [text] and drop what it carries, closing any panel.
+  /// Build the send for [text] and drop what it carries.
   /// One kind of attachment rides per send — the images win, then a file, then
   /// a clip; whatever else is staged stays for the next send. Call only when
   /// [canSend] holds. Optimised photos go in place of their originals.
@@ -143,17 +204,55 @@ class CollectionComposerState extends ChangeNotifier {
     final file = images.isEmpty ? _pendingFile : null;
     final audio = images.isEmpty && file == null ? _pendingAudio : null;
     if (images.isNotEmpty) _dropImages();
-    if (file != null) _pendingFile = null;
+    if (file != null) {
+      _pendingFile = null;
+      _pendingFileFrom = null;
+    }
     if (audio != null) _pendingAudio = null;
-    _panel = ComposerPanel.none;
     notifyListeners();
     return ComposerSubmitted(text, images: images, file: file, audio: audio);
   }
 
-  void showPanel(ComposerPanel panel) {
-    if (panel == _panel) return;
-    _panel = panel;
+  /// The attach sheet opens: on the mode of what is already staged, so it
+  /// shows as the selection, else on Gallery.
+  void openAttach() {
+    _connection = null;
+    _attachMode = _images.isNotEmpty
+        ? AttachMode.gallery
+        : _pendingFile != null
+        ? AttachMode.file
+        : _pendingAudio != null
+        ? AttachMode.audio
+        : AttachMode.gallery;
     notifyListeners();
+  }
+
+  /// Switch the attach sheet to [mode]. The selection goes with the mode it
+  /// was made in. Ignored while a recording pins the sheet to Audio.
+  void setAttachMode(AttachMode mode) {
+    if (mode == _attachMode || attachModeLocked) return;
+    _attachMode = mode;
+    _dropImages();
+    _pendingFile = null;
+    _pendingFileFrom = null;
+    _pendingAudio = null;
+    _connection = null;
+    notifyListeners();
+  }
+
+  /// Choose [target] for the Connection; choosing it again un-chooses it.
+  void chooseConnection(LinkTarget target) {
+    _connection = _connection?.id == target.id ? null : target;
+    notifyListeners();
+  }
+
+  /// The chosen target, now being sent; the selection is gone.
+  LinkTarget? takeConnection() {
+    final target = _connection;
+    if (target == null) return null;
+    _connection = null;
+    notifyListeners();
+    return target;
   }
 
   /// Add [images] after the ones already staged.
@@ -205,6 +304,7 @@ class CollectionComposerState extends ChangeNotifier {
                 source,
                 optimized: optimized,
                 alreadySmall: optimized == null,
+                galleryId: i.galleryId,
               )
             : i,
     ];
@@ -216,13 +316,71 @@ class CollectionComposerState extends ChangeNotifier {
     _optimizing = null;
   }
 
-  void stageFile(PickedFile file) {
+  void setGalleryAccess(GalleryAccess access) {
+    _galleryAccess = access;
+    if (!access.canList) {
+      _gallery = const [];
+      _galleryHasMore = false;
+    }
+    notifyListeners();
+  }
+
+  /// Start the photo list over (access changed, or the sheet reopened).
+  void resetGallery() {
+    _gallery = const [];
+    _galleryHasMore = true;
+    notifyListeners();
+  }
+
+  /// Append a page of [photos]; a short page means the library ran out.
+  void addGalleryPage(List<GalleryPhoto> photos, {required int pageSize}) {
+    _gallery = [..._gallery, ...photos];
+    _galleryHasMore = photos.length >= pageSize;
+    notifyListeners();
+  }
+
+  void startLoadingGalleryPhoto(String id) {
+    _galleryLoading.add(id);
+    notifyListeners();
+  }
+
+  /// The original of library photo [id] arrived (null: it is gone): stage it
+  /// after the photos already staged.
+  void finishLoadingGalleryPhoto(String id, PickedImage? image) {
+    _galleryLoading.remove(id);
+    if (image != null && galleryPickNumber(id) == null) {
+      _images = [..._images, StagedImage(image, galleryId: id)];
+    }
+    notifyListeners();
+  }
+
+  /// Unpick library photo [id].
+  void removeGalleryPhoto(String id) {
+    for (final image in _images) {
+      if (image.galleryId == id) return removeImage(image);
+    }
+  }
+
+  /// Stage [file]; [from] names the stored attachment it was taken from.
+  void stageFile(PickedFile file, {String? from}) {
     _pendingFile = file;
+    _pendingFileFrom = from;
     notifyListeners();
   }
 
   void clearFile() {
     _pendingFile = null;
+    _pendingFileFrom = null;
+    notifyListeners();
+  }
+
+  void setRecentFiles(List<RecentFile> files) {
+    _recentFiles = files;
+    notifyListeners();
+  }
+
+  void setLoadingRecentFile(String? attachmentId) {
+    _loadingRecentFile = attachmentId;
     notifyListeners();
   }
 

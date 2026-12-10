@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
+import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
 import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
@@ -24,7 +25,10 @@ import 'package:knit/features/collection/presentation/collection_scope.dart';
 import 'package:knit/features/collection/presentation/collection_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
 import 'package:knit/features/collection/presentation/image_gallery_page.dart';
-import 'package:knit/features/collection/presentation/widgets/add_block_sheet.dart';
+import 'package:knit/features/collection/presentation/collection_composer_state.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_gallery_grid.dart';
+import 'package:knit/features/collection/presentation/widgets/attach_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_actions_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/features/collection/presentation/widgets/card_image_grid.dart';
@@ -140,6 +144,8 @@ class _CollectionPageState extends State<CollectionPage> {
           CollectionMessage.micPermissionDenied =>
             l10n.collectionAudioPermissionDenied,
           CollectionMessage.linkOpenFailed => l10n.collectionLinkOpenFailed,
+          CollectionMessage.fileUnavailable =>
+            l10n.collectionAttachFileUnavailable,
         };
         ScaffoldMessenger.of(
           context,
@@ -220,46 +226,261 @@ class _CollectionPageState extends State<CollectionPage> {
     if (sent == true && mounted) _submitComposer();
   }
 
-  Future<void> _openAddBlock() async {
-    final block = await showModalBottomSheet<AddBlock>(
+  /// "+" (§4.2): the attach sheet over the composer's state. Its caption field
+  /// is the composer's own text, so typed text carries in and back out.
+  Future<void> _openAttachSheet() async {
+    final input = _composerInput;
+    input.openAttach();
+    FocusScope.of(context).unfocus();
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (_) => const AddBlockSheet(),
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: false,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: input.state,
+        builder: (sheetContext, _) => _attachSheet(sheetContext, input.state),
+      ),
     );
-    if (block == null || !mounted) return;
-    switch (block) {
-      case AddBlock.connection:
-        await _pickConnection();
-      case AddBlock.photo:
-        // Reveal the inline gallery/camera options above the composer; choosing
-        // one opens the picker. The photo only becomes a card when the user
-        // sends, so they can add a caption, clear it, or repick first.
-        _composerInput.showPhotoSources();
-      case AddBlock.audio:
-        // Reveal the inline recording bar above the composer; the user records,
-        // optionally adds a caption, and sends — mirroring the photo flow.
-        _composerInput.showAudioBar();
-      case AddBlock.file:
-        // Open the platform picker straight away; the chosen file becomes a
-        // pending preview above the composer (the user can caption it, then send).
-        unawaited(_composerInput.pickFile());
+    // Dismissed mid-recording: the recording goes with the sheet.
+    if (input.state.isRecordingAudio) unawaited(input.cancelRecording());
+    _stopStagedClip();
+  }
+
+  /// The playback key the staged recording plays under, in place of a card id.
+  static const String _stagedClipKey = 'composer:staged-clip';
+
+  /// Stop the staged recording's preview, if that is what plays.
+  void _stopStagedClip() {
+    if (_playback.snapshot.value.cardId == _stagedClipKey) {
+      unawaited(_playback.close());
     }
   }
 
-  /// The Connection block (§4.2): pick another collection, a card in any
-  /// collection, or a new collection, then append a card pointing at it. The
-  /// text typed in the composer may become its label; the input then clears
-  /// once the card is saved, and stays when the picker is dismissed.
-  Future<void> _pickConnection() async {
-    final picked = await LinkPickerSheet.show(
-      context,
-      links: CollectionScope.cardLinks,
-      source: NewConnection(
-        collectionId: _controller.stateHolder.value.collectionId,
-      ),
+  Widget _attachSheet(
+    BuildContext sheetContext,
+    CollectionComposerState composer,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final input = _composerInput;
+    void send() {
+      // A Connection's caption is its label; the input clears once the card
+      // is saved (CollectionComposerTextUsedUiEffect).
+      final target = composer.attachMode == AttachMode.connection
+          ? input.takeConnection()
+          : null;
+      if (target != null) {
+        _connect(LinkTargetPicked(target));
+      } else {
+        if (!input.submit(_composer.text)) return;
+        _composer.clear();
+      }
+      Navigator.of(sheetContext).pop();
+    }
+
+    return AttachSheet(
+      mode: composer.attachMode,
+      locked: composer.attachModeLocked,
+      title: switch (composer.attachMode) {
+        AttachMode.file => l10n.collectionAttachTitleFiles,
+        AttachMode.audio => l10n.collectionAttachTitleAudio,
+        AttachMode.connection => l10n.collectionConnectionPickerTitle,
+        AttachMode.gallery =>
+          composer.galleryAccess?.canList ?? false
+              ? l10n.collectionAttachTitleRecent
+              : l10n.collectionAttachTitlePhotos,
+      },
+      onModeSelected: (mode) {
+        switch (mode) {
+          case AttachMode.connection when composer.attachMode != mode:
+            input.setAttachMode(mode);
+            unawaited(
+              CollectionScope.cardLinks.openPicker(
+                NewConnection(
+                  collectionId: _controller.stateHolder.value.collectionId,
+                ),
+              ),
+            );
+          case _:
+            input.setAttachMode(mode);
+        }
+      },
+      body: switch (composer.attachMode) {
+        AttachMode.audio => ValueListenableBuilder(
+          valueListenable: _playback.snapshot,
+          builder: (context, playing, _) => AttachAudioPanel(
+            phase: composer.recordingPhase,
+            hasClip: composer.pendingAudio != null,
+            levels: input.recordingLevels,
+            onStart: () => unawaited(input.startRecording()),
+            onPause: () => unawaited(input.pauseRecording()),
+            onResume: () => unawaited(input.resumeRecording()),
+            onStop: () => unawaited(input.stopRecording()),
+            onDiscard: () {
+              _stopStagedClip();
+              input.clearAudio();
+            },
+            onPlayClip: switch (composer.pendingAudio) {
+              final clip? => () => unawaited(
+                _playback.toggleBytes(
+                  _stagedClipKey,
+                  clip.bytes,
+                  mime: clip.mime,
+                ),
+              ),
+              null => null,
+            },
+            clipPlaying: playing.cardId == _stagedClipKey && playing.isPlaying,
+          ),
+        ),
+        AttachMode.connection => LinkPickerView(
+          state: CollectionScope.cardLinks.state,
+          showHeader: false,
+          shrinkWrap: false,
+          selectedId: composer.connectionTarget?.id,
+          onOpenCollection: (id) =>
+              unawaited(CollectionScope.cardLinks.openCollection(id)),
+          onChoice: (choice) {
+            // A new card has no links yet, so nothing is ever unpicked.
+            if (choice case LinkTargetPicked(:final target)) {
+              input.chooseConnection(target);
+            }
+          },
+          // The new-collection line grows over the page, not the sheet.
+          onNewCollection: (origin) {
+            Navigator.of(sheetContext).pop();
+            unawaited(_connectToNewCollection(origin));
+          },
+        ),
+        AttachMode.file => AttachFileOptions(
+          onBrowse: () => unawaited(input.pickFile()),
+          storedFiles: composer.recentFiles == null
+              ? null
+              : [
+                  for (final f in composer.recentFiles!)
+                    StoredFileRow(
+                      name: f.name,
+                      size: f.size,
+                      selected: composer.pendingFileFrom == f.attachmentId,
+                      loading: composer.loadingRecentFile == f.attachmentId,
+                    ),
+                ],
+          onPickStored: (i) =>
+              unawaited(input.pickRecentFile(composer.recentFiles![i])),
+        ),
+        AttachMode.gallery => _galleryBody(composer),
+      },
+      captionBar: composer.hasAttachSelection
+          ? AttachCaptionBar(
+              captionController: _composer,
+              count: composer.pendingImages.length,
+              busy: composer.optimizingImage,
+              onSend: send,
+              hint: composer.attachMode == AttachMode.connection
+                  ? l10n.collectionAttachLabelHint
+                  : null,
+              preview: _attachPreview(composer),
+            )
+          : null,
     );
-    if (!mounted) return;
+  }
+
+  /// Gallery's body: the library's recent photos when it may be read, else
+  /// Camera and the system picker (with "Allow access" once denied).
+  Widget _galleryBody(CollectionComposerState composer) {
+    final input = _composerInput;
+    void camera() => unawaited(input.pickImage(ImagePickerSource.camera));
+    void browse() => unawaited(input.pickImage(ImagePickerSource.gallery));
+    final access = composer.galleryAccess;
+    if (access != null && access.canList) {
+      return AttachGalleryGrid(
+        photoIds: [for (final p in composer.galleryPhotos) p.id],
+        pickNumberOf: composer.galleryPickNumber,
+        isLoading: composer.isLoadingGalleryPhoto,
+        thumbnail: input.galleryThumbnail,
+        onToggle: (id) => unawaited(input.toggleGalleryPhoto(id)),
+        onCamera: camera,
+        onBrowse: browse,
+        onNearEnd: () => unawaited(input.loadMoreGallery()),
+        limited: access == GalleryAccess.limited,
+        onManage: () => unawaited(input.manageGalleryAccess()),
+      );
+    }
+    return AttachGalleryTiles(
+      onCamera: camera,
+      onGallery: browse,
+      onAllowAccess: access == GalleryAccess.denied
+          ? () => unawaited(input.allowGalleryAccess())
+          : null,
+    );
+  }
+
+  /// The selection above the caption: the photos (with Optimize size), the
+  /// file (the composer's own staged previews), or the Connection's target.
+  Widget _attachPreview(CollectionComposerState composer) {
+    final input = _composerInput;
+    if (composer.hasPendingImages) {
+      return PendingImagesPreview(
+        images: [
+          for (final image in composer.pendingImages)
+            PendingImageThumb(
+              bytes: image.original.bytes,
+              optimizing: composer.isOptimizing(image),
+            ),
+        ],
+        size: composer.pendingImagesSize,
+        onRemove: (index) => input.removeImage(composer.pendingImages[index]),
+        onAdd: () => unawaited(input.pickImage(ImagePickerSource.gallery)),
+        optimize: composer.optimizeImages,
+        optimizedSize: composer.optimizedImagesSize,
+        optimizing: composer.optimizingImage,
+        alreadySmall: composer.imagesAlreadySmall,
+        onOptimizeChanged: composer.canOptimizePendingImages
+            ? (optimize) => unawaited(input.setOptimizeImages(optimize))
+            : null,
+      );
+    }
+    final file = composer.pendingFile;
+    if (file != null) {
+      return PendingFilePreview(name: file.name, onClear: input.clearFile);
+    }
+    final target = composer.connectionTarget;
+    if (target != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
+        child: Text(
+          AppLocalizations.of(context).collectionAttachConnectionTo(
+            target.label.trim().isEmpty
+                ? AppLocalizations.of(context).labelUntitled
+                : target.label.trim(),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+    // The clip shows in the Audio body itself.
+    return const SizedBox.shrink();
+  }
+
+  /// The attach sheet's "New collection" row (§4.2): the shared title line,
+  /// grown from [origin], then a Connection card to what it gives.
+  Future<void> _connectToNewCollection(Rect? origin) async {
+    final choice = await LinkPickerSheet.newCollection(
+      context,
+      CollectionScope.cardLinks.state,
+      origin,
+    );
+    if (mounted) _connect(choice);
+  }
+
+  /// Append a Connection card (§4.2) for [choice]: to a collection or card, or
+  /// to a new collection. The composer text becomes its label, and the input
+  /// clears once the card is saved.
+  void _connect(LinkPickerChoice? choice) {
     final composerText = _composer.text;
-    switch (picked) {
+    switch (choice) {
       case LinkTargetPicked(:final target):
         _controller.dispatch(
           ConnectionCardRequested(
@@ -982,27 +1203,14 @@ class _CollectionPageState extends State<CollectionPage> {
               ? (optimize) => unawaited(input.setOptimizeImages(optimize))
               : null,
           pendingFileName: composer.pendingFile?.name,
-          showPhotoSources: composer.showPhotoSources,
           hasPendingAudio: composer.pendingAudio != null,
-          showAudioBar: composer.showAudioBar,
-          recordingPhase: composer.recordingPhase,
           onSend: _submitComposer,
           onExpand: () => unawaited(_expandComposer()),
-          onAddBlock: _openAddBlock,
-          onCancelPhotoSources: input.closePhotoSources,
-          onPickFromGallery: () =>
-              unawaited(input.pickImage(ImagePickerSource.gallery)),
-          onPickFromCamera: () =>
-              unawaited(input.pickImage(ImagePickerSource.camera)),
-          onAddImages: input.showPhotoSources,
+          onAttach: () => unawaited(_openAttachSheet()),
+          onAddImages: () => unawaited(_openAttachSheet()),
           onRemoveImage: (index) =>
               input.removeImage(composer.pendingImages[index]),
           onClearFile: input.clearFile,
-          onStartRecording: () => unawaited(input.startRecording()),
-          onPauseRecording: () => unawaited(input.pauseRecording()),
-          onResumeRecording: () => unawaited(input.resumeRecording()),
-          onStopRecording: () => unawaited(input.stopRecording()),
-          onCancelAudio: () => unawaited(input.closeAudioBar()),
           onClearAudio: input.clearAudio,
         );
       },

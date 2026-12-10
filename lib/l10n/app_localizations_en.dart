@@ -332,9 +332,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionComposerHint => 'Write a card…';
 
   @override
-  String get collectionAddBlockTooltip => 'Add block';
-
-  @override
   String get collectionSendTooltip => 'Send';
 
   @override
@@ -393,13 +390,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionBlockConnection => 'Connection';
 
   @override
-  String get collectionBlockConnectionSubtitle =>
-      'Link to a collection or card';
-
-  @override
-  String get collectionBlockPhoto => 'Photo';
-
-  @override
   String get collectionBlockAudio => 'Audio';
 
   @override
@@ -410,6 +400,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionPhotoSourceCamera => 'Camera';
+
+  @override
+  String get collectionAttachTooltip => 'Attach';
+
+  @override
+  String get collectionAttachCaptionHint => 'Add a caption…';
+
+  @override
+  String get collectionAttachChooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get collectionAttachBrowseDevice => 'Browse device';
+
+  @override
+  String get collectionAttachBrowseDeviceSubtitle =>
+      'Any file, from the system picker';
+
+  @override
+  String get collectionAttachTitlePhotos => 'Photos';
+
+  @override
+  String get collectionAttachTitleFiles => 'Files';
+
+  @override
+  String get collectionAttachFileUnavailable =>
+      'That file isn\'t on this device.';
+
+  @override
+  String get collectionAttachAlreadyInKnit => 'Already in Knit';
+
+  @override
+  String get collectionAttachTitleRecent => 'Recent';
+
+  @override
+  String get collectionAttachAllPhotos => 'All photos…';
+
+  @override
+  String get collectionAttachLimitedBanner =>
+      'You let Knit see only some photos.';
+
+  @override
+  String get collectionAttachManage => 'Manage';
+
+  @override
+  String get collectionAttachAllowHint =>
+      'Allow photo access to see your recent photos here.';
+
+  @override
+  String get collectionAttachAllowAccess => 'Allow access';
+
+  @override
+  String collectionAttachConnectionTo(String title) {
+    return 'Connection → $title';
+  }
+
+  @override
+  String get collectionAttachLabelHint => 'Label (optional)…';
+
+  @override
+  String get collectionAttachTitleAudio => 'Voice note';
+
+  @override
+  String get collectionAttachRecordHint => 'Tap to record';
+
+  @override
+  String get collectionAttachClipHint =>
+      'Send it, or discard it and record again.';
 
   @override
   String get collectionAddMorePhotos => 'Add more photos';

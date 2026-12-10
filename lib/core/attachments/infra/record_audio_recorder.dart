@@ -54,6 +54,17 @@ class RecordAudioRecorder implements AudioRecorderPort {
     return PickedAudio(bytes: bytes, mime: _mime);
   }
 
+  /// `record` reports dBFS (-160 silent … 0 full scale); speech sits around
+  /// -40 … -10, so that range is spread over 0 … 1.
+  static const double _floorDb = -50;
+
+  static const Duration _levelInterval = Duration(milliseconds: 100);
+
+  @override
+  Stream<double> levels() => _recorder
+      .onAmplitudeChanged(_levelInterval)
+      .map((a) => ((a.current - _floorDb) / -_floorDb).clamp(0.0, 1.0));
+
   @override
   Future<void> cancel() => _recorder.cancel();
 }

@@ -337,9 +337,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionComposerHint => 'Напишите карточку…';
 
   @override
-  String get collectionAddBlockTooltip => 'Добавить блок';
-
-  @override
   String get collectionSendTooltip => 'Отправить';
 
   @override
@@ -400,13 +397,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionBlockConnection => 'Связь';
 
   @override
-  String get collectionBlockConnectionSubtitle =>
-      'Ссылка на коллекцию или карточку';
-
-  @override
-  String get collectionBlockPhoto => 'Фото';
-
-  @override
   String get collectionBlockAudio => 'Аудио';
 
   @override
@@ -417,6 +407,73 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get collectionPhotoSourceCamera => 'Камера';
+
+  @override
+  String get collectionAttachTooltip => 'Прикрепить';
+
+  @override
+  String get collectionAttachCaptionHint => 'Добавьте подпись…';
+
+  @override
+  String get collectionAttachChooseFromGallery => 'Выбрать из галереи';
+
+  @override
+  String get collectionAttachBrowseDevice => 'Обзор устройства';
+
+  @override
+  String get collectionAttachBrowseDeviceSubtitle =>
+      'Любой файл через системный выбор';
+
+  @override
+  String get collectionAttachTitlePhotos => 'Фото';
+
+  @override
+  String get collectionAttachTitleFiles => 'Файлы';
+
+  @override
+  String get collectionAttachFileUnavailable =>
+      'Этого файла нет на устройстве.';
+
+  @override
+  String get collectionAttachAlreadyInKnit => 'Уже в Knit';
+
+  @override
+  String get collectionAttachTitleRecent => 'Недавние';
+
+  @override
+  String get collectionAttachAllPhotos => 'Все фото…';
+
+  @override
+  String get collectionAttachLimitedBanner =>
+      'Knit видит только выбранные вами фото.';
+
+  @override
+  String get collectionAttachManage => 'Изменить';
+
+  @override
+  String get collectionAttachAllowHint =>
+      'Разрешите доступ к фото, чтобы видеть здесь недавние снимки.';
+
+  @override
+  String get collectionAttachAllowAccess => 'Разрешить доступ';
+
+  @override
+  String collectionAttachConnectionTo(String title) {
+    return 'Связь → $title';
+  }
+
+  @override
+  String get collectionAttachLabelHint => 'Подпись (необязательно)…';
+
+  @override
+  String get collectionAttachTitleAudio => 'Голосовая заметка';
+
+  @override
+  String get collectionAttachRecordHint => 'Нажмите, чтобы записать';
+
+  @override
+  String get collectionAttachClipHint =>
+      'Отправьте или удалите и запишите заново.';
 
   @override
   String get collectionAddMorePhotos => 'Добавить ещё фото';

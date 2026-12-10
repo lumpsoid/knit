@@ -18,6 +18,7 @@ import 'package:knit/features/collection/infra/sync_store_card_move_read_reposit
 import 'package:knit/features/collection/infra/sync_store_collection_outline_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
+import 'package:knit/features/collection/infra/sync_store_recent_files_read_repository.dart';
 import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
@@ -59,7 +60,27 @@ class _UnusedAudioRecorder implements AudioRecorderPort {
   @override
   Future<PickedAudio?> stop() => throw UnimplementedError();
   @override
+  Stream<double> levels() => const Stream.empty();
+  @override
   Future<void> cancel() async {}
+}
+
+class _NoGallery implements GalleryPort {
+  @override
+  Future<GalleryAccess> requestAccess() async => GalleryAccess.unsupported;
+  @override
+  Future<List<GalleryPhoto>> recent({
+    required int start,
+    required int count,
+  }) async => const [];
+  @override
+  Future<Uint8List?> thumbnail(String id, {int size = 256}) async => null;
+  @override
+  Future<PickedImage?> load(String id) async => null;
+  @override
+  Future<void> manageLimitedAccess() async {}
+  @override
+  Future<void> openSettings() async {}
 }
 
 class _UnusedFilePicker implements FilePickerPort {
@@ -199,6 +220,10 @@ void main() {
         imagePicker: _UnusedImagePicker(),
         imageOptimizer: const PackageImageOptimizer(),
         audioRecorder: _UnusedAudioRecorder(),
+        gallery: _NoGallery(),
+        recentFilesReadRepository: SyncStoreRecentFilesReadRepository(
+          graph: graph,
+        ),
         filePicker: _UnusedFilePicker(),
         shareRepository: _UnusedShare(),
         linkLauncher: linkLauncher,

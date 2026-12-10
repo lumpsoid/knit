@@ -71,7 +71,7 @@ The data model enforces this: `collection` has `title` + optional `description` 
 ### 3.2 Locked model decisions
 
 - **Links are a minimum block, not inline in text.** A link to another collection or to a
-  card is created via the "+" add-block menu as a standalone **Connection** card (§4.2); a web link
+  card is created via the "+" attach sheet as a standalone **Connection** card (§4.2); a web link
   is a card of its own, made by sending a bare URL.
 - **Typed links (source/part-of/next) dropped** — sugar, hard to present generally. Base is
   one neutral link with an **optional free-text `label`** (the "later if wanted" hook).
@@ -206,22 +206,48 @@ deleted. Archiving takes it off the home timeline without losing anything.
   lines or 280 characters, a **⤢** button opens it in a full-screen editor on the same
   text; sending from there sends the card, and back returns to the composer with the text
   kept.
-- **"+" add-block menu** (bottom sheet: Connection · photo · audio · file). **Connection**
-  opens the link picker (§4.4) at its collections level, with its "Recent" row
-  (collections only): link a collection directly, or drill into one, this collection
-  included, and pick a card in it. Never this collection itself; any card, siblings
-  included, since the new card doesn't exist yet. Imported collections and their cards
-  are valid targets, and so is a **new collection** (§4.4). Picking one appends a
-  **Connection card** at the feed tail: a `kind=link` card with no text plus its one `link`
-  to that collection or card, written in one transaction (§6.4 link block), drawn as the
-  link tile below; a new collection is created in that same transaction. Text typed in the
-  composer becomes the card's label: trimmed, it makes a `kind=text` card (still the tile
-  with a caption while short and one line, else a plain card with a link chip), and the
-  input clears once the card is saved — a dismissed picker or a failed write leaves it. A
-  bare URL is never a label: it stays in the input. A collection target is
-  remembered for the Recent row. Photo, audio and file stage an attachment for the
-  composer. An imported (read-only) collection has no composer, so no "+".
-- **Optimize size** (opt-in): a staged photo shows its size and an *Optimize size* chip.
+- **"+" attach sheet** (messenger-style, like Telegram or Signal). "+" opens a modal bottom
+  sheet; a **mode row** along its bottom offers **Gallery · File · Audio · Connection**
+  (coloured round icons, the active one ringed), and the sheet's body shows that mode's
+  items. It always opens on Gallery. Tapping the drag handle expands it to full screen.
+  Choosing something makes it the **selection**, and the mode row turns into a **caption
+  bar**: the mode's options (photos: *Optimize size*), a caption field, and a send button
+  (with the photo count). Text typed in the composer moves into the caption and back when
+  the sheet is dismissed; one send makes one card, exactly as the composer's send would.
+  Switching mode drops the selection. An imported (read-only) collection has no composer,
+  so no "+".
+  - **Gallery:** a camera tile, then the device's recent photos in a three-column grid,
+    newest first; tapping a photo selects it, numbered in pick order (tap again to drop
+    it), and a last "All photos…" tile opens the system picker. A shot from the camera
+    joins the selection. With limited photo access (Android 14+) the grid holds only the
+    allowed photos under a "Manage" banner; without access, or on a platform without a
+    photo library, the body is two tiles, Camera and "Choose from gallery" (the system
+    picker), and an "Allow access" button.
+  - **File:** "Browse device" (the system file picker), then **Already in Knit**: the
+    files stored on this device, newest first, the same content listed once, up to 20.
+    Picking one sends a copy of it (a file whose bytes this device doesn't hold says so).
+    The picked file is the selection; like any picked file it is judged by its mime, so a photo still makes an
+    image card (the gallery pick keeps the original bytes anyway).
+  - **Audio:** a big record button with a timer and a live waveform; while recording it
+    turns into stop, with pause/resume beside it, and the mode row is locked. Stopping
+    gives a clip preview (play, duration, discard) as the selection. Dismissing the sheet
+    mid-recording discards the recording. The staged clip plays before it is sent.
+  - **Connection:** the link picker (§4.4) at its collections level, embedded: search, its
+    "Recent" row (collections only), then the collections. Link a collection directly, or
+    drill into one with ›, this collection included, and pick a card in it. Never this
+    collection itself; any card, siblings included, since the new card doesn't exist yet.
+    Imported collections and their cards are valid targets, and so is a **new collection**
+    (§4.4). The chosen target is the selection ("Connection → Trips"), and the caption is
+    its label. Sending appends a **Connection card** at the feed tail: a `kind=link` card
+    with no text plus its one `link` to that collection or card, written in one
+    transaction (§6.4 link block), drawn as the link tile below; a new collection is
+    created in that same transaction. A label, trimmed, makes a `kind=text` card instead
+    (still the tile with a caption while short and one line, else a plain card with a link
+    chip). The caption clears once the card is saved; a dismissed sheet or a failed write
+    keeps it. A bare URL is never a label: it stays in the input. A collection target is
+    remembered for the Recent row.
+- **Optimize size** (opt-in): the attach sheet's caption bar shows the selected photos' size
+  and an *Optimize size* chip.
   On, the photo is scaled to fit 1600×1200 (1200×1600 for a portrait photo) and re-encoded
   (JPEG, or PNG when it has transparency), with its orientation baked in. Its metadata
   (camera, date, location) is kept, unless Settings → *Keep photo metadata* is off (a
@@ -232,9 +258,10 @@ deleted. Archiving takes it off the home timeline without losing anything.
   not save at least a tenth, the original is kept ("Already small"). GIF and HEIC are left
   as they are. The choice carries over to the next photo on that page; it is device-local
   UI, never synced.
-- **Several images on one card:** the composer's gallery pick takes several photos at once,
-  and the camera adds one more to those staged. They show as a row of thumbnails, each with
-  its own ✕, and one send makes **one image card** holding them all in pick order. Card Edit
+- **Several images on one card:** the attach sheet's Gallery selects several photos at once,
+  and the camera adds one more to those selected. They show numbered in the grid, and the caption
+  bar's thumbnail row shows every selected photo (camera shots and system-picker picks
+  too), each with its own ✕; one send makes **one image card** holding them all in pick order. Card Edit
   adds more photos to an image card and removes any one of them (§4.3). The bubble lays them
   out as a grid (one wide, two side by side, three as one big and two small, four or more as
   a 2×2 grid with a "+N" on the last tile); a tap opens the full-screen viewer on that image.

@@ -3,11 +3,17 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/collection/domain/collection_failure.dart';
+import 'package:knit/features/collection/domain/recent_files.dart';
+import 'package:knit/features/collection/domain/recent_files_read_repository.dart';
+import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_controller.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
 import 'package:logging/logging.dart';
+import 'package:result_dart/result_dart.dart';
 
 class _FakeImagePicker implements ImagePickerPort {
   PickedImage? next;
@@ -60,6 +66,64 @@ class _FakeFilePicker implements FilePickerPort {
   Future<PickedFile?> pickFile() async => next;
 }
 
+class _FakeGallery implements GalleryPort {
+  GalleryAccess access = GalleryAccess.full;
+
+  /// The library, newest first.
+  List<String> ids = [];
+  final Map<String, PickedImage> originals = {};
+  Completer<PickedImage?>? gate;
+  int asks = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<GalleryAccess> requestAccess() async {
+    asks++;
+    return access;
+  }
+
+  @override
+  Future<List<GalleryPhoto>> recent({
+    required int start,
+    required int count,
+  }) async => [for (final id in ids.skip(start).take(count)) GalleryPhoto(id)];
+
+  @override
+  Future<Uint8List?> thumbnail(String id, {int size = 256}) async =>
+      Uint8List.fromList([id.length]);
+
+  @override
+  Future<PickedImage?> load(String id) async {
+    final gate = this.gate;
+    if (gate != null) return gate.future;
+    return originals[id];
+  }
+
+  @override
+  Future<void> manageLimitedAccess() async {}
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+}
+
+class _FakeRecentFiles implements RecentFilesReadRepository {
+  List<RecentFile> files = [];
+
+  @override
+  Future<Result<List<RecentFile>, CollectionFailure>> storedFiles() async =>
+      Ok(files);
+}
+
+class _FakeAttachmentRead implements AttachmentReadRepository {
+  final Map<String, AttachmentBytes> stored = {};
+
+  @override
+  Future<Result<AttachmentBytes, AttachmentFailure>> bytesOf(String id) async {
+    final bytes = stored[id];
+    return bytes == null ? Failure(AttachmentBytesMissing(id)) : Ok(bytes);
+  }
+}
+
 class _FakeRecorder implements AudioRecorderPort {
   bool grant = true;
   Object? startError;
@@ -83,6 +147,9 @@ class _FakeRecorder implements AudioRecorderPort {
     calls.add('stop');
     return clip;
   }
+
+  @override
+  Stream<double> levels() => const Stream.empty();
 
   @override
   Future<void> cancel() async => calls.add('cancel');
@@ -112,6 +179,9 @@ void main() {
   late _FakeOptimizer optimizer;
   late _FakeFilePicker filePicker;
   late _FakeRecorder recorder;
+  late _FakeGallery gallery;
+  late _FakeRecentFiles recentFiles;
+  late _FakeAttachmentRead attachmentRead;
   late List<ComposerSubmitted> sent;
   late List<CollectionMessage> messages;
   late CollectionComposerController composer;
@@ -122,6 +192,9 @@ void main() {
     optimizer = _FakeOptimizer();
     filePicker = _FakeFilePicker();
     recorder = _FakeRecorder();
+    gallery = _FakeGallery();
+    recentFiles = _FakeRecentFiles();
+    attachmentRead = _FakeAttachmentRead();
     sent = [];
     messages = [];
     disposed = false;
@@ -130,6 +203,9 @@ void main() {
       imageOptimizer: optimizer,
       audioRecorder: recorder,
       filePicker: filePicker,
+      gallery: gallery,
+      recentFiles: recentFiles,
+      attachmentRead: attachmentRead,
       onSend: sent.add,
       onMessage: messages.add,
       logger: Logger('test.composer'),
@@ -195,21 +271,13 @@ void main() {
       expect(sent, isEmpty);
       expect(state().recordingPhase, AudioRecordingPhase.recording);
     });
-
-    test('a send closes an open panel', () {
-      composer.showPhotoSources();
-      composer.submit('hi');
-      expect(state().panel, ComposerPanel.none);
-    });
   });
 
   group('photo', () {
-    test('picking hides the options and stages the image', () async {
-      composer.showPhotoSources();
+    test('a camera shot is staged', () async {
       imagePicker.next = image;
       await composer.pickImage(ImagePickerSource.camera);
       expect(imagePicker.lastSource, ImagePickerSource.camera);
-      expect(state().showPhotoSources, isFalse);
       expect(state().pendingImages.single.original, same(image));
     });
 
@@ -268,15 +336,6 @@ void main() {
       await composer.pickImage(ImagePickerSource.gallery);
       composer.removeImage(state().pendingImages.first);
       expect(state().pendingImages.single.original, same(second));
-    });
-
-    test('photo options and the audio bar are exclusive', () {
-      composer.showPhotoSources();
-      composer.showAudioBar();
-      expect(state().showPhotoSources, isFalse);
-      expect(state().showAudioBar, isTrue);
-      composer.showPhotoSources();
-      expect(state().showAudioBar, isFalse);
     });
 
     test('a pick that lands after the page left is dropped', () async {
@@ -426,6 +485,216 @@ void main() {
     });
   });
 
+  group('attach sheet', () {
+    test('opens on Gallery with nothing staged', () {
+      composer.setAttachMode(AttachMode.file);
+      composer.openAttach();
+      expect(state().attachMode, AttachMode.gallery);
+      expect(state().hasAttachSelection, isFalse);
+    });
+
+    test('opens on the mode of what is staged, as its selection', () async {
+      filePicker.next = file;
+      await composer.pickFile();
+      composer.openAttach();
+      expect(state().attachMode, AttachMode.file);
+      expect(state().hasAttachSelection, isTrue);
+    });
+
+    test('photos picked in Gallery are its selection', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.camera);
+      expect(state().hasAttachSelection, isTrue);
+    });
+
+    test('switching mode drops the selection', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.gallery);
+      composer.setAttachMode(AttachMode.file);
+      expect(state().attachMode, AttachMode.file);
+      expect(state().pendingImages, isEmpty);
+      expect(state().hasAttachSelection, isFalse);
+    });
+
+    test('tapping the current mode keeps the selection', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.gallery);
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().pendingImages, hasLength(1));
+    });
+
+    test('a recording pins the sheet to its mode', () async {
+      composer.setAttachMode(AttachMode.audio);
+      await composer.startRecording();
+      expect(state().attachModeLocked, isTrue);
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().attachMode, AttachMode.audio);
+    });
+
+    test('a Connection target is its selection, and a second tap drops it', () {
+      const trips = LinkTarget(
+        kind: ConnectedEntityKind.collection,
+        id: 'trips',
+        label: 'Trips',
+      );
+      composer.openAttach();
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      expect(state().connectionTarget, same(trips));
+      expect(state().hasAttachSelection, isTrue);
+      composer.chooseConnection(trips);
+      expect(state().hasAttachSelection, isFalse);
+    });
+
+    test('sending the Connection hands its target over once', () {
+      const trips = LinkTarget(
+        kind: ConnectedEntityKind.collection,
+        id: 'trips',
+        label: 'Trips',
+      );
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      expect(composer.takeConnection(), same(trips));
+      expect(composer.takeConnection(), isNull);
+      expect(sent, isEmpty);
+    });
+
+    test('leaving Connection, or reopening the sheet, drops the target', () {
+      const trips = LinkTarget(
+        kind: ConnectedEntityKind.collection,
+        id: 'trips',
+        label: 'Trips',
+      );
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().connectionTarget, isNull);
+      composer.setAttachMode(AttachMode.connection);
+      composer.chooseConnection(trips);
+      composer.openAttach();
+      expect(state().connectionTarget, isNull);
+    });
+
+    test('a send from the sheet carries the selection and clears it', () async {
+      composer.openAttach();
+      imagePicker.next = image;
+      await composer.pickImage(ImagePickerSource.gallery);
+      expect(composer.submit('caption'), isTrue);
+      expect(sent.single.images, [image]);
+      expect(sent.single.text, 'caption');
+      expect(state().hasAttachSelection, isFalse);
+    });
+  });
+
+  group('inline gallery', () {
+    PickedImage photo(int n) =>
+        PickedImage(bytes: Uint8List.fromList([n]), mime: 'image/jpeg');
+
+    /// Let the sheet's open (access, then the first page) finish.
+    Future<void> settle() => pumpEventQueue();
+
+    test('opening asks for access and lists the first page', () async {
+      gallery.ids = ['a', 'b', 'c'];
+      composer.openAttach();
+      await settle();
+      expect(gallery.asks, 1);
+      expect(state().galleryAccess, GalleryAccess.full);
+      expect(state().galleryPhotos.map((p) => p.id), ['a', 'b', 'c']);
+      expect(state().galleryHasMore, isFalse);
+    });
+
+    test('denied access lists nothing', () async {
+      gallery
+        ..access = GalleryAccess.denied
+        ..ids = ['a'];
+      composer.openAttach();
+      await settle();
+      expect(state().galleryPhotos, isEmpty);
+    });
+
+    test('pages follow until the library runs out', () async {
+      final size = CollectionComposerController.galleryPageSize;
+      gallery.ids = [for (var i = 0; i < size + 5; i++) 'p$i'];
+      composer.openAttach();
+      await settle();
+      expect(state().galleryPhotos, hasLength(size));
+      expect(state().galleryHasMore, isTrue);
+      await composer.loadMoreGallery();
+      expect(state().galleryPhotos, hasLength(size + 5));
+      expect(state().galleryHasMore, isFalse);
+    });
+
+    test(
+      'picks are numbered in pick order and unpick on a second tap',
+      () async {
+        gallery
+          ..ids = ['a', 'b']
+          ..originals.addAll({'a': photo(1), 'b': photo(2)});
+        composer.openAttach();
+        await settle();
+        await composer.toggleGalleryPhoto('b');
+        await composer.toggleGalleryPhoto('a');
+        expect(state().galleryPickNumber('b'), 1);
+        expect(state().galleryPickNumber('a'), 2);
+        expect(state().hasAttachSelection, isTrue);
+
+        await composer.toggleGalleryPhoto('b');
+        expect(state().galleryPickNumber('b'), isNull);
+        expect(state().galleryPickNumber('a'), 1);
+        expect(
+          state().pendingImages.single.original,
+          same(gallery.originals['a']),
+        );
+      },
+    );
+
+    test('a camera shot counts in the pick order', () async {
+      gallery
+        ..ids = ['a']
+        ..originals['a'] = photo(1);
+      imagePicker.next = image;
+      composer.openAttach();
+      await settle();
+      await composer.pickImage(ImagePickerSource.camera);
+      await composer.toggleGalleryPhoto('a');
+      expect(state().galleryPickNumber('a'), 2);
+    });
+
+    test('a tap while the original loads does nothing more', () async {
+      final gate = Completer<PickedImage?>();
+      gallery
+        ..ids = ['a']
+        ..gate = gate;
+      final first = composer.toggleGalleryPhoto('a');
+      expect(state().isLoadingGalleryPhoto('a'), isTrue);
+      await composer.toggleGalleryPhoto('a');
+      gate.complete(photo(1));
+      await first;
+      expect(state().pendingImages, hasLength(1));
+      expect(state().isLoadingGalleryPhoto('a'), isFalse);
+    });
+
+    test('a photo gone from the library is not staged', () async {
+      gallery.ids = ['a'];
+      await composer.toggleGalleryPhoto('a');
+      expect(state().pendingImages, isEmpty);
+    });
+
+    test('Allow access opens settings when the system will not ask', () async {
+      gallery.access = GalleryAccess.denied;
+      await composer.allowGalleryAccess();
+      expect(gallery.settingsOpened, 1);
+    });
+
+    test('thumbnails are read once', () {
+      final a = composer.galleryThumbnail('a');
+      expect(composer.galleryThumbnail('a'), same(a));
+    });
+  });
+
   group('file', () {
     test('a picked file is staged; a cancelled pick changes nothing', () async {
       await composer.pickFile();
@@ -438,9 +707,50 @@ void main() {
     });
   });
 
+  group('already in Knit', () {
+    RecentFile stored(String id, {String hash = '', int at = 0}) => RecentFile(
+      attachmentId: id,
+      name: '$id.pdf',
+      size: 3,
+      contentHash: hash.isEmpty ? id : hash,
+      storedAt: at,
+    );
+
+    test('File mode lists the stored files, newest first, once each', () async {
+      recentFiles.files = [
+        stored('old', at: 1),
+        stored('new', at: 3),
+        stored('copy', hash: 'new', at: 2),
+      ];
+      composer.setAttachMode(AttachMode.file);
+      await pumpEventQueue();
+      expect(state().recentFiles!.map((f) => f.attachmentId), ['new', 'old']);
+    });
+
+    test('picking one stages a copy of its bytes; again unstages it', () async {
+      attachmentRead.stored['a'] = AttachmentBytes(
+        bytes: Uint8List.fromList([1]),
+        mime: 'application/pdf',
+        name: 'a.pdf',
+      );
+      final a = stored('a');
+      await composer.pickRecentFile(a);
+      expect(state().pendingFile!.name, 'a.pdf');
+      expect(state().pendingFileFrom, 'a');
+
+      await composer.pickRecentFile(a);
+      expect(state().pendingFile, isNull);
+    });
+
+    test('a file whose bytes are not here says so', () async {
+      await composer.pickRecentFile(stored('gone'));
+      expect(state().pendingFile, isNull);
+      expect(messages, [CollectionMessage.fileUnavailable]);
+    });
+  });
+
   group('audio recording', () {
     test('a confirmed start enters the recording phase', () async {
-      composer.showAudioBar();
       await composer.startRecording();
       expect(recorder.calls, ['start']);
       expect(state().recordingPhase, AudioRecordingPhase.recording);
@@ -470,10 +780,8 @@ void main() {
       expect(recorder.calls, ['start', 'pause', 'resume']);
     });
 
-    test('stop hides the bar and stages the captured clip', () async {
-      composer.showAudioBar();
+    test('stop stages the captured clip', () async {
       await stageClip();
-      expect(state().showAudioBar, isFalse);
       expect(state().recordingPhase, isNull);
       expect(state().pendingAudio, same(audio));
     });
@@ -485,21 +793,17 @@ void main() {
       expect(state().pendingAudio, isNull);
     });
 
-    test('closing the bar mid-recording discards it', () async {
+    test('cancelling mid-recording discards it', () async {
       await stageClip();
-      composer.showAudioBar();
       await composer.startRecording();
-      await composer.closeAudioBar();
-      expect(state().showAudioBar, isFalse);
+      await composer.cancelRecording();
       expect(state().recordingPhase, isNull);
       expect(state().pendingAudio, isNull);
       expect(recorder.calls.last, 'cancel');
     });
 
-    test('closing the idle bar leaves the recorder alone', () async {
-      composer.showAudioBar();
-      await composer.closeAudioBar();
-      expect(state().showAudioBar, isFalse);
+    test('cancelling with no recording leaves the recorder alone', () async {
+      await composer.cancelRecording();
       expect(recorder.calls, isEmpty);
     });
 

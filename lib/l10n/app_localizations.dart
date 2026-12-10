@@ -656,12 +656,6 @@ abstract class AppLocalizations {
   /// **'Write a card…'**
   String get collectionComposerHint;
 
-  /// No description provided for @collectionAddBlockTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Add block'**
-  String get collectionAddBlockTooltip;
-
   /// No description provided for @collectionSendTooltip.
   ///
   /// In en, this message translates to:
@@ -734,18 +728,6 @@ abstract class AppLocalizations {
   /// **'Connection'**
   String get collectionBlockConnection;
 
-  /// No description provided for @collectionBlockConnectionSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Link to a collection or card'**
-  String get collectionBlockConnectionSubtitle;
-
-  /// No description provided for @collectionBlockPhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Photo'**
-  String get collectionBlockPhoto;
-
   /// No description provided for @collectionBlockAudio.
   ///
   /// In en, this message translates to:
@@ -769,6 +751,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Camera'**
   String get collectionPhotoSourceCamera;
+
+  /// No description provided for @collectionAttachTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get collectionAttachTooltip;
+
+  /// No description provided for @collectionAttachCaptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a caption…'**
+  String get collectionAttachCaptionHint;
+
+  /// No description provided for @collectionAttachChooseFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get collectionAttachChooseFromGallery;
+
+  /// No description provided for @collectionAttachBrowseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse device'**
+  String get collectionAttachBrowseDevice;
+
+  /// No description provided for @collectionAttachBrowseDeviceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Any file, from the system picker'**
+  String get collectionAttachBrowseDeviceSubtitle;
+
+  /// No description provided for @collectionAttachTitlePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get collectionAttachTitlePhotos;
+
+  /// No description provided for @collectionAttachTitleFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get collectionAttachTitleFiles;
+
+  /// No description provided for @collectionAttachFileUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That file isn\'t on this device.'**
+  String get collectionAttachFileUnavailable;
+
+  /// No description provided for @collectionAttachAlreadyInKnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in Knit'**
+  String get collectionAttachAlreadyInKnit;
+
+  /// No description provided for @collectionAttachTitleRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get collectionAttachTitleRecent;
+
+  /// No description provided for @collectionAttachAllPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'All photos…'**
+  String get collectionAttachAllPhotos;
+
+  /// No description provided for @collectionAttachLimitedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You let Knit see only some photos.'**
+  String get collectionAttachLimitedBanner;
+
+  /// No description provided for @collectionAttachManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get collectionAttachManage;
+
+  /// No description provided for @collectionAttachAllowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow photo access to see your recent photos here.'**
+  String get collectionAttachAllowHint;
+
+  /// No description provided for @collectionAttachAllowAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access'**
+  String get collectionAttachAllowAccess;
+
+  /// No description provided for @collectionAttachConnectionTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection → {title}'**
+  String collectionAttachConnectionTo(String title);
+
+  /// No description provided for @collectionAttachLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Label (optional)…'**
+  String get collectionAttachLabelHint;
+
+  /// No description provided for @collectionAttachTitleAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get collectionAttachTitleAudio;
+
+  /// No description provided for @collectionAttachRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to record'**
+  String get collectionAttachRecordHint;
+
+  /// No description provided for @collectionAttachClipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it, or discard it and record again.'**
+  String get collectionAttachClipHint;
 
   /// No description provided for @collectionAddMorePhotos.
   ///
