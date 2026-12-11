@@ -152,9 +152,10 @@ void main() {
     ) async {
       // A 24-logical-pixel status bar, which the sheet's route hides from its
       // MediaQuery (useSafeArea: false).
-      tester.view.padding = FakeViewPadding(
-        top: 24 * tester.view.devicePixelRatio,
-      );
+      final statusBar = FakeViewPadding(top: 24 * tester.view.devicePixelRatio);
+      tester.view
+        ..padding = statusBar
+        ..viewPadding = statusBar;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         Builder(
