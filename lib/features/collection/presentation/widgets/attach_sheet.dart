@@ -158,7 +158,10 @@ class _AttachSheetState extends State<AttachSheet>
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
     final screen = media.size.height;
-    final statusBar = media.padding.top;
+    // The route takes the top inset out of the sheet's MediaQuery
+    // (useSafeArea: false), so read the window's own: the sheet keeps its
+    // content below the status bar itself.
+    final statusBar = MediaQueryData.fromView(View.of(context)).viewPadding.top;
     final captionBar = widget.captionBar;
     final title = Text(widget.title, style: theme.textTheme.titleMedium);
     final body = Column(

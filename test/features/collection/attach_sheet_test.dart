@@ -147,6 +147,36 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('the page keeps its header below the status bar', (
+      tester,
+    ) async {
+      // A 24-logical-pixel status bar, which the sheet's route hides from its
+      // MediaQuery (useSafeArea: false).
+      tester.view.padding = FakeViewPadding(
+        top: 24 * tester.view.devicePixelRatio,
+      );
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) => MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: sheet(),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.byType(AttachSheet)).top, 0);
+      expect(
+        tester.getRect(find.byType(BackButton)).top,
+        greaterThanOrEqualTo(24),
+      );
+      expect(tester.getRect(find.text('Recent')).top, greaterThanOrEqualTo(24));
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('back asks to discard; Cancel keeps, Discard drops', (
       tester,
     ) async {
