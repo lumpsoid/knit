@@ -69,11 +69,15 @@ class ComposerSubmitted extends CollectionAction {
     this.text, {
     this.images = const [],
     this.file,
+    this.keepAsFile = false,
     this.audio,
   });
   final String text;
   final List<PickedImage> images;
   final PickedFile? file;
+
+  /// Send [file] as a file card even when its mime says image or audio.
+  final bool keepAsFile;
   final PickedAudio? audio;
 }
 

@@ -320,7 +320,11 @@ the `lib/sync/` core below.
   "Allow access" once denied). File `AttachFileOptions`: Browse device, then "Already in Knit" through the
   narrow `RecentFilesReadRepository` (live `kind=file` attachments) and the
   pure `RecentFiles.pick` (newest first, one per content hash, 20); a pick
-  stages the bytes read back (`pendingFileFrom`). Audio `AttachAudioPanel`
+  stages the bytes read back (`pendingFileFrom`); a row names
+  its collection (`RecentFile.collectionTitle`). "Photo as file"
+  (`pickPhotoAsFile`, `FilePickerPort.pickFile(imagesOnly:)`) and stored picks
+  stage `asFile`, sent as `ComposerSubmitted.keepAsFile` → a file card
+  whatever the mime. Audio `AttachAudioPanel`
   (timer + waveform over `AudioRecorderPort.levels()`; the staged clip plays
   through `AudioPlaybackController.toggleBytes`), Connection the
   embedded card_links `LinkPickerView`.

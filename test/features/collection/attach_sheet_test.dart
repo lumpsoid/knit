@@ -214,4 +214,49 @@ void main() {
       expect(tapped, ['manage']);
     });
   });
+
+  group('File options', () {
+    Widget options({
+      List<StoredFileRow>? stored = const [],
+      VoidCallback? onPhotoAsFile,
+    }) => host(
+      SizedBox(
+        height: 500,
+        child: AttachFileOptions(
+          onBrowse: () {},
+          onPhotoAsFile: onPhotoAsFile ?? () {},
+          storedFiles: stored,
+        ),
+      ),
+    );
+
+    testWidgets('offers Photo as file', (tester) async {
+      var tapped = 0;
+      await tester.pumpWidget(options(onPhotoAsFile: () => tapped++));
+      await tester.tap(find.text('Photo as file'));
+      expect(tapped, 1);
+    });
+
+    testWidgets('Already in Knit shows a hint while it is empty', (
+      tester,
+    ) async {
+      await tester.pumpWidget(options());
+      expect(find.text('Already in Knit'), findsOneWidget);
+      expect(find.text('Files you send show up here.'), findsOneWidget);
+    });
+
+    testWidgets('a stored file names its size and collection', (tester) async {
+      await tester.pumpWidget(
+        options(
+          stored: const [
+            StoredFileRow(name: 'a.pdf', size: 3, collectionTitle: 'Trips'),
+            StoredFileRow(name: 'b.pdf', size: 4),
+          ],
+        ),
+      );
+      expect(find.text('3 B · in Trips'), findsOneWidget);
+      expect(find.text('4 B'), findsOneWidget);
+      expect(find.text('Files you send show up here.'), findsNothing);
+    });
+  });
 }

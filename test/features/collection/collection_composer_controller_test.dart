@@ -61,9 +61,13 @@ class _FakeOptimizer implements ImageOptimizerPort {
 
 class _FakeFilePicker implements FilePickerPort {
   PickedFile? next;
+  final imagesOnly = <bool>[];
 
   @override
-  Future<PickedFile?> pickFile() async => next;
+  Future<PickedFile?> pickFile({bool imagesOnly = false}) async {
+    this.imagesOnly.add(imagesOnly);
+    return next;
+  }
 }
 
 class _FakeGallery implements GalleryPort {
@@ -705,6 +709,36 @@ void main() {
       composer.clearFile();
       expect(state().pendingFile, isNull);
     });
+
+    test('a browsed file goes by its mime', () async {
+      filePicker.next = file;
+      await composer.pickFile();
+      expect(filePicker.imagesOnly, [false]);
+      expect(state().takeSubmission('').keepAsFile, isFalse);
+    });
+
+    test('Photo as file picks an image and sends it as a file', () async {
+      filePicker.next = PickedFile(
+        bytes: Uint8List.fromList([1]),
+        mime: 'image/png',
+        name: 'scan.png',
+      );
+      await composer.pickPhotoAsFile();
+      expect(filePicker.imagesOnly, [true]);
+      expect(state().pendingFileAsFile, isTrue);
+      final sent = state().takeSubmission('');
+      expect(sent.file!.name, 'scan.png');
+      expect(sent.keepAsFile, isTrue);
+      expect(state().pendingFileAsFile, isFalse);
+    });
+
+    test('a file picked after Photo as file goes by its mime', () async {
+      filePicker.next = file;
+      await composer.pickPhotoAsFile();
+      composer.clearFile();
+      await composer.pickFile();
+      expect(state().pendingFileAsFile, isFalse);
+    });
   });
 
   group('already in Knit', () {
@@ -737,6 +771,8 @@ void main() {
       await composer.pickRecentFile(a);
       expect(state().pendingFile!.name, 'a.pdf');
       expect(state().pendingFileFrom, 'a');
+      // Stored as a file, so it goes as one again.
+      expect(state().pendingFileAsFile, isTrue);
 
       await composer.pickRecentFile(a);
       expect(state().pendingFile, isNull);

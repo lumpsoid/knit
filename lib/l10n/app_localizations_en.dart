@@ -431,6 +431,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAttachAlreadyInKnit => 'Already in Knit';
 
   @override
+  String get collectionAttachPhotoAsFile => 'Photo as file';
+
+  @override
+  String get collectionAttachPhotoAsFileSubtitle =>
+      'Sent as a file, not shown as a photo';
+
+  @override
+  String collectionAttachStoredFileIn(String size, String title) {
+    return '$size · in $title';
+  }
+
+  @override
+  String get collectionAttachStoredFilesEmpty => 'Files you send show up here.';
+
+  @override
   String get collectionAttachTitleRecent => 'Recent';
 
   @override

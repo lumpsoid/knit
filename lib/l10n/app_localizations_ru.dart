@@ -438,6 +438,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAttachAlreadyInKnit => 'Уже в Knit';
 
   @override
+  String get collectionAttachPhotoAsFile => 'Фото как файл';
+
+  @override
+  String get collectionAttachPhotoAsFileSubtitle =>
+      'Отправить файлом, а не фотографией';
+
+  @override
+  String collectionAttachStoredFileIn(String size, String title) {
+    return '$size · в «$title»';
+  }
+
+  @override
+  String get collectionAttachStoredFilesEmpty =>
+      'Здесь появятся отправленные файлы.';
+
+  @override
   String get collectionAttachTitleRecent => 'Недавние';
 
   @override

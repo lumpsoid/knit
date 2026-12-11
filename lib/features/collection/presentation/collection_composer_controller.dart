@@ -266,6 +266,14 @@ class CollectionComposerController {
     state.stageFile(picked);
   }
 
+  /// File's "Photo as file": pick an image through the file picker (so its
+  /// name is kept) and stage it to go as a file card, not an image card.
+  Future<void> pickPhotoAsFile() async {
+    final picked = await _filePicker.pickFile(imagesOnly: true);
+    if (_disposed || picked == null) return;
+    state.stageFile(picked, asFile: true);
+  }
+
   void clearFile() => state.clearFile();
 
   /// File mode's "Already in Knit": the stored files [RecentFiles] offers.
@@ -285,8 +293,9 @@ class CollectionComposerController {
   }
 
   /// A tap on a stored file: stage a copy of it (its bytes, read back), or
-  /// unstage it when it is the one staged. A file whose bytes this device
-  /// doesn't hold says so.
+  /// unstage it when it is the one staged. It was stored as a file, so it goes
+  /// as one again, a photo too. A file whose bytes this device doesn't hold
+  /// says so.
   Future<void> pickRecentFile(RecentFile file) async {
     if (state.pendingFileFrom == file.attachmentId) {
       state.clearFile();
@@ -305,6 +314,7 @@ class CollectionComposerController {
           name: bytes.name ?? file.name,
         ),
         from: file.attachmentId,
+        asFile: true,
       ),
       (_) => _onMessage(CollectionMessage.fileUnavailable),
     );

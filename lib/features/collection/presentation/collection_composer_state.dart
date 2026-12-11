@@ -66,6 +66,9 @@ class CollectionComposerState extends ChangeNotifier {
   final Set<String> _galleryLoading = {};
   List<RecentFile>? _recentFiles;
   String? _pendingFileFrom;
+
+  /// [_pendingFile] goes as a file card, not by its mime.
+  bool _pendingFileAsFile = false;
   String? _loadingRecentFile;
 
   /// The picked images, in pick order, shown as thumbnails above the input
@@ -172,6 +175,9 @@ class CollectionComposerState extends ChangeNotifier {
   /// The stored attachment [pendingFile] was taken from, if it was.
   String? get pendingFileFrom => _pendingFileFrom;
 
+  /// Whether [pendingFile] goes as a file card even when it is a photo.
+  bool get pendingFileAsFile => _pendingFileAsFile;
+
   /// The stored file whose bytes are being read.
   String? get loadingRecentFile => _loadingRecentFile;
 
@@ -202,15 +208,23 @@ class CollectionComposerState extends ChangeNotifier {
         (_optimizeImages ? i.optimized : null) ?? i.original,
     ];
     final file = images.isEmpty ? _pendingFile : null;
+    final keepAsFile = file != null && _pendingFileAsFile;
     final audio = images.isEmpty && file == null ? _pendingAudio : null;
     if (images.isNotEmpty) _dropImages();
     if (file != null) {
       _pendingFile = null;
       _pendingFileFrom = null;
+      _pendingFileAsFile = false;
     }
     if (audio != null) _pendingAudio = null;
     notifyListeners();
-    return ComposerSubmitted(text, images: images, file: file, audio: audio);
+    return ComposerSubmitted(
+      text,
+      images: images,
+      file: file,
+      keepAsFile: keepAsFile,
+      audio: audio,
+    );
   }
 
   /// The attach sheet opens: on the mode of what is already staged, so it
@@ -235,6 +249,7 @@ class CollectionComposerState extends ChangeNotifier {
     _dropImages();
     _pendingFile = null;
     _pendingFileFrom = null;
+    _pendingFileAsFile = false;
     _pendingAudio = null;
     _connection = null;
     notifyListeners();
@@ -361,16 +376,19 @@ class CollectionComposerState extends ChangeNotifier {
     }
   }
 
-  /// Stage [file]; [from] names the stored attachment it was taken from.
-  void stageFile(PickedFile file, {String? from}) {
+  /// Stage [file]; [from] names the stored attachment it was taken from, and
+  /// [asFile] sends it as a file card whatever its mime (§4.2 "Photo as file").
+  void stageFile(PickedFile file, {String? from, bool asFile = false}) {
     _pendingFile = file;
     _pendingFileFrom = from;
+    _pendingFileAsFile = asFile;
     notifyListeners();
   }
 
   void clearFile() {
     _pendingFile = null;
     _pendingFileFrom = null;
+    _pendingFileAsFile = false;
     notifyListeners();
   }
 

@@ -187,6 +187,16 @@
   "collectionAttachTitleFiles": "Files",
   "collectionAttachFileUnavailable": "That file isn't on this device.",
   "collectionAttachAlreadyInKnit": "Already in Knit",
+  "collectionAttachPhotoAsFile": "Photo as file",
+  "collectionAttachPhotoAsFileSubtitle": "Sent as a file, not shown as a photo",
+  "collectionAttachStoredFileIn": "{size} · in {title}",
+  "@collectionAttachStoredFileIn": {
+    "placeholders": {
+      "size": { "type": "String" },
+      "title": { "type": "String" }
+    }
+  },
+  "collectionAttachStoredFilesEmpty": "Files you send show up here.",
   "collectionAttachTitleRecent": "Recent",
   "collectionAttachAllPhotos": "All photos…",
   "collectionAttachLimitedBanner": "You let Knit see only some photos.",

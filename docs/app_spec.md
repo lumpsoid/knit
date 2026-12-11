@@ -223,11 +223,14 @@ deleted. Archiving takes it off the home timeline without losing anything.
     allowed photos under a "Manage" banner; without access, or on a platform without a
     photo library, the body is two tiles, Camera and "Choose from gallery" (the system
     picker), and an "Allow access" button.
-  - **File:** "Browse device" (the system file picker), then **Already in Knit**: the
-    files stored on this device, newest first, the same content listed once, up to 20.
-    Picking one sends a copy of it (a file whose bytes this device doesn't hold says so).
-    The picked file is the selection; like any picked file it is judged by its mime, so a photo still makes an
-    image card (the gallery pick keeps the original bytes anyway).
+  - **File:** "Browse device" (the system file picker), "Photo as file" (the system
+    picker for images: the photo is sent as a file card, its name kept, no image grid),
+    then **Already in Knit**: the files stored on this device, newest first, the same
+    content listed once, up to 20, each with its size and the collection it was sent in
+    ("Files you send show up here." while there are none). Picking one sends a copy of it
+    as a file card again (a file whose bytes this device doesn't hold says so). The picked
+    file is the selection. A file from "Browse device" is judged by its mime, so a photo
+    there makes an image card and an audio file an audio card.
   - **Audio:** a big record button with a timer and a live waveform; while recording it
     turns into stop, with pause/resume beside it, and the mode row is locked. Stopping
     gives a clip preview (play, duration, discard) as the selection. Dismissing the sheet

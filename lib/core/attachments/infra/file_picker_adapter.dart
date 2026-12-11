@@ -15,8 +15,10 @@ class FilePickerAdapter implements FilePickerPort {
   const FilePickerAdapter();
 
   @override
-  Future<PickedFile?> pickFile() async {
-    final result = await FilePicker.pickFiles();
+  Future<PickedFile?> pickFile({bool imagesOnly = false}) async {
+    final result = await FilePicker.pickFiles(
+      type: imagesOnly ? FileType.image : FileType.any,
+    );
     if (result == null || result.files.isEmpty) return null;
     final file = result.files.first;
     final Uint8List bytes;

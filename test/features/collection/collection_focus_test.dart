@@ -85,7 +85,8 @@ class _NoGallery implements GalleryPort {
 
 class _UnusedFilePicker implements FilePickerPort {
   @override
-  Future<PickedFile?> pickFile() => throw UnimplementedError();
+  Future<PickedFile?> pickFile({bool imagesOnly = false}) =>
+      throw UnimplementedError();
 }
 
 class _UnusedShare implements CardShareRepository {

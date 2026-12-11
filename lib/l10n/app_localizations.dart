@@ -806,6 +806,30 @@ abstract class AppLocalizations {
   /// **'Already in Knit'**
   String get collectionAttachAlreadyInKnit;
 
+  /// No description provided for @collectionAttachPhotoAsFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo as file'**
+  String get collectionAttachPhotoAsFile;
+
+  /// No description provided for @collectionAttachPhotoAsFileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent as a file, not shown as a photo'**
+  String get collectionAttachPhotoAsFileSubtitle;
+
+  /// No description provided for @collectionAttachStoredFileIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} · in {title}'**
+  String collectionAttachStoredFileIn(String size, String title);
+
+  /// No description provided for @collectionAttachStoredFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Files you send show up here.'**
+  String get collectionAttachStoredFilesEmpty;
+
   /// No description provided for @collectionAttachTitleRecent.
   ///
   /// In en, this message translates to:

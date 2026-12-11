@@ -357,6 +357,7 @@ class _CollectionPageState extends State<CollectionPage> {
         ),
         AttachMode.file => AttachFileOptions(
           onBrowse: () => unawaited(input.pickFile()),
+          onPhotoAsFile: () => unawaited(input.pickPhotoAsFile()),
           storedFiles: composer.recentFiles == null
               ? null
               : [
@@ -364,6 +365,7 @@ class _CollectionPageState extends State<CollectionPage> {
                     StoredFileRow(
                       name: f.name,
                       size: f.size,
+                      collectionTitle: f.collectionTitle,
                       selected: composer.pendingFileFrom == f.attachmentId,
                       loading: composer.loadingRecentFile == f.attachmentId,
                     ),

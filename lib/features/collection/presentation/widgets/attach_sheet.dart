@@ -460,6 +460,7 @@ class StoredFileRow {
   const StoredFileRow({
     required this.name,
     required this.size,
+    this.collectionTitle,
     this.selected = false,
     this.loading = false,
   });
@@ -468,22 +469,28 @@ class StoredFileRow {
 
   /// Bytes, shown as a size.
   final int size;
+
+  /// The collection it was sent in, when one still holds it.
+  final String? collectionTitle;
   final bool selected;
   final bool loading;
 }
 
-/// File's body: "Browse device" opens the system file picker, and "Already in
-/// Knit" lists files stored here before ([storedFiles]; null while they load),
-/// a tap on one picking it again ([onPickStored]).
+/// File's body: "Browse device" opens the system file picker, "Photo as file"
+/// picks a photo to send as a file card, and "Already in Knit" lists files
+/// stored here before ([storedFiles]; null while they load, a hint while there
+/// are none), a tap on one picking it again ([onPickStored]).
 class AttachFileOptions extends StatelessWidget {
   const AttachFileOptions({
     super.key,
     required this.onBrowse,
+    required this.onPhotoAsFile,
     this.storedFiles = const [],
     this.onPickStored,
   });
 
   final VoidCallback onBrowse;
+  final VoidCallback onPhotoAsFile;
   final List<StoredFileRow>? storedFiles;
   final ValueChanged<int>? onPickStored;
 
@@ -504,21 +511,41 @@ class AttachFileOptions extends StatelessWidget {
           subtitle: Text(l10n.collectionAttachBrowseDeviceSubtitle),
           onTap: onBrowse,
         ),
+        ListTile(
+          leading: CircleAvatar(
+            backgroundColor: theme.colorScheme.secondaryContainer,
+            foregroundColor: theme.colorScheme.onSecondaryContainer,
+            child: const Icon(Icons.image_outlined),
+          ),
+          title: Text(l10n.collectionAttachPhotoAsFile),
+          subtitle: Text(l10n.collectionAttachPhotoAsFileSubtitle),
+          onTap: onPhotoAsFile,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            l10n.collectionAttachAlreadyInKnit,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
         if (stored == null)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (stored.isNotEmpty) ...[
+        else if (stored.isEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Text(
-              l10n.collectionAttachAlreadyInKnit,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
+              l10n.collectionAttachStoredFilesEmpty,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
+          )
+        else ...[
           for (var i = 0; i < stored.length; i++)
             ListTile(
               selected: stored[i].selected,
@@ -528,7 +555,17 @@ class AttachFileOptions extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: Text(formatByteSize(stored[i].size)),
+              subtitle: Text(
+                switch (stored[i].collectionTitle) {
+                  final title? => l10n.collectionAttachStoredFileIn(
+                    formatByteSize(stored[i].size),
+                    title.trim().isEmpty ? l10n.labelUntitled : title.trim(),
+                  ),
+                  null => formatByteSize(stored[i].size),
+                },
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: stored[i].loading
                   ? const SizedBox.square(
                       dimension: 20,

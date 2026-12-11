@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// A file already stored in Knit (§4.2), offered again by the attach sheet's
-/// File mode: its attachment, what the row shows, and its content hash.
+/// File mode: its attachment, what the row shows (name, size, the collection
+/// it was sent in), and its content hash.
 @immutable
 class RecentFile {
   const RecentFile({
@@ -10,6 +11,7 @@ class RecentFile {
     required this.size,
     required this.contentHash,
     required this.storedAt,
+    this.collectionTitle,
   });
 
   final String attachmentId;
@@ -19,6 +21,9 @@ class RecentFile {
 
   /// When it was stored, in ms since the epoch.
   final int storedAt;
+
+  /// The live collection a live card holding it sits in; null when none does.
+  final String? collectionTitle;
 }
 
 /// The "Already in Knit" list (§4.2): newest first, one row per file content
