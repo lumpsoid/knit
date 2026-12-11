@@ -403,6 +403,7 @@ class _CollectionPageState extends State<CollectionPage> {
         pickNumberOf: composer.galleryPickNumber,
         isLoading: composer.isLoadingGalleryPhoto,
         thumbnail: input.galleryThumbnail,
+        readThumbnail: input.readGalleryThumbnail,
         onToggle: (id) => unawaited(input.toggleGalleryPhoto(id)),
         onCamera: camera,
         onBrowse: browse,

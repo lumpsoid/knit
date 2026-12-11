@@ -332,6 +332,7 @@ class CollectionComposerState extends ChangeNotifier {
   }
 
   void setGalleryAccess(GalleryAccess access) {
+    if (access == _galleryAccess) return;
     _galleryAccess = access;
     if (!access.canList) {
       _gallery = const [];
@@ -340,10 +341,23 @@ class CollectionComposerState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Start the photo list over (access changed, or the sheet reopened).
-  void resetGallery() {
-    _gallery = const [];
-    _galleryHasMore = true;
+  /// The library's first page, listed again (the sheet reopened, Gallery came
+  /// back, access changed). A list that already starts with [photos] stays as
+  /// it is, with its later pages, so the grid doesn't redraw; any other is
+  /// replaced in one go, never emptied first.
+  void showGalleryFirstPage(
+    List<GalleryPhoto> photos, {
+    required int pageSize,
+  }) {
+    final unchanged =
+        photos.isNotEmpty &&
+        _gallery.length >= photos.length &&
+        Iterable<int>.generate(
+          photos.length,
+        ).every((i) => _gallery[i].id == photos[i].id);
+    if (unchanged) return;
+    _gallery = photos;
+    _galleryHasMore = photos.length >= pageSize;
     notifyListeners();
   }
 

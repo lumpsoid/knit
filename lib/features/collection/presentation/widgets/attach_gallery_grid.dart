@@ -10,7 +10,9 @@ import 'package:knit/l10n/app_localizations.dart';
 /// leads, with "Manage".
 ///
 /// Takes primitives (widgets.md §1): photo ids, and functions for what each
-/// one shows. Thumbnails come from [thumbnail], which caches them.
+/// one shows. Thumbnails come from [thumbnail], which caches them; one already
+/// read ([readThumbnail]) shows on the cell's first frame, so coming back to
+/// Gallery doesn't blank the grid. The scroll offset survives a mode switch.
 class AttachGalleryGrid extends StatelessWidget {
   const AttachGalleryGrid({
     super.key,
@@ -18,6 +20,7 @@ class AttachGalleryGrid extends StatelessWidget {
     required this.pickNumberOf,
     required this.isLoading,
     required this.thumbnail,
+    required this.readThumbnail,
     required this.onToggle,
     required this.onCamera,
     required this.onBrowse,
@@ -30,6 +33,7 @@ class AttachGalleryGrid extends StatelessWidget {
   final int? Function(String id) pickNumberOf;
   final bool Function(String id) isLoading;
   final Future<Uint8List?> Function(String id) thumbnail;
+  final Uint8List? Function(String id) readThumbnail;
   final ValueChanged<String> onToggle;
   final VoidCallback onCamera;
   final VoidCallback onBrowse;
@@ -52,6 +56,7 @@ class AttachGalleryGrid extends StatelessWidget {
         return false;
       },
       child: CustomScrollView(
+        key: const PageStorageKey('attach-gallery-grid'),
         slivers: [
           if (limited)
             SliverToBoxAdapter(
@@ -109,6 +114,7 @@ class AttachGalleryGrid extends StatelessWidget {
                 return _PhotoCell(
                   key: ValueKey(id),
                   thumbnail: thumbnail(id),
+                  thumbnailNow: readThumbnail(id),
                   number: pickNumberOf(id),
                   loading: isLoading(id),
                   onTap: () => onToggle(id),
@@ -126,12 +132,16 @@ class _PhotoCell extends StatelessWidget {
   const _PhotoCell({
     super.key,
     required this.thumbnail,
+    required this.thumbnailNow,
     required this.number,
     required this.loading,
     required this.onTap,
   });
 
   final Future<Uint8List?> thumbnail;
+
+  /// The thumbnail when it has been read already.
+  final Uint8List? thumbnailNow;
 
   /// Place in the pick order; null ⇒ not picked.
   final int? number;
@@ -160,6 +170,7 @@ class _PhotoCell extends StatelessWidget {
                   borderRadius: BorderRadius.circular(picked ? 8 : 0),
                   child: FutureBuilder<Uint8List?>(
                     future: thumbnail,
+                    initialData: thumbnailNow,
                     builder: (context, snapshot) {
                       final bytes = snapshot.data;
                       if (bytes == null) return const SizedBox.expand();

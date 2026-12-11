@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_gallery_grid.dart';
@@ -174,13 +178,15 @@ void main() {
       required List<String> tapped,
       Map<String, int> picked = const {},
       bool limited = false,
+      Map<String, Uint8List> read = const {},
     }) => SizedBox(
       height: 500,
       child: AttachGalleryGrid(
         photoIds: const ['a', 'b', 'c'],
         pickNumberOf: (id) => picked[id],
         isLoading: (_) => false,
-        thumbnail: (_) async => null,
+        thumbnail: (id) => Completer<Uint8List?>().future, // never lands
+        readThumbnail: (id) => read[id],
         onToggle: tapped.add,
         onCamera: () => tapped.add('camera'),
         onBrowse: () => tapped.add('browse'),
@@ -189,6 +195,16 @@ void main() {
         onManage: () => tapped.add('manage'),
       ),
     );
+
+    testWidgets('a thumbnail read before shows on the first frame', (
+      tester,
+    ) async {
+      final png = Uint8List.fromList(
+        img.encodePng(img.Image(width: 4, height: 4)),
+      );
+      await tester.pumpWidget(host(grid(tapped: [], read: {'b': png})));
+      expect(find.byType(Image), findsOneWidget);
+    });
 
     testWidgets('camera first, photos, then All photos', (tester) async {
       final tapped = <String>[];

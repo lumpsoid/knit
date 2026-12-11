@@ -693,9 +693,45 @@ void main() {
       expect(gallery.settingsOpened, 1);
     });
 
-    test('thumbnails are read once', () {
+    test('thumbnails are read once', () async {
       final a = composer.galleryThumbnail('a');
       expect(composer.galleryThumbnail('a'), same(a));
+      expect(composer.readGalleryThumbnail('a'), isNull, reason: 'reading');
+      await a;
+      expect(composer.readGalleryThumbnail('a'), await a);
+    });
+
+    test('back on Gallery, an unchanged library keeps its list', () async {
+      final size = CollectionComposerController.galleryPageSize;
+      gallery.ids = [for (var i = 0; i < size + 5; i++) 'p$i'];
+      composer.openAttach();
+      await settle();
+      await composer.loadMoreGallery();
+      final listed = state().galleryPhotos;
+      var notified = 0;
+      state().addListener(() => notified++);
+
+      composer.setAttachMode(AttachMode.file);
+      await settle();
+      notified = 0;
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().galleryPhotos, same(listed), reason: 'never emptied');
+      await settle();
+      expect(state().galleryPhotos, same(listed));
+      expect(notified, 1, reason: 'the mode change alone');
+    });
+
+    test('back on Gallery, a new photo relists from the top', () async {
+      gallery.ids = ['a', 'b'];
+      composer.openAttach();
+      await settle();
+      composer.setAttachMode(AttachMode.file);
+      await settle();
+      gallery.ids = ['new', 'a', 'b'];
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().galleryPhotos.map((p) => p.id), ['a', 'b']);
+      await settle();
+      expect(state().galleryPhotos.map((p) => p.id), ['new', 'a', 'b']);
     });
   });
 

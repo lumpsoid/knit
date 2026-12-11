@@ -314,7 +314,7 @@ the `lib/sync/` core below.
   locks the row (`attachModeLocked`), and dismissing mid-recording cancels it.
   Gallery is `AttachGalleryGrid`: the library's recent photos (images only,
   60 a page) behind the `GalleryPort` (`PhotoManagerGallery` on Android/iOS,
-  `NoGallery` on desktop), asked for on every open. A tap reads the original
+  `NoGallery` on desktop), asked for on every open and every return to Gallery; the list is relisted without emptying (`showGalleryFirstPage` keeps an unchanged one) and cells start from `readGalleryThumbnail`. A tap reads the original
   into a `StagedImage.galleryId`, numbered by its place among the staged
   photos. Without access it is `AttachGalleryTiles` (Camera + system picker,
   "Allow access" once denied). File `AttachFileOptions`: Browse device, then "Already in Knit" through the
