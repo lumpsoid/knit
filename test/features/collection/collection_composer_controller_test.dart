@@ -61,9 +61,13 @@ class _FakeOptimizer implements ImageOptimizerPort {
 
 class _FakeFilePicker implements FilePickerPort {
   PickedFile? next;
+  final imagesOnly = <bool>[];
 
   @override
-  Future<PickedFile?> pickFile() async => next;
+  Future<PickedFile?> pickFile({bool imagesOnly = false}) async {
+    this.imagesOnly.add(imagesOnly);
+    return next;
+  }
 }
 
 class _FakeGallery implements GalleryPort {
@@ -689,9 +693,45 @@ void main() {
       expect(gallery.settingsOpened, 1);
     });
 
-    test('thumbnails are read once', () {
+    test('thumbnails are read once', () async {
       final a = composer.galleryThumbnail('a');
       expect(composer.galleryThumbnail('a'), same(a));
+      expect(composer.readGalleryThumbnail('a'), isNull, reason: 'reading');
+      await a;
+      expect(composer.readGalleryThumbnail('a'), await a);
+    });
+
+    test('back on Gallery, an unchanged library keeps its list', () async {
+      final size = CollectionComposerController.galleryPageSize;
+      gallery.ids = [for (var i = 0; i < size + 5; i++) 'p$i'];
+      composer.openAttach();
+      await settle();
+      await composer.loadMoreGallery();
+      final listed = state().galleryPhotos;
+      var notified = 0;
+      state().addListener(() => notified++);
+
+      composer.setAttachMode(AttachMode.file);
+      await settle();
+      notified = 0;
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().galleryPhotos, same(listed), reason: 'never emptied');
+      await settle();
+      expect(state().galleryPhotos, same(listed));
+      expect(notified, 1, reason: 'the mode change alone');
+    });
+
+    test('back on Gallery, a new photo relists from the top', () async {
+      gallery.ids = ['a', 'b'];
+      composer.openAttach();
+      await settle();
+      composer.setAttachMode(AttachMode.file);
+      await settle();
+      gallery.ids = ['new', 'a', 'b'];
+      composer.setAttachMode(AttachMode.gallery);
+      expect(state().galleryPhotos.map((p) => p.id), ['a', 'b']);
+      await settle();
+      expect(state().galleryPhotos.map((p) => p.id), ['new', 'a', 'b']);
     });
   });
 
@@ -705,6 +745,47 @@ void main() {
       composer.clearFile();
       expect(state().pendingFile, isNull);
     });
+
+    test('a browsed file goes by its mime', () async {
+      filePicker.next = file;
+      await composer.pickFile();
+      expect(filePicker.imagesOnly, [false]);
+      expect(state().takeSubmission('').keepAsFile, isFalse);
+    });
+
+    test('Photo as file picks an image and sends it as a file', () async {
+      filePicker.next = PickedFile(
+        bytes: Uint8List.fromList([1]),
+        mime: 'image/png',
+        name: 'scan.png',
+      );
+      await composer.pickPhotoAsFile();
+      expect(filePicker.imagesOnly, [true]);
+      expect(state().pendingFileAsFile, isTrue);
+      final sent = state().takeSubmission('');
+      expect(sent.file!.name, 'scan.png');
+      expect(sent.keepAsFile, isTrue);
+      expect(state().pendingFileAsFile, isFalse);
+    });
+
+    test('a file picked after Photo as file goes by its mime', () async {
+      filePicker.next = file;
+      await composer.pickPhotoAsFile();
+      composer.clearFile();
+      await composer.pickFile();
+      expect(state().pendingFileAsFile, isFalse);
+    });
+  });
+
+  test('discarding the attach selection drops it in any mode', () async {
+    filePicker.next = file;
+    composer.setAttachMode(AttachMode.file);
+    await composer.pickFile();
+    expect(state().hasAttachSelection, isTrue);
+    composer.discardAttachSelection();
+    expect(state().pendingFile, isNull);
+    expect(state().hasAttachSelection, isFalse);
+    expect(state().attachMode, AttachMode.file);
   });
 
   group('already in Knit', () {
@@ -737,6 +818,8 @@ void main() {
       await composer.pickRecentFile(a);
       expect(state().pendingFile!.name, 'a.pdf');
       expect(state().pendingFileFrom, 'a');
+      // Stored as a file, so it goes as one again.
+      expect(state().pendingFileAsFile, isTrue);
 
       await composer.pickRecentFile(a);
       expect(state().pendingFile, isNull);

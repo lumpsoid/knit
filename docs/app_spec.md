@@ -214,6 +214,14 @@ deleted. Archiving takes it off the home timeline without losing anything.
   bar**: the mode's options (photos: *Optimize size*), a caption field, and a send button
   (with the photo count). Text typed in the composer moves into the caption and back when
   the sheet is dismissed; one send makes one card, exactly as the composer's send would.
+  Focusing the caption (or a Connection's label) turns the sheet into a **full page**,
+  in one quick motion: its top rises into the status bar (painted in the sheet's colour,
+  icons to match), the corners square off, and the handle gives way to a back arrow
+  beside the mode's title. Its body stays above the keyboard, so the keyboard never
+  squeezes the grid. Back from the page with a selection asks
+  **Discard selection?**: Discard drops the selection, closes the sheet and leaves the
+  composer focused with the typed text; Cancel stays on the page. Dismissing the
+  collapsed sheet keeps the selection staged in the composer, as before.
   Switching mode drops the selection. An imported (read-only) collection has no composer,
   so no "+".
   - **Gallery:** a camera tile, then the device's recent photos in a three-column grid,
@@ -223,11 +231,14 @@ deleted. Archiving takes it off the home timeline without losing anything.
     allowed photos under a "Manage" banner; without access, or on a platform without a
     photo library, the body is two tiles, Camera and "Choose from gallery" (the system
     picker), and an "Allow access" button.
-  - **File:** "Browse device" (the system file picker), then **Already in Knit**: the
-    files stored on this device, newest first, the same content listed once, up to 20.
-    Picking one sends a copy of it (a file whose bytes this device doesn't hold says so).
-    The picked file is the selection; like any picked file it is judged by its mime, so a photo still makes an
-    image card (the gallery pick keeps the original bytes anyway).
+  - **File:** "Browse device" (the system file picker), "Photo as file" (the system
+    picker for images: the photo is sent as a file card, its name kept, no image grid),
+    then **Already in Knit**: the files stored on this device, newest first, the same
+    content listed once, up to 20, each with its size and the collection it was sent in
+    ("Files you send show up here." while there are none). Picking one sends a copy of it
+    as a file card again (a file whose bytes this device doesn't hold says so). The picked
+    file is the selection. A file from "Browse device" is judged by its mime, so a photo
+    there makes an image card and an audio file an audio card.
   - **Audio:** a big record button with a timer and a live waveform; while recording it
     turns into stop, with pause/resume beside it, and the mode row is locked. Stopping
     gives a clip preview (play, duration, discard) as the selection. Dismissing the sheet
@@ -259,9 +270,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   as they are. The choice carries over to the next photo on that page; it is device-local
   UI, never synced.
 - **Several images on one card:** the attach sheet's Gallery selects several photos at once,
-  and the camera adds one more to those selected. They show numbered in the grid, and the caption
-  bar's thumbnail row shows every selected photo (camera shots and system-picker picks
-  too), each with its own ✕; one send makes **one image card** holding them all in pick order. Card Edit
+  and the camera adds one more to those selected. They show numbered in the grid; the caption
+  bar shows pills ("Optimize size", "N photos · one card") and the size line, plus a thumbnail
+  with a ✕ only for the photos the grid can't show (camera shots and system-picker picks).
+  The composer under the sheet still shows every staged photo. One send makes **one image
+  card** holding them all in pick order. Card Edit
   adds more photos to an image card and removes any one of them (§4.3). The bubble lays them
   out as a grid (one wide, two side by side, three as one big and two small, four or more as
   a 2×2 grid with a "+N" on the last tile); a tap opens the full-screen viewer on that image.
@@ -408,6 +421,12 @@ link to (never its own collection); a tap links to that collection. Targets the 
 links to — collections, cards, Recent chips — show a ✓ ("Linked"); tapping one again removes
 that link (the same signed delete as Card Edit's). The "+" Connection block has no source
 card yet, so it shows no ✓.
+
+A **search field** tops the collections level ("Search collections and cards"). Typing
+lists, in place of the level, the collections and then the cards (each with its collection's
+name, at most 30) whose label has a word starting with every typed word, folded like Search
+(§3.2: case, accents). Only targets the picker would offer are listed; the cards are read
+once per picking session, on the first query. Clearing the field shows the level again.
 
 Below the Recent row, a **New collection** row (as in Move's picker) grows into the shared
 title line (§4.1); a title like a collection the picker offers suggests **Link there**

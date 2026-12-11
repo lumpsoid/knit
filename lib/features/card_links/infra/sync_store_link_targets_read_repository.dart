@@ -50,6 +50,30 @@ class SyncStoreLinkTargetsReadRepository implements LinkTargetsReadRepository {
   });
 
   @override
+  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards() =>
+      _read(() async {
+        final store = _graph.store;
+        final live = {
+          for (final col in await store.readAll(EntityType.collection))
+            if (!col.deleted) col.id,
+        };
+        return [
+          for (final card in await store.readAll(EntityType.card))
+            if (!card.deleted &&
+                live.contains(card.content[CardSchema.colCollectionId]))
+              CardInCollection(
+                card: LinkTarget(
+                  kind: ConnectedEntityKind.card,
+                  id: card.id,
+                  label: endpointLabel(card),
+                ),
+                collectionId:
+                    card.content[CardSchema.colCollectionId] as String,
+              ),
+        ];
+      });
+
+  @override
   Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
     String cardId,
   ) => _read(() async {

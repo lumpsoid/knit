@@ -806,6 +806,30 @@ abstract class AppLocalizations {
   /// **'Already in Knit'**
   String get collectionAttachAlreadyInKnit;
 
+  /// No description provided for @collectionAttachPhotoAsFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo as file'**
+  String get collectionAttachPhotoAsFile;
+
+  /// No description provided for @collectionAttachPhotoAsFileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent as a file, not shown as a photo'**
+  String get collectionAttachPhotoAsFileSubtitle;
+
+  /// No description provided for @collectionAttachStoredFileIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} · in {title}'**
+  String collectionAttachStoredFileIn(String size, String title);
+
+  /// No description provided for @collectionAttachStoredFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Files you send show up here.'**
+  String get collectionAttachStoredFilesEmpty;
+
   /// No description provided for @collectionAttachTitleRecent.
   ///
   /// In en, this message translates to:
@@ -871,6 +895,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send it, or discard it and record again.'**
   String get collectionAttachClipHint;
+
+  /// No description provided for @collectionAttachDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard selection?'**
+  String get collectionAttachDiscardTitle;
+
+  /// No description provided for @collectionAttachDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you typed stays in the composer.'**
+  String get collectionAttachDiscardBody;
+
+  /// No description provided for @collectionAttachDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get collectionAttachDiscard;
+
+  /// No description provided for @collectionAttachPhotosOneCard.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo · one card} other{{count} photos · one card}}'**
+  String collectionAttachPhotosOneCard(int count);
 
   /// No description provided for @collectionAddMorePhotos.
   ///
@@ -1183,6 +1231,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link there'**
   String get linkPickerLinkThere;
+
+  /// No description provided for @linkPickerSearchCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get linkPickerSearchCollections;
+
+  /// No description provided for @linkPickerSearchCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get linkPickerSearchCards;
+
+  /// No description provided for @linkPickerNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches'**
+  String get linkPickerNoMatches;
 
   /// No description provided for @collectionLinkSelectedTitle.
   ///

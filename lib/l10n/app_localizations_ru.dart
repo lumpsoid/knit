@@ -438,6 +438,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAttachAlreadyInKnit => 'Уже в Knit';
 
   @override
+  String get collectionAttachPhotoAsFile => 'Фото как файл';
+
+  @override
+  String get collectionAttachPhotoAsFileSubtitle =>
+      'Отправить файлом, а не фотографией';
+
+  @override
+  String collectionAttachStoredFileIn(String size, String title) {
+    return '$size · в «$title»';
+  }
+
+  @override
+  String get collectionAttachStoredFilesEmpty =>
+      'Здесь появятся отправленные файлы.';
+
+  @override
   String get collectionAttachTitleRecent => 'Недавние';
 
   @override
@@ -474,6 +490,27 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get collectionAttachClipHint =>
       'Отправьте или удалите и запишите заново.';
+
+  @override
+  String get collectionAttachDiscardTitle => 'Сбросить выбор?';
+
+  @override
+  String get collectionAttachDiscardBody =>
+      'Набранный текст останется в поле ввода.';
+
+  @override
+  String get collectionAttachDiscard => 'Сбросить';
+
+  @override
+  String collectionAttachPhotosOneCard(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count фото · одна карточка',
+      one: '1 фото · одна карточка',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get collectionAddMorePhotos => 'Добавить ещё фото';
@@ -641,6 +678,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get linkPickerLinkThere => 'Связать с ней';
+
+  @override
+  String get linkPickerSearchCollections => 'Коллекции';
+
+  @override
+  String get linkPickerSearchCards => 'Карточки';
+
+  @override
+  String get linkPickerNoMatches => 'Ничего не найдено';
 
   @override
   String collectionLinkSelectedTitle(int count) {

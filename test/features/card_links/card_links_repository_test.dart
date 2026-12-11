@@ -72,6 +72,21 @@ void main() {
     expect(level.first.label, 'pour-over');
   });
 
+  test('the search reads every live card in a live collection', () async {
+    final col = await newCollection('Recipes');
+    final gone = await newCollection('Gone');
+    final kept = await newCard(col, 'pour-over', 'a0');
+    final deleted = await newCard(col, 'old', 'a1');
+    await collectionWrite.deleteCard(deleted);
+    await newCard(gone, 'orphan', 'a0');
+    await store.delete(EntityType.collection, gone);
+
+    final all = (await targets.loadAllCards()).getOrThrow();
+    expect(all.map((c) => c.card.id), [kept]);
+    expect(all.single.collectionId, col);
+    expect(all.single.card.label, 'pour-over');
+  });
+
   test('addLinks links each card once, skipping linked pairs', () async {
     final col = await newCollection('Espresso');
     final other = await newCollection('Recipes');

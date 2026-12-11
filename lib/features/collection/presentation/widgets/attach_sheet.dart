@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -9,6 +13,11 @@ import 'package:knit/l10n/app_localizations.dart';
 ///
 /// It opens at [_collapsedFraction] of the screen; tapping or dragging the
 /// handle expands it to full height and back.
+///
+/// Focusing the caption ([captionFocus]) turns it into a full page, like a
+/// messenger's: full height with a back bar, the body above the keyboard.
+/// From the page, back with a selection asks to discard it; Discard calls
+/// [onDiscard], which drops the selection and closes the sheet.
 class AttachSheet extends StatefulWidget {
   const AttachSheet({
     super.key,
@@ -18,6 +27,8 @@ class AttachSheet extends StatefulWidget {
     required this.onModeSelected,
     this.locked = false,
     this.captionBar,
+    this.captionFocus,
+    this.onDiscard,
   });
 
   final AttachMode mode;
@@ -31,72 +42,238 @@ class AttachSheet extends StatefulWidget {
   /// The caption + send bar; null ⇒ the mode row shows.
   final Widget? captionBar;
 
+  /// The caption field's focus; gaining it turns the sheet into a page.
+  final FocusNode? captionFocus;
+  final VoidCallback? onDiscard;
+
   static const double _collapsedFraction = 0.62;
 
   @override
   State<AttachSheet> createState() => _AttachSheetState();
 }
 
-class _AttachSheetState extends State<AttachSheet> {
-  bool _expanded = false;
+class _AttachSheetState extends State<AttachSheet>
+    with TickerProviderStateMixin {
+  static const Duration _duration = Duration(milliseconds: 280);
+
+  /// The sheet's top corner radius while it is a sheet (Material 3's).
+  static const double _radius = 28;
+
+  /// Collapsed (0) ↔ expanded under the status bar (1), by the handle.
+  late final AnimationController _expand = AnimationController(
+    vsync: this,
+    duration: _duration,
+  );
+
+  /// Sheet (0) ↔ page (1). One value drives the whole morph: the top rises
+  /// into the status bar, the corners square off, the handle goes and the
+  /// back arrow comes, so it reads as one motion.
+  late final AnimationController _page = AnimationController(
+    vsync: this,
+    duration: _duration,
+  );
+
+  late final Animation<double> _expandT = CurvedAnimation(
+    parent: _expand,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<double> _pageT = CurvedAnimation(
+    parent: _page,
+    curve: Curves.easeOutCubic,
+  );
+
+  bool get _isPage => _page.status != AnimationStatus.dismissed;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.captionFocus?.addListener(_onCaptionFocus);
+  }
+
+  @override
+  void didUpdateWidget(AttachSheet old) {
+    super.didUpdateWidget(old);
+    if (old.captionFocus != widget.captionFocus) {
+      old.captionFocus?.removeListener(_onCaptionFocus);
+      widget.captionFocus?.addListener(_onCaptionFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.captionFocus?.removeListener(_onCaptionFocus);
+    _expand.dispose();
+    _page.dispose();
+    super.dispose();
+  }
+
+  /// The caption was focused: the sheet is a page until it closes.
+  void _onCaptionFocus() {
+    if (!_isPage && (widget.captionFocus?.hasFocus ?? false)) {
+      // Back now asks before leaving (canPop reads it).
+      unawaited(_page.forward());
+      setState(() {});
+    }
+  }
 
   void _setExpanded(bool expanded) {
-    if (expanded != _expanded) setState(() => _expanded = expanded);
+    expanded ? _expand.forward() : _expand.reverse();
   }
+
+  /// Back from the page with a selection: ask before dropping it.
+  Future<void> _confirmDiscard() async {
+    final l10n = AppLocalizations.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.collectionAttachDiscardTitle),
+        content: Text(l10n.collectionAttachDiscardBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.collectionAttachDiscard),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) widget.onDiscard?.call();
+  }
+
+  /// The status bar over the page: clear, its icons readable on the sheet.
+  /// Applies only while the sheet lies under the status bar; the page below
+  /// sets its own again once the sheet leaves it.
+  static SystemUiOverlayStyle _statusBar(Brightness surface) =>
+      (surface == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
-    final full = media.size.height - media.padding.top;
-    final height = _expanded
-        ? full
-        : media.size.height * AttachSheet._collapsedFraction;
+    final screen = media.size.height;
+    // The route takes the top inset out of the sheet's MediaQuery
+    // (useSafeArea: false), so read the window's own: the sheet keeps its
+    // content below the status bar itself.
+    final statusBar = MediaQueryData.fromView(View.of(context)).viewPadding.top;
     final captionBar = widget.captionBar;
-    return Padding(
-      // The caption field brings up the keyboard; the sheet rides above it.
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        height: (height - keyboard).clamp(240.0, full),
-        child: Column(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _setExpanded(!_expanded),
-              onVerticalDragEnd: (details) {
-                final v = details.primaryVelocity ?? 0;
-                if (v < 0) _setExpanded(true);
-                if (v > 0 && _expanded) _setExpanded(false);
-                if (v > 0 && !_expanded) Navigator.of(context).maybePop();
-              },
-              child: const _Handle(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(widget.title, style: theme.textTheme.titleMedium),
+    final title = Text(widget.title, style: theme.textTheme.titleMedium);
+    final body = Column(
+      children: [
+        Expanded(child: widget.body),
+        const Divider(height: 1),
+        SafeArea(
+          top: false,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child:
+                captionBar ??
+                AttachModeRow(
+                  selected: widget.mode,
+                  locked: widget.locked,
+                  onSelected: widget.onModeSelected,
+                ),
+          ),
+        ),
+      ],
+    );
+    return PopScope(
+      canPop: !_isPage || captionBar == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmDiscard());
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _statusBar(theme.brightness),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_expandT, _pageT]),
+          child: body,
+          builder: (context, body) {
+            final e = _expandT.value;
+            final p = _pageT.value;
+            // Collapsed → under the status bar → the whole screen.
+            final sheet = lerpDouble(
+              screen * AttachSheet._collapsedFraction,
+              screen - statusBar,
+              e,
+            )!;
+            final height = lerpDouble(sheet, screen, p)!;
+            final radius = Radius.circular(_radius * (1 - p));
+            return Padding(
+              // The caption field brings up the keyboard; the sheet rides
+              // above it.
+              padding: EdgeInsets.only(bottom: keyboard),
+              child: SizedBox(
+                height: (height - keyboard).clamp(240.0, screen),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.vertical(top: radius),
+                  ),
+                  child: Column(
+                    children: [
+                      // The status bar's band, in the sheet's colour.
+                      SizedBox(height: statusBar * p),
+                      if (p < 1)
+                        ClipRect(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            heightFactor: 1 - p,
+                            child: Opacity(
+                              opacity: 1 - p,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _setExpanded(!_expand.isCompleted),
+                                onVerticalDragEnd: (details) {
+                                  final v = details.primaryVelocity ?? 0;
+                                  final expanded = _expand.isCompleted;
+                                  if (v < 0) _setExpanded(true);
+                                  if (v > 0 && expanded) _setExpanded(false);
+                                  if (v > 0 && !expanded) {
+                                    Navigator.of(context).maybePop();
+                                  }
+                                },
+                                child: const _Handle(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        height: 40 + 8 * p,
+                        child: Row(
+                          children: [
+                            // The back arrow slides in ahead of the title.
+                            if (p > 0)
+                              ClipRect(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  widthFactor: p,
+                                  child: Opacity(
+                                    opacity: p,
+                                    child: const Padding(
+                                      padding: EdgeInsets.only(left: 4),
+                                      child: BackButton(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            SizedBox(width: 20 - 12 * p),
+                            Expanded(child: title),
+                          ],
+                        ),
+                      ),
+                      Expanded(child: body!),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            Expanded(child: widget.body),
-            const Divider(height: 1),
-            SafeArea(
-              top: false,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child:
-                    captionBar ??
-                    AttachModeRow(
-                      selected: widget.mode,
-                      locked: widget.locked,
-                      onSelected: widget.onModeSelected,
-                    ),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -262,12 +439,14 @@ class AttachCaptionBar extends StatelessWidget {
     required this.preview,
     required this.captionController,
     required this.onSend,
+    this.captionFocus,
     this.count = 0,
     this.busy = false,
     this.hint,
   });
 
   final Widget preview;
+  final FocusNode? captionFocus;
 
   /// The caption field's hint; null ⇒ "Add a caption…".
   final String? hint;
@@ -295,6 +474,7 @@ class AttachCaptionBar extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: captionController,
+                  focusNode: captionFocus,
                   minLines: 1,
                   maxLines: 4,
                   keyboardType: TextInputType.multiline,
@@ -460,6 +640,7 @@ class StoredFileRow {
   const StoredFileRow({
     required this.name,
     required this.size,
+    this.collectionTitle,
     this.selected = false,
     this.loading = false,
   });
@@ -468,22 +649,28 @@ class StoredFileRow {
 
   /// Bytes, shown as a size.
   final int size;
+
+  /// The collection it was sent in, when one still holds it.
+  final String? collectionTitle;
   final bool selected;
   final bool loading;
 }
 
-/// File's body: "Browse device" opens the system file picker, and "Already in
-/// Knit" lists files stored here before ([storedFiles]; null while they load),
-/// a tap on one picking it again ([onPickStored]).
+/// File's body: "Browse device" opens the system file picker, "Photo as file"
+/// picks a photo to send as a file card, and "Already in Knit" lists files
+/// stored here before ([storedFiles]; null while they load, a hint while there
+/// are none), a tap on one picking it again ([onPickStored]).
 class AttachFileOptions extends StatelessWidget {
   const AttachFileOptions({
     super.key,
     required this.onBrowse,
+    required this.onPhotoAsFile,
     this.storedFiles = const [],
     this.onPickStored,
   });
 
   final VoidCallback onBrowse;
+  final VoidCallback onPhotoAsFile;
   final List<StoredFileRow>? storedFiles;
   final ValueChanged<int>? onPickStored;
 
@@ -504,21 +691,41 @@ class AttachFileOptions extends StatelessWidget {
           subtitle: Text(l10n.collectionAttachBrowseDeviceSubtitle),
           onTap: onBrowse,
         ),
+        ListTile(
+          leading: CircleAvatar(
+            backgroundColor: theme.colorScheme.secondaryContainer,
+            foregroundColor: theme.colorScheme.onSecondaryContainer,
+            child: const Icon(Icons.image_outlined),
+          ),
+          title: Text(l10n.collectionAttachPhotoAsFile),
+          subtitle: Text(l10n.collectionAttachPhotoAsFileSubtitle),
+          onTap: onPhotoAsFile,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            l10n.collectionAttachAlreadyInKnit,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
         if (stored == null)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (stored.isNotEmpty) ...[
+        else if (stored.isEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Text(
-              l10n.collectionAttachAlreadyInKnit,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
+              l10n.collectionAttachStoredFilesEmpty,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
+          )
+        else ...[
           for (var i = 0; i < stored.length; i++)
             ListTile(
               selected: stored[i].selected,
@@ -528,7 +735,17 @@ class AttachFileOptions extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: Text(formatByteSize(stored[i].size)),
+              subtitle: Text(
+                switch (stored[i].collectionTitle) {
+                  final title? => l10n.collectionAttachStoredFileIn(
+                    formatByteSize(stored[i].size),
+                    title.trim().isEmpty ? l10n.labelUntitled : title.trim(),
+                  ),
+                  null => formatByteSize(stored[i].size),
+                },
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: stored[i].loading
                   ? const SizedBox.square(
                       dimension: 20,

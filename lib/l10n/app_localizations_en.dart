@@ -431,6 +431,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAttachAlreadyInKnit => 'Already in Knit';
 
   @override
+  String get collectionAttachPhotoAsFile => 'Photo as file';
+
+  @override
+  String get collectionAttachPhotoAsFileSubtitle =>
+      'Sent as a file, not shown as a photo';
+
+  @override
+  String collectionAttachStoredFileIn(String size, String title) {
+    return '$size · in $title';
+  }
+
+  @override
+  String get collectionAttachStoredFilesEmpty => 'Files you send show up here.';
+
+  @override
   String get collectionAttachTitleRecent => 'Recent';
 
   @override
@@ -467,6 +482,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionAttachClipHint =>
       'Send it, or discard it and record again.';
+
+  @override
+  String get collectionAttachDiscardTitle => 'Discard selection?';
+
+  @override
+  String get collectionAttachDiscardBody =>
+      'What you typed stays in the composer.';
+
+  @override
+  String get collectionAttachDiscard => 'Discard';
+
+  @override
+  String collectionAttachPhotosOneCard(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos · one card',
+      one: '1 photo · one card',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get collectionAddMorePhotos => 'Add more photos';
@@ -633,6 +669,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkPickerLinkThere => 'Link there';
+
+  @override
+  String get linkPickerSearchCollections => 'Collections';
+
+  @override
+  String get linkPickerSearchCards => 'Cards';
+
+  @override
+  String get linkPickerNoMatches => 'Nothing matches';
 
   @override
   String collectionLinkSelectedTitle(int count) {

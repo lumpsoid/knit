@@ -118,4 +118,51 @@ void main() {
     await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
     expect(added, 1);
   });
+
+  group('AttachPhotosBar', () {
+    Future<void> pumpBar(WidgetTester tester, AttachPhotosBar bar) =>
+        tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: bar),
+          ),
+        );
+
+    testWidgets('grid picks show as pills, no thumbnails', (tester) async {
+      await pumpBar(
+        tester,
+        AttachPhotosBar(
+          count: 2,
+          unseen: const [],
+          size: bytes.length,
+          onRemove: (_) {},
+          onOptimizeChanged: (_) {},
+        ),
+      );
+      expect(find.byType(Image), findsNothing);
+      expect(find.text('2 photos · one card'), findsOneWidget);
+      expect(find.text('Optimize size'), findsOneWidget);
+      expect(find.text(size), findsOneWidget);
+    });
+
+    testWidgets('a camera shot shows its thumbnail with a ✕', (tester) async {
+      int? removed;
+      await pumpBar(
+        tester,
+        AttachPhotosBar(
+          count: 3,
+          unseen: [PendingImageThumb(bytes: bytes)],
+          size: bytes.length,
+          onRemove: (index) => removed = index,
+        ),
+      );
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('3 photos · one card'), findsOneWidget);
+      // No format to optimize ⇒ no chip.
+      expect(find.text('Optimize size'), findsNothing);
+      await tester.tap(find.byIcon(Icons.close));
+      expect(removed, 0);
+    });
+  });
 }

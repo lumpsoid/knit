@@ -7,6 +7,7 @@ class CollectionComposer extends StatelessWidget {
   const CollectionComposer({
     super.key,
     required this.controller,
+    this.focusNode,
     this.autofocus = false,
     required this.pendingImages,
     this.pendingImagesSize = 0,
@@ -26,6 +27,7 @@ class CollectionComposer extends StatelessWidget {
     required this.onClearAudio,
   });
   final TextEditingController controller;
+  final FocusNode? focusNode;
 
   /// Focus the text field (keyboard up) as soon as the composer shows.
   final bool autofocus;
@@ -102,6 +104,7 @@ class CollectionComposer extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     controller: controller,
+                    focusNode: focusNode,
                     autofocus: autofocus,
                     minLines: 1,
                     maxLines: 5,

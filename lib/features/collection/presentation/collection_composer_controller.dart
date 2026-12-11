@@ -100,10 +100,15 @@ class CollectionComposerController {
   static const int _thumbnailCap = 300;
 
   final LinkedHashMap<String, Future<Uint8List?>> _thumbnails = LinkedHashMap();
+
+  /// The [_thumbnails] already read, so a cell drawn again shows its photo on
+  /// its first frame.
+  final Map<String, Uint8List> _thumbnailBytes = {};
   bool _loadingGalleryPage = false;
 
   /// Ask for library access (the system asks once) and list the first page
-  /// of recent photos. Asked on every open: access may have changed since.
+  /// of recent photos. Asked on every open and every return to Gallery:
+  /// access, or the library, may have changed since.
   Future<void> _showGallery() async {
     GalleryAccess access;
     try {
@@ -115,8 +120,23 @@ class CollectionComposerController {
     if (_disposed) return;
     state.setGalleryAccess(access);
     if (!access.canList) return;
-    state.resetGallery();
-    await loadMoreGallery();
+    await _listFirstPage();
+  }
+
+  /// List the first page again without emptying the grid first.
+  Future<void> _listFirstPage() async {
+    if (_loadingGalleryPage) return;
+    _loadingGalleryPage = true;
+    try {
+      final page = await _gallery.recent(start: 0, count: galleryPageSize);
+      if (!_disposed) {
+        state.showGalleryFirstPage(page, pageSize: galleryPageSize);
+      }
+    } catch (e, s) {
+      _log.severe('Gallery listing failed', e, s);
+    } finally {
+      _loadingGalleryPage = false;
+    }
   }
 
   /// The grid neared its end: list the next page.
@@ -147,16 +167,28 @@ class CollectionComposerController {
     final cached = _thumbnails.remove(id);
     final thumb =
         cached ??
-        _gallery.thumbnail(id).catchError((Object e, StackTrace s) {
-          _log.severe('Gallery thumbnail failed', e, s);
-          return null;
-        });
+        _gallery
+            .thumbnail(id)
+            .then((bytes) {
+              if (bytes != null && _thumbnails.containsKey(id)) {
+                _thumbnailBytes[id] = bytes;
+              }
+              return bytes;
+            })
+            .catchError((Object e, StackTrace s) {
+              _log.severe('Gallery thumbnail failed', e, s);
+              return null;
+            });
     _thumbnails[id] = thumb;
     if (_thumbnails.length > _thumbnailCap) {
+      _thumbnailBytes.remove(_thumbnails.keys.first);
       _thumbnails.remove(_thumbnails.keys.first);
     }
     return thumb;
   }
+
+  /// Library photo [id]'s thumbnail if it has been read already.
+  Uint8List? readGalleryThumbnail(String id) => _thumbnailBytes[id];
 
   /// A tap on a grid photo: pick it (its original joins the staged photos,
   /// numbered in pick order), or unpick it. A tap while its original is
@@ -190,8 +222,7 @@ class CollectionComposerController {
       return;
     }
     state.setGalleryAccess(access);
-    state.resetGallery();
-    await loadMoreGallery();
+    await _listFirstPage();
   }
 
   /// "Manage" on limited access: change which photos are shared, then list
@@ -200,8 +231,12 @@ class CollectionComposerController {
     await _gallery.manageLimitedAccess();
     if (_disposed) return;
     _thumbnails.clear();
+    _thumbnailBytes.clear();
     await _showGallery();
   }
+
+  /// The attach page's Discard: drop what the sheet selected.
+  void discardAttachSelection() => state.discardAttachSelection();
 
   /// A target tapped in the Connection mode: chosen, or un-chosen again.
   void chooseConnection(LinkTarget target) => state.chooseConnection(target);
@@ -266,6 +301,14 @@ class CollectionComposerController {
     state.stageFile(picked);
   }
 
+  /// File's "Photo as file": pick an image through the file picker (so its
+  /// name is kept) and stage it to go as a file card, not an image card.
+  Future<void> pickPhotoAsFile() async {
+    final picked = await _filePicker.pickFile(imagesOnly: true);
+    if (_disposed || picked == null) return;
+    state.stageFile(picked, asFile: true);
+  }
+
   void clearFile() => state.clearFile();
 
   /// File mode's "Already in Knit": the stored files [RecentFiles] offers.
@@ -285,8 +328,9 @@ class CollectionComposerController {
   }
 
   /// A tap on a stored file: stage a copy of it (its bytes, read back), or
-  /// unstage it when it is the one staged. A file whose bytes this device
-  /// doesn't hold says so.
+  /// unstage it when it is the one staged. It was stored as a file, so it goes
+  /// as one again, a photo too. A file whose bytes this device doesn't hold
+  /// says so.
   Future<void> pickRecentFile(RecentFile file) async {
     if (state.pendingFileFrom == file.attachmentId) {
       state.clearFile();
@@ -305,6 +349,7 @@ class CollectionComposerController {
           name: bytes.name ?? file.name,
         ),
         from: file.attachmentId,
+        asFile: true,
       ),
       (_) => _onMessage(CollectionMessage.fileUnavailable),
     );

@@ -147,6 +147,7 @@ class CollectionUpdater
         :final text,
         :final images,
         :final file,
+        :final keepAsFile,
         :final audio,
       ):
         final body = text.trim();
@@ -170,9 +171,13 @@ class CollectionUpdater
         // A picked file is judged by its declared mime (§4.2): an image becomes
         // an image card and an audio file an audio card (the picker derives the
         // mime from the extension), so it renders/plays like one captured
-        // in-app; anything else stays a generic file card.
+        // in-app; anything else, or one the user sends as a file, stays a
+        // generic file card.
         if (file != null) {
-          final effect = switch (CardKind.forFileMime(file.mime)) {
+          final kind = keepAsFile
+              ? CardKind.file
+              : CardKind.forFileMime(file.mime);
+          final effect = switch (kind) {
             CardKind.image => AddPhotoCardEffect(
               collectionId: state.collectionId,
               position: position,

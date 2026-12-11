@@ -14,6 +14,10 @@ abstract interface class LinkTargetsReadRepository {
     String collectionId,
   );
 
+  /// Every live card in a live collection, for the picker's search. Read once
+  /// per picking session, on the first query.
+  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards();
+
   /// The targets [cardId] already links to, one per pair (§6.4) — the
   /// picker's ✓ marks.
   Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(

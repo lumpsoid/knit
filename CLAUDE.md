@@ -309,17 +309,29 @@ the `lib/sync/` core below.
   state: the mode's body above an `AttachModeRow` (Gallery · File · Audio ·
   Connection), which an `AttachCaptionBar` replaces once
   `hasAttachSelection` holds. The caption field is the composer's own
-  `TextEditingController`. Switching mode drops the selection; a recording
+  `TextEditingController`; over photos the bar is `AttachPhotosBar` (pills,
+  thumbnails only for staged photos without a `galleryId`). Focusing the caption (`captionFocus`, owned by the page) turns the sheet into a page:
+  one `AnimationController` grows it into the status bar (the route has `useSafeArea: false`
+  and a transparent background; the sheet paints its own corners, squared at the top, and
+  an `AnnotatedRegion` styles the status bar while it lies under it) and swaps the handle
+  for a back arrow; back with a selection asks to discard (`PopScope`; the sheet is shown
+  with `enableDrag: false`, whose pop would skip it), and Discard
+  (`discardAttachSelection`) pops `true` so the page refocuses the composer.
+  Switching mode drops the selection; a recording
   locks the row (`attachModeLocked`), and dismissing mid-recording cancels it.
   Gallery is `AttachGalleryGrid`: the library's recent photos (images only,
   60 a page) behind the `GalleryPort` (`PhotoManagerGallery` on Android/iOS,
-  `NoGallery` on desktop), asked for on every open. A tap reads the original
+  `NoGallery` on desktop), asked for on every open and every return to Gallery; the list is relisted without emptying (`showGalleryFirstPage` keeps an unchanged one) and cells start from `readGalleryThumbnail`. A tap reads the original
   into a `StagedImage.galleryId`, numbered by its place among the staged
   photos. Without access it is `AttachGalleryTiles` (Camera + system picker,
   "Allow access" once denied). File `AttachFileOptions`: Browse device, then "Already in Knit" through the
   narrow `RecentFilesReadRepository` (live `kind=file` attachments) and the
   pure `RecentFiles.pick` (newest first, one per content hash, 20); a pick
-  stages the bytes read back (`pendingFileFrom`). Audio `AttachAudioPanel`
+  stages the bytes read back (`pendingFileFrom`); a row names
+  its collection (`RecentFile.collectionTitle`). "Photo as file"
+  (`pickPhotoAsFile`, `FilePickerPort.pickFile(imagesOnly:)`) and stored picks
+  stage `asFile`, sent as `ComposerSubmitted.keepAsFile` → a file card
+  whatever the mime. Audio `AttachAudioPanel`
   (timer + waveform over `AudioRecorderPort.levels()`; the staged clip plays
   through `AudioPlaybackController.toggleBytes`), Connection the
   embedded card_links `LinkPickerView`.
@@ -567,6 +579,10 @@ the `lib/sync/` core below.
   recent (`OrderResetRequested`) and Done.
 - `card_links` is the shared owner of card links (§4.4): `CardLinksController`
   + `CardLinksState` + the one `LinkPickerSheet` (lazy two-level picker).
+  Its search field (`LinkPickerView.onSearch` → `CardLinksController.search`)
+  reads every card once per session (`loadAllCards`) and matches through the
+  pure `LinkTargetSearch` (every typed word starts a label word, search's
+  folding); the sheet and the "+" Connection mode both show it.
   Collection and Card Edit open the picker and add links through it; Card Edit
   and Connections remove links through it. The `LinkSource` rule (no self-link,
   no link to the card's own collection) lives in its domain. The picker marks

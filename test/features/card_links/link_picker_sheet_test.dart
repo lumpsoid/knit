@@ -49,6 +49,27 @@ class _Read implements LinkTargetsReadRepository {
     LinkTarget(kind: ConnectedEntityKind.card, id: 'self', label: 'Self'),
     LinkTarget(kind: ConnectedEntityKind.card, id: 'sib', label: 'Sibling'),
   ]);
+
+  @override
+  Future<Result<List<CardInCollection>, CardLinksFailure>>
+  loadAllCards() async => const Ok([
+    CardInCollection(
+      card: LinkTarget(
+        kind: ConnectedEntityKind.card,
+        id: 'self',
+        label: 'Self',
+      ),
+      collectionId: 'own',
+    ),
+    CardInCollection(
+      card: LinkTarget(
+        kind: ConnectedEntityKind.card,
+        id: 'sib',
+        label: 'Sibling',
+      ),
+      collectionId: 'own',
+    ),
+  ]);
 }
 
 class _UnusedWrite implements CardLinksWriteRepository {
@@ -439,6 +460,47 @@ void main() {
       await tester.tap(find.text('Self'));
       await tester.pumpAndSettle();
       expect((picked.single! as LinkTargetPicked).target.id, 'self');
+    });
+  });
+
+  group('search', () {
+    testWidgets('lists matching collections and cards, the card\'s home', (
+      tester,
+    ) async {
+      final picked = await pumpPicker(tester);
+
+      await tester.enterText(find.byType(TextField), 'sib');
+      await tester.pumpAndSettle();
+      expect(find.text('Cards'), findsOneWidget);
+      expect(find.text('Collections'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Own'), findsOneWidget); // subtitle
+      expect(find.text('Self'), findsNothing);
+
+      await tester.tap(find.text('Sibling'));
+      await tester.pumpAndSettle();
+      expect((picked.single! as LinkTargetPicked).target.id, 'sib');
+    });
+
+    testWidgets('never offers the source card', (tester) async {
+      await pumpPicker(tester);
+
+      await tester.enterText(find.byType(TextField), 'self');
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing matches'), findsOneWidget);
+    });
+
+    testWidgets('a cleared field shows the collections again', (tester) async {
+      await pumpPicker(tester);
+
+      await tester.enterText(find.byType(TextField), 'oth');
+      await tester.pumpAndSettle();
+      expect(find.text('Collections'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Own'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Own'), findsOneWidget);
+      expect(find.text('New collection'), findsOneWidget);
     });
   });
 }

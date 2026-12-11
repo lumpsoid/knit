@@ -65,6 +65,10 @@ class _Targets implements LinkTargetsReadRepository {
   ) async => const Ok([]);
 
   @override
+  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards() =>
+      throw UnimplementedError();
+
+  @override
   Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
     String cardId,
   ) => throw UnimplementedError();

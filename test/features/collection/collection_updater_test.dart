@@ -577,6 +577,21 @@ void main() {
       expect(effect.position.compareTo('a0') > 0, isTrue);
     });
 
+    test('a photo sent as a file stays a file card', () {
+      final imageFile = PickedFile(
+        bytes: Uint8List.fromList([10, 11, 12]),
+        mime: 'image/jpeg',
+        name: 'scan.jpg',
+      );
+      final (_, effects) = updater.update(
+        ready([card('c1', 'a0')]),
+        ComposerSubmitted('', file: imageFile, keepAsFile: true),
+      );
+      final effect = effects!.single as AddFileCardEffect;
+      expect(effect.file, same(imageFile));
+      expect(effect.caption, isNull);
+    });
+
     test('an audio-typed file is sent as an audio card', () {
       final audioFile = PickedFile(
         bytes: Uint8List.fromList([13, 14, 15]),

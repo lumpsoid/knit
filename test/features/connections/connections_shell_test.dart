@@ -45,6 +45,10 @@ class _UnusedTargets implements LinkTargetsReadRepository {
       throw UnimplementedError();
 
   @override
+  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards() =>
+      throw UnimplementedError();
+
+  @override
   Future<Result<List<LinkTarget>, CardLinksFailure>> loadCards(
     String collectionId,
   ) => throw UnimplementedError();

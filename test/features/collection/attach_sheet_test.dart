@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_gallery_grid.dart';
@@ -94,6 +98,111 @@ void main() {
     expect(sends, 1);
   });
 
+  group('attach page', () {
+    late TextEditingController caption;
+    late FocusNode focus;
+
+    setUp(() {
+      caption = TextEditingController();
+      focus = FocusNode();
+    });
+
+    tearDown(() {
+      caption.dispose();
+      focus.dispose();
+    });
+
+    Widget sheet({bool selected = true, VoidCallback? onDiscard}) => host(
+      AttachSheet(
+        mode: AttachMode.gallery,
+        title: 'Recent',
+        body: const SizedBox(),
+        onModeSelected: (_) {},
+        captionFocus: focus,
+        onDiscard: onDiscard,
+        captionBar: selected
+            ? AttachCaptionBar(
+                preview: const SizedBox(),
+                captionController: caption,
+                captionFocus: focus,
+                onSend: () {},
+              )
+            : null,
+      ),
+    );
+
+    testWidgets('focusing the caption turns the sheet into a page', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sheet());
+      expect(find.byType(BackButton), findsNothing);
+      expect(tester.getRect(find.byType(AttachSheet)).top, greaterThan(0));
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.text('Recent'), findsOneWidget);
+      // It grows to the very top: a page, not a sheet.
+      expect(tester.getRect(find.byType(AttachSheet)).top, 0);
+      // Unmount before tearDown disposes the focus node.
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the page keeps its header below the status bar', (
+      tester,
+    ) async {
+      // A 24-logical-pixel status bar, which the sheet's route hides from its
+      // MediaQuery (useSafeArea: false).
+      final statusBar = FakeViewPadding(top: 24 * tester.view.devicePixelRatio);
+      tester.view
+        ..padding = statusBar
+        ..viewPadding = statusBar;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) => MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: sheet(),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.byType(AttachSheet)).top, 0);
+      expect(
+        tester.getRect(find.byType(BackButton)).top,
+        greaterThanOrEqualTo(24),
+      );
+      expect(tester.getRect(find.text('Recent')).top, greaterThanOrEqualTo(24));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('back asks to discard; Cancel keeps, Discard drops', (
+      tester,
+    ) async {
+      var discarded = 0;
+      await tester.pumpWidget(sheet(onDiscard: () => discarded++));
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard selection?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(discarded, 0);
+      expect(find.byType(BackButton), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(discarded, 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('send waits while a photo is optimized', (tester) async {
     final caption = TextEditingController();
     addTearDown(caption.dispose);
@@ -174,13 +283,15 @@ void main() {
       required List<String> tapped,
       Map<String, int> picked = const {},
       bool limited = false,
+      Map<String, Uint8List> read = const {},
     }) => SizedBox(
       height: 500,
       child: AttachGalleryGrid(
         photoIds: const ['a', 'b', 'c'],
         pickNumberOf: (id) => picked[id],
         isLoading: (_) => false,
-        thumbnail: (_) async => null,
+        thumbnail: (id) => Completer<Uint8List?>().future, // never lands
+        readThumbnail: (id) => read[id],
         onToggle: tapped.add,
         onCamera: () => tapped.add('camera'),
         onBrowse: () => tapped.add('browse'),
@@ -189,6 +300,16 @@ void main() {
         onManage: () => tapped.add('manage'),
       ),
     );
+
+    testWidgets('a thumbnail read before shows on the first frame', (
+      tester,
+    ) async {
+      final png = Uint8List.fromList(
+        img.encodePng(img.Image(width: 4, height: 4)),
+      );
+      await tester.pumpWidget(host(grid(tapped: [], read: {'b': png})));
+      expect(find.byType(Image), findsOneWidget);
+    });
 
     testWidgets('camera first, photos, then All photos', (tester) async {
       final tapped = <String>[];
@@ -212,6 +333,51 @@ void main() {
       await tester.pumpWidget(host(grid(tapped: tapped, limited: true)));
       await tester.tap(find.text('Manage'));
       expect(tapped, ['manage']);
+    });
+  });
+
+  group('File options', () {
+    Widget options({
+      List<StoredFileRow>? stored = const [],
+      VoidCallback? onPhotoAsFile,
+    }) => host(
+      SizedBox(
+        height: 500,
+        child: AttachFileOptions(
+          onBrowse: () {},
+          onPhotoAsFile: onPhotoAsFile ?? () {},
+          storedFiles: stored,
+        ),
+      ),
+    );
+
+    testWidgets('offers Photo as file', (tester) async {
+      var tapped = 0;
+      await tester.pumpWidget(options(onPhotoAsFile: () => tapped++));
+      await tester.tap(find.text('Photo as file'));
+      expect(tapped, 1);
+    });
+
+    testWidgets('Already in Knit shows a hint while it is empty', (
+      tester,
+    ) async {
+      await tester.pumpWidget(options());
+      expect(find.text('Already in Knit'), findsOneWidget);
+      expect(find.text('Files you send show up here.'), findsOneWidget);
+    });
+
+    testWidgets('a stored file names its size and collection', (tester) async {
+      await tester.pumpWidget(
+        options(
+          stored: const [
+            StoredFileRow(name: 'a.pdf', size: 3, collectionTitle: 'Trips'),
+            StoredFileRow(name: 'b.pdf', size: 4),
+          ],
+        ),
+      );
+      expect(find.text('3 B · in Trips'), findsOneWidget);
+      expect(find.text('4 B'), findsOneWidget);
+      expect(find.text('Files you send show up here.'), findsNothing);
     });
   });
 }

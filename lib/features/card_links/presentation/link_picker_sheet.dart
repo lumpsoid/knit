@@ -23,11 +23,13 @@ class LinkPickerSheet extends StatefulWidget {
     super.key,
     required this.state,
     required this.onOpenCollection,
+    this.onSearch,
     this.onNewCollection,
   });
 
   final CardLinksState state;
   final ValueChanged<String> onOpenCollection;
+  final ValueChanged<String>? onSearch;
   final ValueChanged<Rect?>? onNewCollection;
 
   /// Open the picker for [source] over [links] and return the choice: a
@@ -48,6 +50,7 @@ class LinkPickerSheet extends StatefulWidget {
       builder: (_) => LinkPickerSheet(
         state: links.state,
         onOpenCollection: (id) => unawaited(links.openCollection(id)),
+        onSearch: (query) => unawaited(links.search(query)),
         onNewCollection: source.offersNewCollection
             ? (origin) {
                 wantsNew = true;
@@ -108,6 +111,7 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
         child: LinkPickerView(
           state: widget.state,
           onOpenCollection: widget.onOpenCollection,
+          onSearch: widget.onSearch,
           onChoice: (choice) => Navigator.of(context).pop(choice),
           onNewCollection: onNew == null
               ? null
@@ -126,13 +130,16 @@ class _LinkPickerSheetState extends State<LinkPickerSheet> {
 /// "Recent" row, a "New collection" row with [onNewCollection], ✓ marks), and
 /// one drilled collection's cards. A tap reports its [LinkPickerChoice] through
 /// [onChoice]. [selectedId] highlights a target chosen but not yet used, and
-/// [showHeader] off leaves the title to the host.
+/// [showHeader] off leaves the title to the host. With [onSearch], a search
+/// field tops the collections level: typing lists the matching collections
+/// and cards (from every collection) in place of it.
 class LinkPickerView extends StatefulWidget {
   const LinkPickerView({
     super.key,
     required this.state,
     required this.onOpenCollection,
     required this.onChoice,
+    this.onSearch,
     this.onNewCollection,
     this.selectedId,
     this.showHeader = true,
@@ -142,6 +149,7 @@ class LinkPickerView extends StatefulWidget {
   final CardLinksState state;
   final ValueChanged<String> onOpenCollection;
   final ValueChanged<LinkPickerChoice> onChoice;
+  final ValueChanged<String>? onSearch;
   final ValueChanged<Rect?>? onNewCollection;
   final String? selectedId;
   final bool showHeader;
@@ -154,6 +162,17 @@ class LinkPickerView extends StatefulWidget {
 class _LinkPickerViewState extends State<LinkPickerView> {
   /// The collection currently drilled into; null ⇒ the collections list.
   String? _drilledId;
+
+  /// The search field's text; kept across a drill and back.
+  late final TextEditingController _query = TextEditingController(
+    text: widget.state.query,
+  );
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
 
   void _drill(LinkTarget collection) {
     setState(() => _drilledId = collection.id);
@@ -169,19 +188,81 @@ class _LinkPickerViewState extends State<LinkPickerView> {
     listenable: widget.state,
     builder: (context, _) {
       final drilledId = _drilledId;
-      if (drilledId == null) return _collectionsList();
-      return _cardsList(drilledId);
+      if (drilledId != null) return _cardsList(drilledId);
+      final onSearch = widget.onSearch;
+      if (onSearch == null) return _collectionsList();
+      // One column, so the field keeps its focus while the list below swaps.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.showHeader) _header(),
+          _SearchField(controller: _query, onChanged: onSearch),
+          Flexible(
+            child: widget.state.searching
+                ? _searchResults()
+                : _collectionsList(withHeader: false),
+          ),
+        ],
+      );
     },
   );
 
-  Widget _collectionsList() {
+  Widget _header() {
+    final l10n = AppLocalizations.of(context);
+    return _SheetHeader(switch (widget.state.source) {
+      LinkFromMine() => l10n.collectionLinkFromMineTitle,
+      NewConnection() => l10n.collectionConnectionPickerTitle,
+      LinkSelection(:final cardIds) => l10n.collectionLinkSelectedTitle(
+        cardIds.length,
+      ),
+      LinkFilterPick() => l10n.searchLinkedTo,
+      _ => l10n.collectionLinkFinderTitle,
+    });
+  }
+
+  /// The collections and cards the typed search matches.
+  Widget _searchResults() {
+    final l10n = AppLocalizations.of(context);
+    final state = widget.state;
+    final collections = state.matchingCollections;
+    final cards = state.matchingCards;
+    if (collections.isEmpty && cards != null && cards.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(l10n.linkPickerNoMatches),
+      );
+    }
+    return ListView(
+      shrinkWrap: widget.shrinkWrap,
+      children: [
+        if (collections.isNotEmpty) ...[
+          _SheetHeader(l10n.linkPickerSearchCollections),
+          for (final c in collections) _collectionRow(c),
+        ],
+        if (cards == null)
+          const _SheetSpinner()
+        else if (cards.isNotEmpty) ...[
+          _SheetHeader(l10n.linkPickerSearchCards),
+          for (final c in cards)
+            _cardRow(
+              c.card,
+              collectionTitle: switch (state.collection(c.collectionId)) {
+                final col? => _collectionLabel(l10n, col),
+                null => null,
+              },
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _collectionsList({bool withHeader = true}) {
     final l10n = AppLocalizations.of(context);
     final state = widget.state;
     final collections = state.collections;
     if (collections == null) return const _SheetSpinner();
     final recents = state.recentCollections;
     final onNew = widget.onNewCollection;
-    final filtering = state.source is LinkFilterPick;
     final nothingToLink = Padding(
       padding: const EdgeInsets.all(24),
       child: Text(l10n.collectionNothingToLink),
@@ -192,16 +273,7 @@ class _LinkPickerViewState extends State<LinkPickerView> {
     return ListView(
       shrinkWrap: widget.shrinkWrap,
       children: [
-        if (widget.showHeader)
-          _SheetHeader(switch (state.source) {
-            LinkFromMine() => l10n.collectionLinkFromMineTitle,
-            NewConnection() => l10n.collectionConnectionPickerTitle,
-            LinkSelection(:final cardIds) => l10n.collectionLinkSelectedTitle(
-              cardIds.length,
-            ),
-            LinkFilterPick() => l10n.searchLinkedTo,
-            _ => l10n.collectionLinkFinderTitle,
-          }),
+        if (withHeader && widget.showHeader) _header(),
         RecentTargetsRow(
           labels: [for (final c in recents) _collectionLabel(l10n, c)],
           checked: {
@@ -226,43 +298,47 @@ class _LinkPickerViewState extends State<LinkPickerView> {
             ),
           ),
         if (collections.isEmpty) nothingToLink,
-        for (final c in collections)
-          ListTile(
-            selected: c.id == selectedId,
-            leading: const Icon(Icons.workspaces_outline),
-            title: Text(
-              _collectionLabel(l10n, c),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (state.isLinked(c))
-                  TextButton.icon(
-                    onPressed: () => _choose(c),
-                    icon: const Icon(Icons.check),
-                    label: Text(
-                      filtering ? l10n.linkPickerChosen : l10n.linkPickerLinked,
-                    ),
-                  )
-                else if (state.canLinkToCollection(c.id))
-                  TextButton(
-                    onPressed: () => _choose(c),
-                    child: Text(
-                      filtering ? l10n.linkPickerChoose : l10n.actionLink,
-                    ),
-                  ),
-                IconButton(
-                  tooltip: l10n.actionOpen,
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => _drill(c),
-                ),
-              ],
-            ),
-            onTap: () => _drill(c),
-          ),
+        for (final c in collections) _collectionRow(c),
       ],
+    );
+  }
+
+  Widget _collectionRow(LinkTarget c) {
+    final l10n = AppLocalizations.of(context);
+    final state = widget.state;
+    final filtering = state.source is LinkFilterPick;
+    return ListTile(
+      selected: c.id == widget.selectedId,
+      leading: const Icon(Icons.workspaces_outline),
+      title: Text(
+        _collectionLabel(l10n, c),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (state.isLinked(c))
+            TextButton.icon(
+              onPressed: () => _choose(c),
+              icon: const Icon(Icons.check),
+              label: Text(
+                filtering ? l10n.linkPickerChosen : l10n.linkPickerLinked,
+              ),
+            )
+          else if (state.canLinkToCollection(c.id))
+            TextButton(
+              onPressed: () => _choose(c),
+              child: Text(filtering ? l10n.linkPickerChoose : l10n.actionLink),
+            ),
+          IconButton(
+            tooltip: l10n.actionOpen,
+            icon: const Icon(Icons.chevron_right),
+            onPressed: () => _drill(c),
+          ),
+        ],
+      ),
+      onTap: () => _drill(c),
     );
   }
 
@@ -308,24 +384,30 @@ class _LinkPickerViewState extends State<LinkPickerView> {
           )
         else ...[
           _SheetHeader(l10n.collectionOrACardInIt),
-          for (final card in cards)
-            ListTile(
-              selected: card.id == selectedId,
-              leading: const Icon(Icons.sticky_note_2_outlined),
-              title: Text(
-                card.label.trim().isEmpty
-                    ? l10n.labelEmptyNote
-                    : card.label.trim(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: state.isLinked(card)
-                  ? Icon(Icons.check, semanticLabel: l10n.linkPickerLinked)
-                  : null,
-              onTap: () => _choose(card),
-            ),
+          for (final card in cards) _cardRow(card),
         ],
       ],
+    );
+  }
+
+  /// A card to pick; a search result names its [collectionTitle].
+  Widget _cardRow(LinkTarget card, {String? collectionTitle}) {
+    final l10n = AppLocalizations.of(context);
+    return ListTile(
+      selected: card.id == widget.selectedId,
+      leading: const Icon(Icons.sticky_note_2_outlined),
+      title: Text(
+        card.label.trim().isEmpty ? l10n.labelEmptyNote : card.label.trim(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: collectionTitle == null
+          ? null
+          : Text(collectionTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: widget.state.isLinked(card)
+          ? Icon(Icons.check, semanticLabel: l10n.linkPickerLinked)
+          : null,
+      onTap: () => _choose(card),
     );
   }
 
@@ -341,6 +423,34 @@ class _SheetHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
     child: Text(label, style: Theme.of(context).textTheme.titleSmall),
+  );
+}
+
+/// The picker's search field (§4.4), shaped like the attach sheet's mockup.
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+    child: TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: AppLocalizations.of(context).searchHint,
+        prefixIcon: const Icon(Icons.search),
+        filled: true,
+        isDense: true,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(24),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    ),
   );
 }
 
