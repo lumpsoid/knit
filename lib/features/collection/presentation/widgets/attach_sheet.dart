@@ -110,7 +110,9 @@ class _AttachSheetState extends State<AttachSheet>
   /// The caption was focused: the sheet is a page until it closes.
   void _onCaptionFocus() {
     if (!_isPage && (widget.captionFocus?.hasFocus ?? false)) {
-      setState(() => _page.forward());
+      // Back now asks before leaving (canPop reads it).
+      unawaited(_page.forward());
+      setState(() {});
     }
   }
 

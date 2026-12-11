@@ -143,6 +143,8 @@ void main() {
       expect(find.text('Recent'), findsOneWidget);
       // It grows to the very top: a page, not a sheet.
       expect(tester.getRect(find.byType(AttachSheet)).top, 0);
+      // Unmount before tearDown disposes the focus node.
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('back asks to discard; Cancel keeps, Discard drops', (
@@ -166,6 +168,7 @@ void main() {
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
       expect(discarded, 1);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 
