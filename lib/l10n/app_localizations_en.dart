@@ -484,6 +484,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Send it, or discard it and record again.';
 
   @override
+  String get collectionAttachDiscardTitle => 'Discard selection?';
+
+  @override
+  String get collectionAttachDiscardBody =>
+      'What you typed stays in the composer.';
+
+  @override
+  String get collectionAttachDiscard => 'Discard';
+
+  @override
   String collectionAttachPhotosOneCard(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

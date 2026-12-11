@@ -87,6 +87,10 @@ class _CollectionPageState extends State<CollectionPage> {
   CollectionComposerController get _composerInput => _controller.composer;
   AudioPlaybackController get _playback => CollectionScope.playbackController;
   final TextEditingController _composer = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
+
+  /// The attach sheet's caption field: focusing it makes the sheet a page.
+  final FocusNode _captionFocus = FocusNode();
 
   /// Opened from a widget's quick input: the composer takes focus on entry.
   late final bool _quickInput = CollectionScope.routeArgs.quickInput;
@@ -128,6 +132,8 @@ class _CollectionPageState extends State<CollectionPage> {
     _controller
       ..dispatch(const DeactivateFeature())
       ..dispose();
+    _composerFocus.dispose();
+    _captionFocus.dispose();
     _composer.dispose();
     _titleMorph.dispose();
     super.dispose();
@@ -227,16 +233,20 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   /// "+" (§4.2): the attach sheet over the composer's state. Its caption field
-  /// is the composer's own text, so typed text carries in and back out.
+  /// is the composer's own text, so typed text carries in and back out. A
+  /// selection discarded from the attach page leaves the composer focused.
   Future<void> _openAttachSheet() async {
     final input = _composerInput;
     input.openAttach();
     FocusScope.of(context).unfocus();
-    await showModalBottomSheet<void>(
+    final discarded = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: false,
+      // The sheet's own handle drags it; the built-in drag would close the
+      // attach page without asking to discard.
+      enableDrag: false,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       builder: (sheetContext) => ListenableBuilder(
         listenable: input.state,
@@ -246,6 +256,7 @@ class _CollectionPageState extends State<CollectionPage> {
     // Dismissed mid-recording: the recording goes with the sheet.
     if (input.state.isRecordingAudio) unawaited(input.cancelRecording());
     _stopStagedClip();
+    if (discarded == true && mounted) _composerFocus.requestFocus();
   }
 
   /// The playback key the staged recording plays under, in place of a card id.
@@ -282,6 +293,11 @@ class _CollectionPageState extends State<CollectionPage> {
     return AttachSheet(
       mode: composer.attachMode,
       locked: composer.attachModeLocked,
+      captionFocus: _captionFocus,
+      onDiscard: () {
+        input.discardAttachSelection();
+        Navigator.of(sheetContext).pop(true);
+      },
       title: switch (composer.attachMode) {
         AttachMode.file => l10n.collectionAttachTitleFiles,
         AttachMode.audio => l10n.collectionAttachTitleAudio,
@@ -378,6 +394,7 @@ class _CollectionPageState extends State<CollectionPage> {
       captionBar: composer.hasAttachSelection
           ? AttachCaptionBar(
               captionController: _composer,
+              captionFocus: _captionFocus,
               count: composer.pendingImages.length,
               busy: composer.optimizingImage,
               onSend: send,
@@ -1196,6 +1213,7 @@ class _CollectionPageState extends State<CollectionPage> {
         final composer = input.state;
         return CollectionComposer(
           controller: _composer,
+          focusNode: _composerFocus,
           autofocus: _quickInput,
           pendingImages: [
             for (final image in composer.pendingImages)

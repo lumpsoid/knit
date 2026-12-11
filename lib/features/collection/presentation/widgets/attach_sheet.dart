@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
@@ -9,6 +11,11 @@ import 'package:knit/l10n/app_localizations.dart';
 ///
 /// It opens at [_collapsedFraction] of the screen; tapping or dragging the
 /// handle expands it to full height and back.
+///
+/// Focusing the caption ([captionFocus]) turns it into a full page, like a
+/// messenger's: full height with a back bar, the body above the keyboard.
+/// From the page, back with a selection asks to discard it; Discard calls
+/// [onDiscard], which drops the selection and closes the sheet.
 class AttachSheet extends StatefulWidget {
   const AttachSheet({
     super.key,
@@ -18,6 +25,8 @@ class AttachSheet extends StatefulWidget {
     required this.onModeSelected,
     this.locked = false,
     this.captionBar,
+    this.captionFocus,
+    this.onDiscard,
   });
 
   final AttachMode mode;
@@ -31,6 +40,10 @@ class AttachSheet extends StatefulWidget {
   /// The caption + send bar; null ⇒ the mode row shows.
   final Widget? captionBar;
 
+  /// The caption field's focus; gaining it turns the sheet into a page.
+  final FocusNode? captionFocus;
+  final VoidCallback? onDiscard;
+
   static const double _collapsedFraction = 0.62;
 
   @override
@@ -40,8 +53,61 @@ class AttachSheet extends StatefulWidget {
 class _AttachSheetState extends State<AttachSheet> {
   bool _expanded = false;
 
+  /// The caption was focused: the sheet is a page until it closes.
+  bool _page = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.captionFocus?.addListener(_onCaptionFocus);
+  }
+
+  @override
+  void didUpdateWidget(AttachSheet old) {
+    super.didUpdateWidget(old);
+    if (old.captionFocus != widget.captionFocus) {
+      old.captionFocus?.removeListener(_onCaptionFocus);
+      widget.captionFocus?.addListener(_onCaptionFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.captionFocus?.removeListener(_onCaptionFocus);
+    super.dispose();
+  }
+
+  void _onCaptionFocus() {
+    if (!_page && (widget.captionFocus?.hasFocus ?? false)) {
+      setState(() => _page = true);
+    }
+  }
+
   void _setExpanded(bool expanded) {
     if (expanded != _expanded) setState(() => _expanded = expanded);
+  }
+
+  /// Back from the page with a selection: ask before dropping it.
+  Future<void> _confirmDiscard() async {
+    final l10n = AppLocalizations.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.collectionAttachDiscardTitle),
+        content: Text(l10n.collectionAttachDiscardBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.collectionAttachDiscard),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) widget.onDiscard?.call();
   }
 
   @override
@@ -50,53 +116,73 @@ class _AttachSheetState extends State<AttachSheet> {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
     final full = media.size.height - media.padding.top;
-    final height = _expanded
+    final height = _expanded || _page
         ? full
         : media.size.height * AttachSheet._collapsedFraction;
     final captionBar = widget.captionBar;
-    return Padding(
-      // The caption field brings up the keyboard; the sheet rides above it.
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        height: (height - keyboard).clamp(240.0, full),
-        child: Column(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _setExpanded(!_expanded),
-              onVerticalDragEnd: (details) {
-                final v = details.primaryVelocity ?? 0;
-                if (v < 0) _setExpanded(true);
-                if (v > 0 && _expanded) _setExpanded(false);
-                if (v > 0 && !_expanded) Navigator.of(context).maybePop();
-              },
-              child: const _Handle(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(widget.title, style: theme.textTheme.titleMedium),
+    final title = Text(widget.title, style: theme.textTheme.titleMedium);
+    return PopScope(
+      canPop: !_page || captionBar == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmDiscard());
+      },
+      child: Padding(
+        // The caption field brings up the keyboard; the sheet rides above it.
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          height: (height - keyboard).clamp(240.0, full),
+          child: Column(
+            children: [
+              if (_page)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 20, 4),
+                  child: Row(
+                    children: [
+                      const BackButton(),
+                      const SizedBox(width: 4),
+                      Expanded(child: title),
+                    ],
+                  ),
+                )
+              else ...[
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setExpanded(!_expanded),
+                  onVerticalDragEnd: (details) {
+                    final v = details.primaryVelocity ?? 0;
+                    if (v < 0) _setExpanded(true);
+                    if (v > 0 && _expanded) _setExpanded(false);
+                    if (v > 0 && !_expanded) Navigator.of(context).maybePop();
+                  },
+                  child: const _Handle(),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: title,
+                  ),
+                ),
+              ],
+              Expanded(child: widget.body),
+              const Divider(height: 1),
+              SafeArea(
+                top: false,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child:
+                      captionBar ??
+                      AttachModeRow(
+                        selected: widget.mode,
+                        locked: widget.locked,
+                        onSelected: widget.onModeSelected,
+                      ),
+                ),
               ),
-            ),
-            Expanded(child: widget.body),
-            const Divider(height: 1),
-            SafeArea(
-              top: false,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child:
-                    captionBar ??
-                    AttachModeRow(
-                      selected: widget.mode,
-                      locked: widget.locked,
-                      onSelected: widget.onModeSelected,
-                    ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -262,12 +348,14 @@ class AttachCaptionBar extends StatelessWidget {
     required this.preview,
     required this.captionController,
     required this.onSend,
+    this.captionFocus,
     this.count = 0,
     this.busy = false,
     this.hint,
   });
 
   final Widget preview;
+  final FocusNode? captionFocus;
 
   /// The caption field's hint; null ⇒ "Add a caption…".
   final String? hint;
@@ -295,6 +383,7 @@ class AttachCaptionBar extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: captionController,
+                  focusNode: captionFocus,
                   minLines: 1,
                   maxLines: 4,
                   keyboardType: TextInputType.multiline,

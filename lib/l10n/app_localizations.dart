@@ -896,6 +896,24 @@ abstract class AppLocalizations {
   /// **'Send it, or discard it and record again.'**
   String get collectionAttachClipHint;
 
+  /// No description provided for @collectionAttachDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard selection?'**
+  String get collectionAttachDiscardTitle;
+
+  /// No description provided for @collectionAttachDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you typed stays in the composer.'**
+  String get collectionAttachDiscardBody;
+
+  /// No description provided for @collectionAttachDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get collectionAttachDiscard;
+
   /// No description provided for @collectionAttachPhotosOneCard.
   ///
   /// In en, this message translates to:

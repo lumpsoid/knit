@@ -255,6 +255,18 @@ class CollectionComposerState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Back from the attach page, discarded: drop the selection, whatever the
+  /// mode (the typed text is the composer's and stays).
+  void discardAttachSelection() {
+    _dropImages();
+    _pendingFile = null;
+    _pendingFileFrom = null;
+    _pendingFileAsFile = false;
+    _pendingAudio = null;
+    _connection = null;
+    notifyListeners();
+  }
+
   /// Choose [target] for the Connection; choosing it again un-chooses it.
   void chooseConnection(LinkTarget target) {
     _connection = _connection?.id == target.id ? null : target;

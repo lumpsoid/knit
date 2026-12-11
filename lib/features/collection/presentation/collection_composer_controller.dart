@@ -235,6 +235,9 @@ class CollectionComposerController {
     await _showGallery();
   }
 
+  /// The attach page's Discard: drop what the sheet selected.
+  void discardAttachSelection() => state.discardAttachSelection();
+
   /// A target tapped in the Connection mode: chosen, or un-chosen again.
   void chooseConnection(LinkTarget target) => state.chooseConnection(target);
 

@@ -98,6 +98,74 @@ void main() {
     expect(sends, 1);
   });
 
+  group('attach page', () {
+    late TextEditingController caption;
+    late FocusNode focus;
+
+    setUp(() {
+      caption = TextEditingController();
+      focus = FocusNode();
+    });
+
+    tearDown(() {
+      caption.dispose();
+      focus.dispose();
+    });
+
+    Widget sheet({bool selected = true, VoidCallback? onDiscard}) => host(
+      AttachSheet(
+        mode: AttachMode.gallery,
+        title: 'Recent',
+        body: const SizedBox(),
+        onModeSelected: (_) {},
+        captionFocus: focus,
+        onDiscard: onDiscard,
+        captionBar: selected
+            ? AttachCaptionBar(
+                preview: const SizedBox(),
+                captionController: caption,
+                captionFocus: focus,
+                onSend: () {},
+              )
+            : null,
+      ),
+    );
+
+    testWidgets('focusing the caption turns the sheet into a page', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sheet());
+      expect(find.byType(BackButton), findsNothing);
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.text('Recent'), findsOneWidget);
+    });
+
+    testWidgets('back asks to discard; Cancel keeps, Discard drops', (
+      tester,
+    ) async {
+      var discarded = 0;
+      await tester.pumpWidget(sheet(onDiscard: () => discarded++));
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard selection?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(discarded, 0);
+      expect(find.byType(BackButton), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(discarded, 1);
+    });
+  });
+
   testWidgets('send waits while a photo is optimized', (tester) async {
     final caption = TextEditingController();
     addTearDown(caption.dispose);

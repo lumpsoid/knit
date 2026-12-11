@@ -213,6 +213,9 @@
   "collectionAttachTitleAudio": "Voice note",
   "collectionAttachRecordHint": "Tap to record",
   "collectionAttachClipHint": "Send it, or discard it and record again.",
+  "collectionAttachDiscardTitle": "Discard selection?",
+  "collectionAttachDiscardBody": "What you typed stays in the composer.",
+  "collectionAttachDiscard": "Discard",
   "collectionAttachPhotosOneCard": "{count, plural, =1{1 photo · one card} other{{count} photos · one card}}",
   "@collectionAttachPhotosOneCard": {
     "placeholders": {

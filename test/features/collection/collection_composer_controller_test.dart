@@ -777,6 +777,17 @@ void main() {
     });
   });
 
+  test('discarding the attach selection drops it in any mode', () async {
+    filePicker.next = file;
+    composer.setAttachMode(AttachMode.file);
+    await composer.pickFile();
+    expect(state().hasAttachSelection, isTrue);
+    composer.discardAttachSelection();
+    expect(state().pendingFile, isNull);
+    expect(state().hasAttachSelection, isFalse);
+    expect(state().attachMode, AttachMode.file);
+  });
+
   group('already in Knit', () {
     RecentFile stored(String id, {String hash = '', int at = 0}) => RecentFile(
       attachmentId: id,

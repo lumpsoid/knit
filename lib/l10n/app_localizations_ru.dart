@@ -492,6 +492,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отправьте или удалите и запишите заново.';
 
   @override
+  String get collectionAttachDiscardTitle => 'Сбросить выбор?';
+
+  @override
+  String get collectionAttachDiscardBody =>
+      'Набранный текст останется в поле ввода.';
+
+  @override
+  String get collectionAttachDiscard => 'Сбросить';
+
+  @override
   String collectionAttachPhotosOneCard(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
