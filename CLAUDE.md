@@ -310,8 +310,11 @@ the `lib/sync/` core below.
   Connection), which an `AttachCaptionBar` replaces once
   `hasAttachSelection` holds. The caption field is the composer's own
   `TextEditingController`; over photos the bar is `AttachPhotosBar` (pills,
-  thumbnails only for staged photos without a `galleryId`). Focusing the caption (`captionFocus`, owned by the page) turns the sheet into a page
-  (back bar); back with a selection asks to discard (`PopScope`; the sheet is shown
+  thumbnails only for staged photos without a `galleryId`). Focusing the caption (`captionFocus`, owned by the page) turns the sheet into a page:
+  one `AnimationController` grows it into the status bar (the route has `useSafeArea: false`
+  and a transparent background; the sheet paints its own corners, squared at the top, and
+  an `AnnotatedRegion` styles the status bar while it lies under it) and swaps the handle
+  for a back arrow; back with a selection asks to discard (`PopScope`; the sheet is shown
   with `enableDrag: false`, whose pop would skip it), and Discard
   (`discardAttachSelection`) pops `true` so the page refocuses the composer.
   Switching mode drops the selection; a recording

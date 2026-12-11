@@ -136,10 +136,13 @@ void main() {
     ) async {
       await tester.pumpWidget(sheet());
       expect(find.byType(BackButton), findsNothing);
+      expect(tester.getRect(find.byType(AttachSheet)).top, greaterThan(0));
       await tester.tap(find.byType(TextField));
       await tester.pumpAndSettle();
       expect(find.byType(BackButton), findsOneWidget);
       expect(find.text('Recent'), findsOneWidget);
+      // It grows to the very top: a page, not a sheet.
+      expect(tester.getRect(find.byType(AttachSheet)).top, 0);
     });
 
     testWidgets('back asks to discard; Cancel keeps, Discard drops', (

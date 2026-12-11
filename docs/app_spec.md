@@ -214,9 +214,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   bar**: the mode's options (photos: *Optimize size*), a caption field, and a send button
   (with the photo count). Text typed in the composer moves into the caption and back when
   the sheet is dismissed; one send makes one card, exactly as the composer's send would.
-  Focusing the caption (or a Connection's label) turns the sheet into a **full page**:
-  full height with a back arrow and the mode's title, its body kept above the keyboard,
-  so the keyboard never squeezes the grid. Back from the page with a selection asks
+  Focusing the caption (or a Connection's label) turns the sheet into a **full page**,
+  in one quick motion: its top rises into the status bar (painted in the sheet's colour,
+  icons to match), the corners square off, and the handle gives way to a back arrow
+  beside the mode's title. Its body stays above the keyboard, so the keyboard never
+  squeezes the grid. Back from the page with a selection asks
   **Discard selection?**: Discard drops the selection, closes the sheet and leaves the
   composer focused with the typed text; Cancel stays on the page. Dismissing the
   collapsed sheet keeps the selection staged in the composer, as before.

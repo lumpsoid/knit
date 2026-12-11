@@ -242,12 +242,16 @@ class _CollectionPageState extends State<CollectionPage> {
     final discarded = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
+      // The sheet reaches under the status bar itself when it becomes the
+      // attach page, so the route neither insets it nor paints it: the sheet
+      // draws its own background and corners.
+      useSafeArea: false,
       showDragHandle: false,
       // The sheet's own handle drags it; the built-in drag would close the
       // attach page without asking to discard.
       enableDrag: false,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       builder: (sheetContext) => ListenableBuilder(
         listenable: input.state,
         builder: (sheetContext, _) => _attachSheet(sheetContext, input.state),
