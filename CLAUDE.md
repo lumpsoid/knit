@@ -567,6 +567,10 @@ the `lib/sync/` core below.
   recent (`OrderResetRequested`) and Done.
 - `card_links` is the shared owner of card links (§4.4): `CardLinksController`
   + `CardLinksState` + the one `LinkPickerSheet` (lazy two-level picker).
+  Its search field (`LinkPickerView.onSearch` → `CardLinksController.search`)
+  reads every card once per session (`loadAllCards`) and matches through the
+  pure `LinkTargetSearch` (every typed word starts a label word, search's
+  folding); the sheet and the "+" Connection mode both show it.
   Collection and Card Edit open the picker and add links through it; Card Edit
   and Connections remove links through it. The `LinkSource` rule (no self-link,
   no link to the card's own collection) lives in its domain. The picker marks

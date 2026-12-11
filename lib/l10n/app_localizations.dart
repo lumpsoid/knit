@@ -1184,6 +1184,24 @@ abstract class AppLocalizations {
   /// **'Link there'**
   String get linkPickerLinkThere;
 
+  /// No description provided for @linkPickerSearchCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get linkPickerSearchCollections;
+
+  /// No description provided for @linkPickerSearchCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get linkPickerSearchCards;
+
+  /// No description provided for @linkPickerNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches'**
+  String get linkPickerNoMatches;
+
   /// No description provided for @collectionLinkSelectedTitle.
   ///
   /// In en, this message translates to:

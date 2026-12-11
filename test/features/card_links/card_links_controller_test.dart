@@ -54,6 +54,21 @@ class _FakeRead implements LinkTargetsReadRepository {
     if (fail) return Failure(CardLinksReadFailure(StateError('boom')));
     return Ok(cards[collectionId] ?? const []);
   }
+
+  @override
+  Future<Result<List<CardInCollection>, CardLinksFailure>>
+  loadAllCards() async {
+    allCardReads++;
+    await allCardsGate?.future;
+    return Ok([
+      for (final MapEntry(:key, :value) in cards.entries)
+        for (final card in value)
+          CardInCollection(card: card, collectionId: key),
+    ]);
+  }
+
+  int allCardReads = 0;
+  Completer<void>? allCardsGate;
 }
 
 class _FakeWrite implements CardLinksWriteRepository {
@@ -175,6 +190,58 @@ void main() {
       slow.complete();
       await stale;
       expect(controller.state.collections!.single.id, 'fresh');
+    });
+  });
+
+  group('search', () {
+    test('a blank query reads nothing', () async {
+      await controller.openPicker(source);
+      await controller.search('  ');
+      expect(controller.state.searching, isFalse);
+      expect(read.allCardReads, 0);
+    });
+
+    test('reads every card once per session, on the first query', () async {
+      await controller.openPicker(source);
+      await controller.search('c');
+      await controller.search('c2');
+      expect(read.allCardReads, 1);
+      // The source card is never offered.
+      expect(controller.state.matchingCards!.map((c) => c.card.id), ['c2']);
+      expect(controller.state.matchingCollections, isEmpty);
+
+      await controller.openPicker(source);
+      expect(controller.state.query, isEmpty);
+      expect(controller.state.hasAllCards, isFalse);
+      await controller.search('c');
+      expect(read.allCardReads, 2);
+    });
+
+    test('matches collections by their label', () async {
+      await controller.openPicker(source);
+      await controller.search('col');
+      expect(controller.state.matchingCollections.map((c) => c.id), [
+        'col-1',
+        'col-2',
+      ]);
+    });
+
+    test('a slow read from an earlier session is dropped', () async {
+      await controller.openPicker(source);
+      final slow = Completer<void>();
+      read.allCardsGate = slow;
+      final stale = controller.search('c');
+      expect(controller.state.matchingCards, isNull, reason: 'loading');
+      read.allCardsGate = null;
+      await controller.openPicker(source);
+      read.cards = {
+        'col-2': [_card('fresh')],
+      };
+      await controller.search('fresh');
+      slow.complete();
+      await stale;
+      expect(controller.state.matchingCards!.map((c) => c.card.id), ['fresh']);
+      expect(read.allCardReads, 2);
     });
   });
 

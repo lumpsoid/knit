@@ -247,6 +247,9 @@
   },
   "linkPickerNewCollection": "Новая коллекция",
   "linkPickerLinkThere": "Связать с ней",
+  "linkPickerSearchCollections": "Коллекции",
+  "linkPickerSearchCards": "Карточки",
+  "linkPickerNoMatches": "Ничего не найдено",
   "collectionLinkSelectedTitle": "{count, plural, =1{Связать 1 карточку с…} few{Связать {count} карточки с…} many{Связать {count} карточек с…} other{Связать {count} карточки с…}}",
   "@collectionLinkSelectedTitle": {
     "placeholders": {

@@ -643,6 +643,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get linkPickerLinkThere => 'Связать с ней';
 
   @override
+  String get linkPickerSearchCollections => 'Коллекции';
+
+  @override
+  String get linkPickerSearchCards => 'Карточки';
+
+  @override
+  String get linkPickerNoMatches => 'Ничего не найдено';
+
+  @override
   String collectionLinkSelectedTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

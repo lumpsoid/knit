@@ -409,6 +409,12 @@ links to — collections, cards, Recent chips — show a ✓ ("Linked"); tapping
 that link (the same signed delete as Card Edit's). The "+" Connection block has no source
 card yet, so it shows no ✓.
 
+A **search field** tops the collections level ("Search collections and cards"). Typing
+lists, in place of the level, the collections and then the cards (each with its collection's
+name, at most 30) whose label has a word starting with every typed word, folded like Search
+(§3.2: case, accents). Only targets the picker would offer are listed; the cards are read
+once per picking session, on the first query. Clearing the field shows the level again.
+
 Below the Recent row, a **New collection** row (as in Move's picker) grows into the shared
 title line (§4.1); a title like a collection the picker offers suggests **Link there**
 instead. Sending creates the collection and links to it in **one transaction**, then

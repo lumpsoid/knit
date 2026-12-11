@@ -341,6 +341,8 @@ class _CollectionPageState extends State<CollectionPage> {
           selectedId: composer.connectionTarget?.id,
           onOpenCollection: (id) =>
               unawaited(CollectionScope.cardLinks.openCollection(id)),
+          onSearch: (query) =>
+              unawaited(CollectionScope.cardLinks.search(query)),
           onChoice: (choice) {
             // A new card has no links yet, so nothing is ever unpicked.
             if (choice case LinkTargetPicked(:final target)) {

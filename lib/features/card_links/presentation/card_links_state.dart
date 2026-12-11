@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/core/recents/domain/recent_targets.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/card_links/domain/link_target_search.dart';
 
 /// The link picker's state (§4.4) — a [ChangeNotifier] the shared
 /// [CardLinksController] owns and mutates, and the picker sheet listens to.
@@ -13,6 +14,8 @@ class CardLinksState extends ChangeNotifier {
   RecentTargets _recents = const RecentTargets();
   LinkedTargets _linked = const LinkedTargets();
   final Map<String, List<LinkTarget>> _cards = {};
+  String _query = '';
+  List<CardInCollection>? _allCards;
 
   /// What the session picks; null before a picker has opened.
   LinkPick? get source => _source;
@@ -62,6 +65,43 @@ class CardLinksState extends ChangeNotifier {
     ];
   }
 
+  /// The search typed in the picker; blank ⇒ the two levels show.
+  String get query => _query;
+
+  bool get searching => _query.trim().isNotEmpty;
+
+  /// Whether every card has loaded for the search.
+  bool get hasAllCards => _allCards != null;
+
+  /// The [collections] the search matches.
+  List<LinkTarget> get matchingCollections =>
+      LinkTargetSearch.collections(_query, collections ?? const []);
+
+  /// The cards the search matches that the [source] may link to; null while
+  /// they load.
+  List<CardInCollection>? get matchingCards {
+    final all = _allCards;
+    final source = _source;
+    if (all == null) return null;
+    final listed = {for (final c in collections ?? const []) c.id};
+    return LinkTargetSearch.cards(_query, [
+      for (final c in all)
+        if (listed.contains(c.collectionId) &&
+            (source?.canLinkToCard(c.card.id) ?? true))
+          c,
+    ]);
+  }
+
+  void setQuery(String query) {
+    _query = query;
+    notifyListeners();
+  }
+
+  void showAllCards(List<CardInCollection> cards) {
+    _allCards = cards;
+    notifyListeners();
+  }
+
   /// Whether the source card already links to [target] — its ✓ (§4.4).
   bool isLinked(LinkTarget target) => _linked.has(target);
 
@@ -80,6 +120,8 @@ class CardLinksState extends ChangeNotifier {
     _recents = const RecentTargets();
     _linked = const LinkedTargets();
     _cards.clear();
+    _query = '';
+    _allCards = null;
     notifyListeners();
   }
 

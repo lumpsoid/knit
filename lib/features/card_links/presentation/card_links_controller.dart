@@ -99,6 +99,32 @@ class CardLinksController {
     );
   }
 
+  /// The picker's search field: show what [query] matches. The cards are read
+  /// once per session, on the first query.
+  Future<void> search(String query) async {
+    state.setQuery(query);
+    final session = _session;
+    if (!state.searching || state.hasAllCards || _cardsLoadSession == session) {
+      return;
+    }
+    _cardsLoadSession = session;
+    final result = await _read.loadAllCards();
+    if (session != _session) return;
+    state.showAllCards(
+      result.fold((cards) => cards, (failure) {
+        _log.severe(
+          'Link search cards load failed',
+          failure.error,
+          failure.stackTrace,
+        );
+        return const [];
+      }),
+    );
+  }
+
+  /// The session whose search cards are loading or loaded.
+  int? _cardsLoadSession;
+
   /// Link the [sourceKind] entity [sourceId] — a card unless an Undo restores
   /// a collection's link — to the [targetKind] entity [targetId]; a pair
   /// already linked stays as it is (§6.4). A collection linked to is

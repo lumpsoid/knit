@@ -635,6 +635,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkPickerLinkThere => 'Link there';
 
   @override
+  String get linkPickerSearchCollections => 'Collections';
+
+  @override
+  String get linkPickerSearchCards => 'Cards';
+
+  @override
+  String get linkPickerNoMatches => 'Nothing matches';
+
+  @override
   String collectionLinkSelectedTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

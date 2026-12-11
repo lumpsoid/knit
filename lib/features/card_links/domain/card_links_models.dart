@@ -22,6 +22,15 @@ class LinkTarget {
   final bool own;
 }
 
+/// A card the picker's search may offer, with the collection it sits in.
+@immutable
+class CardInCollection {
+  const CardInCollection({required this.card, required this.collectionId});
+
+  final LinkTarget card;
+  final String collectionId;
+}
+
 /// What a picker session picks, and which of the listed entities it may pick.
 sealed class LinkPick {
   const LinkPick();
