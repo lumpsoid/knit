@@ -872,6 +872,12 @@ abstract class AppLocalizations {
   /// **'Send it, or discard it and record again.'**
   String get collectionAttachClipHint;
 
+  /// No description provided for @collectionAttachPhotosOneCard.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo · one card} other{{count} photos · one card}}'**
+  String collectionAttachPhotosOneCard(int count);
+
   /// No description provided for @collectionAddMorePhotos.
   ///
   /// In en, this message translates to:

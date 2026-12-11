@@ -476,6 +476,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отправьте или удалите и запишите заново.';
 
   @override
+  String collectionAttachPhotosOneCard(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count фото · одна карточка',
+      one: '1 фото · одна карточка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get collectionAddMorePhotos => 'Добавить ещё фото';
 
   @override

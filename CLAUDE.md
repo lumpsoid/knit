@@ -309,7 +309,8 @@ the `lib/sync/` core below.
   state: the mode's body above an `AttachModeRow` (Gallery · File · Audio ·
   Connection), which an `AttachCaptionBar` replaces once
   `hasAttachSelection` holds. The caption field is the composer's own
-  `TextEditingController`. Switching mode drops the selection; a recording
+  `TextEditingController`; over photos the bar is `AttachPhotosBar` (pills,
+  thumbnails only for staged photos without a `galleryId`). Switching mode drops the selection; a recording
   locks the row (`attachModeLocked`), and dismissing mid-recording cancels it.
   Gallery is `AttachGalleryGrid`: the library's recent photos (images only,
   60 a page) behind the `GalleryPort` (`PhotoManagerGallery` on Android/iOS,

@@ -469,6 +469,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Send it, or discard it and record again.';
 
   @override
+  String collectionAttachPhotosOneCard(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos · one card',
+      one: '1 photo · one card',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get collectionAddMorePhotos => 'Add more photos';
 
   @override

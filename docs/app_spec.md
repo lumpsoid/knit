@@ -259,9 +259,11 @@ deleted. Archiving takes it off the home timeline without losing anything.
   as they are. The choice carries over to the next photo on that page; it is device-local
   UI, never synced.
 - **Several images on one card:** the attach sheet's Gallery selects several photos at once,
-  and the camera adds one more to those selected. They show numbered in the grid, and the caption
-  bar's thumbnail row shows every selected photo (camera shots and system-picker picks
-  too), each with its own ✕; one send makes **one image card** holding them all in pick order. Card Edit
+  and the camera adds one more to those selected. They show numbered in the grid; the caption
+  bar shows pills ("Optimize size", "N photos · one card") and the size line, plus a thumbnail
+  with a ✕ only for the photos the grid can't show (camera shots and system-picker picks).
+  The composer under the sheet still shows every staged photo. One send makes **one image
+  card** holding them all in pick order. Card Edit
   adds more photos to an image card and removes any one of them (§4.3). The bubble lays them
   out as a grid (one wide, two side by side, three as one big and two small, four or more as
   a 2×2 grid with a "+N" on the last tile); a tap opens the full-screen viewer on that image.

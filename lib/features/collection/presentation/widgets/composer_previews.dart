@@ -58,7 +58,6 @@ class PendingImagesPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final onOptimizeChanged = this.onOptimizeChanged;
     return Padding(
@@ -86,32 +85,13 @@ class PendingImagesPreview extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: optimizing
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.collectionImageOptimizing,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.collectionImageOptimizingHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      )
-                    : Text(
-                        _sizeLabel(l10n),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                child: _ImagesStatus(
+                  size: size,
+                  optimize: optimize,
+                  optimizedSize: optimizedSize,
+                  optimizing: optimizing,
+                  alreadySmall: alreadySmall,
+                ),
               ),
               if (onOptimizeChanged != null) ...[
                 const SizedBox(width: 8),
@@ -127,6 +107,58 @@ class PendingImagesPreview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The staged photos' size line under the thumbnails or pills: their size as
+/// picked, what the optimized copies save once ready, or — while optimizing —
+/// what is happening and that it takes a moment.
+class _ImagesStatus extends StatelessWidget {
+  const _ImagesStatus({
+    required this.size,
+    required this.optimize,
+    required this.optimizedSize,
+    required this.optimizing,
+    required this.alreadySmall,
+  });
+
+  final int size;
+  final bool optimize;
+  final int? optimizedSize;
+  final bool optimizing;
+  final bool alreadySmall;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    if (!optimizing) {
+      return Text(
+        _sizeLabel(l10n),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.collectionImageOptimizing,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          l10n.collectionImageOptimizingHint,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
 
   String _sizeLabel(AppLocalizations l10n) {
     final original = formatByteSize(size);
@@ -137,6 +169,92 @@ class PendingImagesPreview extends StatelessWidget {
     return l10n.collectionImageSizeSaved(
       original,
       formatByteSize(optimizedSize),
+    );
+  }
+}
+
+/// The attach sheet's caption bar over staged photos (§4.2): pills, not a
+/// second gallery. The "Optimize size" chip and "N photos · one card", then
+/// the size line. Only the photos the grid can't show ([unseen]: camera shots,
+/// system-picker picks) get thumbnails here, each with a ✕ ([onRemove] gets
+/// its index in [unseen]); the grid's picks are numbered in the grid itself.
+class AttachPhotosBar extends StatelessWidget {
+  const AttachPhotosBar({
+    super.key,
+    required this.count,
+    required this.unseen,
+    required this.size,
+    required this.onRemove,
+    this.optimize = false,
+    this.optimizedSize,
+    this.optimizing = false,
+    this.alreadySmall = false,
+    this.onOptimizeChanged,
+  });
+
+  /// Every staged photo, the grid's picks included.
+  final int count;
+  final List<PendingImageThumb> unseen;
+  final int size;
+  final ValueChanged<int> onRemove;
+  final bool optimize;
+  final int? optimizedSize;
+  final bool optimizing;
+  final bool alreadySmall;
+  final ValueChanged<bool>? onOptimizeChanged;
+
+  static const double _thumbSize = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final onOptimizeChanged = this.onOptimizeChanged;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (unseen.isNotEmpty) ...[
+            SizedBox(
+              height: _thumbSize,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: unseen.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) => _PendingThumb(
+                  image: unseen[index],
+                  size: _thumbSize,
+                  onRemove: () => onRemove(index),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (onOptimizeChanged != null)
+                FilterChip(
+                  label: Text(l10n.collectionImageOptimize),
+                  selected: optimize,
+                  onSelected: onOptimizeChanged,
+                ),
+              Chip(label: Text(l10n.collectionAttachPhotosOneCard(count))),
+            ],
+          ),
+          const SizedBox(height: 4),
+          _ImagesStatus(
+            size: size,
+            optimize: optimize,
+            optimizedSize: optimizedSize,
+            optimizing: optimizing,
+            alreadySmall: alreadySmall,
+          ),
+        ],
+      ),
     );
   }
 }

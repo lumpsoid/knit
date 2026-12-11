@@ -203,6 +203,12 @@
   "collectionAttachTitleAudio": "Voice note",
   "collectionAttachRecordHint": "Tap to record",
   "collectionAttachClipHint": "Send it, or discard it and record again.",
+  "collectionAttachPhotosOneCard": "{count, plural, =1{1 photo · one card} other{{count} photos · one card}}",
+  "@collectionAttachPhotosOneCard": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "collectionAddMorePhotos": "Add more photos",
   "collectionAudioStart": "Start recording",
   "collectionAudioStop": "Stop",

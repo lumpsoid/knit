@@ -418,22 +418,27 @@ class _CollectionPageState extends State<CollectionPage> {
     );
   }
 
-  /// The selection above the caption: the photos (with Optimize size), the
-  /// file (the composer's own staged previews), or the Connection's target.
+  /// The selection above the caption: the photos' pills (with Optimize size;
+  /// thumbnails only for those the grid can't show), the file, or the
+  /// Connection's target.
   Widget _attachPreview(CollectionComposerState composer) {
     final input = _composerInput;
     if (composer.hasPendingImages) {
-      return PendingImagesPreview(
-        images: [
-          for (final image in composer.pendingImages)
+      final unseen = [
+        for (final image in composer.pendingImages)
+          if (image.galleryId == null) image,
+      ];
+      return AttachPhotosBar(
+        count: composer.pendingImages.length,
+        unseen: [
+          for (final image in unseen)
             PendingImageThumb(
               bytes: image.original.bytes,
               optimizing: composer.isOptimizing(image),
             ),
         ],
         size: composer.pendingImagesSize,
-        onRemove: (index) => input.removeImage(composer.pendingImages[index]),
-        onAdd: () => unawaited(input.pickImage(ImagePickerSource.gallery)),
+        onRemove: (index) => input.removeImage(unseen[index]),
         optimize: composer.optimizeImages,
         optimizedSize: composer.optimizedImagesSize,
         optimizing: composer.optimizingImage,
