@@ -609,6 +609,31 @@ void main() {
       expect(next.filter, ConnectionsFilter.all);
     });
 
+    test('a focus move drops the old rows and mentions (skeleton, §4.4)', () {
+      for (final action in <ConnectionsAction>[
+        ConnectionTapped(inc),
+        const CrumbTapped(0),
+        const BackRequested(),
+      ]) {
+        final (next, _) = updater.update(
+          readyWith(ConnectionsFilter.all),
+          action,
+        );
+        expect(next.status, ConnectionsStatus.loading, reason: '$action');
+        expect(next.data, isNull, reason: '$action');
+        expect(next.mentions, isNull, reason: '$action');
+      }
+    });
+
+    test('a reload of the same focus keeps its rows until the fresh ones', () {
+      final (next, effects) = updater.update(
+        readyWith(ConnectionsFilter.all),
+        const ReloadRequested(),
+      );
+      expect(effects!.single, isA<LoadConnectionsEffect>());
+      expect(next.data, same(full));
+    });
+
     test('a reload that keeps rows in the chosen list keeps the filter', () {
       final (next, _) = updater.update(
         readyWith(ConnectionsFilter.linksOut, breadcrumb: const [rootCrumb]),

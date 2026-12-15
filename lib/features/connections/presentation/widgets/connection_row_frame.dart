@@ -38,6 +38,13 @@ class ConnectionRowFrame extends StatefulWidget {
 class _ConnectionRowFrameState extends State<ConnectionRowFrame>
     with SingleTickerProviderStateMixin {
   static const double _fadedOpacity = 0.6;
+  static const BorderRadius _radius = BorderRadius.all(Radius.circular(16));
+
+  /// The prototype's light-theme row shadow (`0 1px 2px rgba(0,0,0,.06)`):
+  /// a soft lift off the page, not an outline. Dark rows have none.
+  static const List<BoxShadow> _lightShadow = [
+    BoxShadow(color: Color(0x0F000000), offset: Offset(0, 1), blurRadius: 2),
+  ];
 
   /// The prototype's flash: held for the first 30%, then eased out.
   static const Duration _flashDuration = Duration(milliseconds: 1400);
@@ -91,11 +98,9 @@ class _ConnectionRowFrameState extends State<ConnectionRowFrame>
     final surface = light
         ? scheme.surfaceContainerLowest
         : scheme.surfaceContainerHigh;
-    final row = Material(
+    final material = Material(
       color: Color.lerp(surface, scheme.primaryContainer, flashAmount),
-      borderRadius: BorderRadius.circular(16),
-      elevation: light ? 0.5 : 0,
-      shadowColor: Colors.black26,
+      borderRadius: _radius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onOpen,
@@ -131,6 +136,15 @@ class _ConnectionRowFrameState extends State<ConnectionRowFrame>
         ),
       ),
     );
+    final row = light
+        ? DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: _radius,
+              boxShadow: _lightShadow,
+            ),
+            child: material,
+          )
+        : material;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: widget.faded ? Opacity(opacity: _fadedOpacity, child: row) : row,
