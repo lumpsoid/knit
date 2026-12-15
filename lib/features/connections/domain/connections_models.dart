@@ -265,6 +265,15 @@ class ConnectionsData {
 
   bool get isEmpty => outgoing.isEmpty && incoming.isEmpty;
 
+  /// The collection of a focused card the user may link from: their own
+  /// card, not one in an imported, read-only collection. Null for a
+  /// collection focus or an imported card (no "Make a link", §4.4).
+  String? get linkableCardCollectionId => switch (focus) {
+    CardEndpointPreview(:final collectionId, importedFrom: null) =>
+      collectionId,
+    _ => null,
+  };
+
   /// Where the focus header's Open goes: the focused collection, or a focused
   /// card's collection scrolled to the card.
   CollectionOpening get focusOpening => CollectionOpening.of(focusId, focus);

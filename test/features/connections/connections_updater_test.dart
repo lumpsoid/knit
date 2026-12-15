@@ -433,7 +433,22 @@ void main() {
 
     test('mentions alone keep the page from the empty view', () {
       expect(ready.isEmpty, isFalse);
-      expect(ready.copyWith(clearMentions: true).isEmpty, isTrue);
+      expect(ready.copyWith(mentions: UnlinkedMentions.none).isEmpty, isTrue);
+    });
+
+    test('no empty view while the mentions are still being read', () {
+      final pending = ready.copyWith(clearMentions: true);
+      expect(pending.mentionsPending, isTrue);
+      expect(pending.isEmpty, isFalse);
+      final (answered, _) = updater.update(
+        pending,
+        const MentionsLoaded(
+          collectionId: 'root',
+          mentions: UnlinkedMentions.none,
+        ),
+      );
+      expect(answered.mentionsPending, isFalse);
+      expect(answered.isEmpty, isTrue);
     });
 
     test('Link takes the row out and links it to the focus', () {
@@ -654,6 +669,99 @@ void main() {
         ),
       );
       expect(next.filter, ConnectionsFilter.all);
+    });
+  });
+
+  group('empty view + Make a link (§4.4)', () {
+    ConnectionsState cardFocus({String? importedFrom, bool links = false}) =>
+        ConnectionsState(
+          status: ConnectionsStatus.ready,
+          breadcrumb: const [
+            ConnectionCrumb(
+              kind: ConnectedEntityKind.card,
+              id: 'card',
+              title: 'A card',
+            ),
+          ],
+          data: ConnectionsData(
+            focusKind: ConnectedEntityKind.card,
+            focusId: 'card',
+            focus: CardEndpointPreview(
+              text: 'A card',
+              collectionId: 'holder',
+              collectionTitle: 'Holder',
+              importedFrom: importedFrom,
+            ),
+            outgoing: links
+                ? [item('l1', direction: ConnectionDirection.outgoing)]
+                : const [],
+            incoming: const [],
+          ),
+        );
+
+    test('a card with no links is empty at once (it has no mentions)', () {
+      expect(cardFocus().mentionsPending, isFalse);
+      expect(cardFocus().isEmpty, isTrue);
+      expect(cardFocus(links: true).isEmpty, isFalse);
+    });
+
+    test('an own card focus links the picked target', () {
+      final (next, effects) = updater.update(
+        cardFocus(),
+        const MakeLinkRequested(
+          targetKind: ConnectedEntityKind.collection,
+          targetId: 'trips',
+        ),
+      );
+      expect(next.breadcrumb.single.id, 'card');
+      final link = effects!.single as MakeLinkEffect;
+      expect(link.cardId, 'card');
+      expect(link.targetKind, ConnectedEntityKind.collection);
+      expect(link.targetId, 'trips');
+    });
+
+    test('a new collection is made and linked from the focused card', () {
+      final (_, effects) = updater.update(
+        cardFocus(),
+        const MakeLinkToNewCollectionRequested('  Ideas '),
+      );
+      final make = effects!.single as MakeLinkToNewCollectionEffect;
+      expect(make.cardId, 'card');
+      expect(make.title, 'Ideas');
+      final (_, blank) = updater.update(
+        cardFocus(),
+        const MakeLinkToNewCollectionRequested('  '),
+      );
+      expect(blank, isNull);
+    });
+
+    test('an imported card or a collection focus never links', () {
+      const pick = MakeLinkRequested(
+        targetKind: ConnectedEntityKind.card,
+        targetId: 'other',
+      );
+      final (_, imported) = updater.update(
+        cardFocus(importedFrom: 'ana#3f2a'),
+        pick,
+      );
+      expect(imported, isNull);
+      final (_, collection) = updater.update(
+        ConnectionsState(
+          status: ConnectionsStatus.ready,
+          breadcrumb: const [
+            ConnectionCrumb(
+              kind: ConnectedEntityKind.collection,
+              id: 'root',
+              title: 'Root',
+            ),
+          ],
+          data: data(),
+        ),
+        pick,
+      );
+      expect(collection, isNull);
+      final (_, unloaded) = updater.update(const ConnectionsState(), pick);
+      expect(unloaded, isNull);
     });
   });
 }

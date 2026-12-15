@@ -352,6 +352,7 @@ void bootstrap(AppConfig config) {
   );
   CollectionScope.setCardLinks(cardLinks);
   CardEditScope.setCardLinks(cardLinks);
+  ConnectionsScope.setCardLinks(cardLinks);
   // Search (§3.2/§4.1), opened from the Timeline app bar, or from a
   // collection's ⋮ menu narrowed to it (§4.2) or pre-filtered to what links to
   // it ("Find linked cards"): a fresh controller per page; a tapped hit writes

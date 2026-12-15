@@ -917,11 +917,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionsDeletedItem => 'Удалённый элемент';
 
   @override
-  String get connectionsEmptyTitle => 'Пока нет связей';
+  String get connectionsEmptyTitle => 'Пока ничего не связано';
 
   @override
-  String get connectionsEmptyBody =>
-      'Свяжите карточку с коллекцией, и она появится здесь.';
+  String get connectionsEmptyBodyCard =>
+      'Свяжите эту карточку с коллекцией или другой карточкой, и обе стороны появятся здесь.';
+
+  @override
+  String get connectionsEmptyBodyCollection =>
+      'Свяжите карточку с этой коллекцией, и обе стороны появятся здесь. Карточки, где упоминается её название, тоже появятся.';
+
+  @override
+  String get connectionsMakeLink => 'Создать связь';
 
   @override
   String get connectionsLoadError => 'Не удалось загрузить связи.';

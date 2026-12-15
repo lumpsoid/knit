@@ -55,3 +55,27 @@ class LinkMentionEffect extends ConnectionsEffect {
 class ReleaseImagesEffect extends ConnectionsEffect {
   const ReleaseImagesEffect();
 }
+
+/// Link the focused card [cardId] to the [targetKind] [targetId] (the empty
+/// view's "Make a link", §4.4), then re-read.
+class MakeLinkEffect extends ConnectionsEffect {
+  const MakeLinkEffect({
+    required this.cardId,
+    required this.targetKind,
+    required this.targetId,
+  });
+  final String cardId;
+  final ConnectedEntityKind targetKind;
+  final String targetId;
+}
+
+/// Create a collection titled [title] and link the focused card [cardId] to
+/// it in one write, then re-read.
+class MakeLinkToNewCollectionEffect extends ConnectionsEffect {
+  const MakeLinkToNewCollectionEffect({
+    required this.cardId,
+    required this.title,
+  });
+  final String cardId;
+  final String title;
+}

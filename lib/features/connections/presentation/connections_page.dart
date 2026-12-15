@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
@@ -21,6 +23,7 @@ import 'package:knit/features/connections/presentation/widgets/connections_error
 import 'package:knit/features/connections/presentation/widgets/connections_filter_chips.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_focus_header.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_section_header.dart';
+import 'package:knit/features/connections/presentation/widgets/connections_skeleton_row.dart';
 import 'package:knit/features/connections/presentation/widgets/mention_row.dart';
 
 /// The Connections view (§4.4) — a focus header naming the entity (with Open),
@@ -31,7 +34,9 @@ import 'package:knit/features/connections/presentation/widgets/mention_row.dart'
 /// own cards or collections, undoable from the snackbar). Each broken link is
 /// a calm §8.6.1 row whose Clear acts at once, undoable from the snackbar. A collection focus
 /// adds "Mentioned in" (§8.6.5): cards elsewhere that name it without linking,
-/// each with a Link button.
+/// each with a Link button. The first load shows the focus header (from the
+/// route args) over placeholder rows; with nothing to show, an own card offers
+/// "Make a link" through the shared link picker.
 class ConnectionsPage extends StatefulWidget {
   const ConnectionsPage({super.key});
 
@@ -152,6 +157,28 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
     Navigator.of(context).push(CollectionPage.route());
   }
 
+  /// The empty view's "Make a link" (an own card focus, §4.4): pick a target
+  /// in the shared link picker; the write and the re-read run in the shell.
+  Future<void> _makeLink(String cardId, String collectionId) async {
+    final picked = await LinkPickerSheet.show(
+      context,
+      links: ConnectionsScope.cardLinks,
+      source: LinkSource(cardId: cardId, collectionId: collectionId),
+    );
+    if (!mounted) return;
+    switch (picked) {
+      case LinkTargetPicked(:final target):
+        _controller.dispatch(
+          MakeLinkRequested(targetKind: target.kind, targetId: target.id),
+        );
+      case LinkToNewCollection(:final title):
+        _controller.dispatch(MakeLinkToNewCollectionRequested(title));
+      // A card with no links has no ✓ to tap again.
+      case LinkTargetUnpicked() || null:
+        break;
+    }
+  }
+
   /// Open a mention's card inside its collection, scrolled to and highlighted
   /// (the Collection carrier's `focusCardId`, §4.2).
   void _openMention(UnlinkedMention mention) {
@@ -186,6 +213,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
               bottom: state.breadcrumb.length > 1
                   ? ConnectionsBreadcrumb(
                       titles: [for (final c in state.breadcrumb) c.title],
+                      kinds: [for (final c in state.breadcrumb) c.kind],
                       onTap: (i) => _controller.dispatch(CrumbTapped(i)),
                     )
                   : null,
@@ -200,9 +228,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   Widget _body(ConnectionsState state) {
     switch (state.status) {
       case ConnectionsStatus.loading:
-        if (state.data == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (state.data == null) return _skeleton(state);
         return _list(state);
       case ConnectionsStatus.failed:
         return ConnectionsErrorView(
@@ -212,6 +238,25 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
       case ConnectionsStatus.ready:
         return _list(state);
     }
+  }
+
+  /// The first load: the focus header from what the route args said, over
+  /// placeholder rows (no spinner).
+  Widget _skeleton(ConnectionsState state) {
+    final focus = state.breadcrumb.isEmpty ? null : state.breadcrumb.last;
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: 4, bottom: 16),
+      children: [
+        if (focus != null)
+          ConnectionsFocusHeader.pending(
+            isCard: focus.kind == ConnectedEntityKind.card,
+            title: focus.title,
+          ),
+        const SizedBox(height: 28),
+        for (var i = 0; i < 4; i++) const ConnectionsSkeletonRow(),
+      ],
+    );
   }
 
   Widget _list(ConnectionsState state) {
@@ -238,7 +283,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
           children: [
             _focusHeader(data),
             if (state.status == ConnectionsStatus.ready && state.isEmpty)
-              const ConnectionsEmptyView(),
+              _emptyView(data),
             if (counts.all > 0)
               ConnectionsFilterChips(
                 counts: counts,
@@ -255,6 +300,11 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
               ConnectionsSectionHeader(l10n.connectionsLinkedFrom),
               for (final item in data.incoming)
                 _row(item, flash: state.flashes(item)),
+            ],
+            if (filter.shows(ConnectionsSection.mentions) &&
+                state.mentionsPending) ...[
+              ConnectionsSectionHeader(l10n.connectionsMentionedIn),
+              const ConnectionsSkeletonRow(small: true),
             ],
             if (filter.shows(ConnectionsSection.mentions) &&
                 mentions != null &&
@@ -285,6 +335,18 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Nothing to show: the copy for the focus's kind, and "Make a link" for a
+  /// card the user may link from.
+  Widget _emptyView(ConnectionsData data) {
+    final collectionId = data.linkableCardCollectionId;
+    return ConnectionsEmptyView(
+      cardFocus: data.focusKind == ConnectedEntityKind.card,
+      onMakeLink: collectionId == null
+          ? null
+          : () => _makeLink(data.focusId, collectionId),
     );
   }
 

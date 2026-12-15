@@ -5,6 +5,7 @@ import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
+import 'package:knit/features/card_links/domain/card_links_failure.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
@@ -23,7 +24,8 @@ import 'package:knit/features/connections/presentation/connections_ui_effect.dar
 /// [UnlinkedMentionFinder]'s pick over the read corpus. Removing a link,
 /// clearing a broken one, and their Undo write the same way, then re-read; a
 /// removal raises the "Link removed" snackbar and a clear the "Broken link
-/// cleared" one, each carrying the Undo.
+/// cleared" one, each carrying the Undo. The empty view's "Make a link" writes
+/// through the card links too, then re-reads.
 /// Each load tells the shared [AttachmentImageCache] which thumbnails the page
 /// shows (the focus header's and the rows'); leaving releases them.
 class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
@@ -91,12 +93,21 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
               ),
             ),
           ),
-          // The section is extra: a failed read just leaves it out.
-          (failure) => _log.severe(
-            'Connections mentions load failed',
-            failure.error,
-            failure.stackTrace,
-          ),
+          // The section is extra: a failed read just leaves it out (and ends
+          // its placeholder row).
+          (failure) {
+            _log.severe(
+              'Connections mentions load failed',
+              failure.error,
+              failure.stackTrace,
+            );
+            dispatch(
+              MentionsLoaded(
+                collectionId: collectionId,
+                mentions: UnlinkedMentions.none,
+              ),
+            );
+          },
         );
 
       case LinkMentionEffect(:final cardId, :final collectionId):
@@ -116,6 +127,21 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
           );
           dispatch(const ReloadRequested());
         });
+
+      case MakeLinkEffect(:final cardId, :final targetKind, :final targetId):
+        final result = await _cardLinks.link(
+          sourceId: cardId,
+          targetKind: targetKind,
+          targetId: targetId,
+        );
+        _afterMakeLink(result.error, dispatch);
+
+      case MakeLinkToNewCollectionEffect(:final cardId, :final title):
+        final result = await _cardLinks.linkToNewCollection(
+          sourceIds: [cardId],
+          title: title,
+        );
+        _afterMakeLink(result.error, dispatch);
 
       case RemoveLinkEffect(:final linkId, :final ends):
         final result = await _cardLinks.unlink(linkId);
@@ -174,5 +200,24 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
         );
         dispatch(const ReloadRequested());
     }
+  }
+
+  /// After "Make a link": re-read either way, so the projection shows what was
+  /// written; a failed write also says so.
+  void _afterMakeLink(
+    CardLinksFailure? failure,
+    void Function(ConnectionsAction) dispatch,
+  ) {
+    if (failure != null) {
+      _log.severe(
+        'Connections make-link failed',
+        failure.error,
+        failure.stackTrace,
+      );
+      _effectEmitter.push(
+        const ConnectionsShowMessageUiEffect(ConnectionsMessage.linkFailed),
+      );
+    }
+    dispatch(const ReloadRequested());
   }
 }

@@ -15,7 +15,8 @@ import 'package:knit/features/connections/presentation/connections_state.dart';
 /// Remove (a removable row only), Clear (a broken row only) and their
 /// Undo write, then re-read. A filter chip narrows the page to one list; every
 /// focus move resets it to All, and a list that empties (its last row gone)
-/// falls back to All, as [ConnectionsFilterCounts.settle] decides.
+/// falls back to All, as [ConnectionsFilterCounts.settle] decides. The empty
+/// view's "Make a link" (an own card focus only) writes, then re-reads.
 class ConnectionsUpdater
     implements Updater<ConnectionsState, ConnectionsAction, ConnectionsEffect> {
   const ConnectionsUpdater();
@@ -154,6 +155,28 @@ class ConnectionsUpdater
       case FilterChosen(:final filter):
         return (state.copyWith(filter: state.counts.settle(filter)), null);
 
+      case MakeLinkRequested(:final targetKind, :final targetId):
+        final cardId = _linkableCardId(state);
+        if (cardId == null) return (state, null);
+        return (
+          state,
+          [
+            MakeLinkEffect(
+              cardId: cardId,
+              targetKind: targetKind,
+              targetId: targetId,
+            ),
+          ],
+        );
+
+      case MakeLinkToNewCollectionRequested(:final title):
+        final cardId = _linkableCardId(state);
+        if (cardId == null || title.trim().isEmpty) return (state, null);
+        return (
+          state,
+          [MakeLinkToNewCollectionEffect(cardId: cardId, title: title.trim())],
+        );
+
       case DeactivateFeature():
         return (state, const [ReleaseImagesEffect()]);
     }
@@ -177,6 +200,14 @@ class ConnectionsUpdater
       ),
       [LoadConnectionsEffect(kind: focus.kind, id: focus.id)],
     );
+  }
+
+  /// The focused card's id when the user may link from it (their own card,
+  /// loaded); null otherwise.
+  static String? _linkableCardId(ConnectionsState state) {
+    final data = state.data;
+    if (data == null || data.linkableCardCollectionId == null) return null;
+    return data.focusId;
   }
 
   /// The focused collection's id, or null when the focus is not a collection.
