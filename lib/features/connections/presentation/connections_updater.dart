@@ -11,7 +11,8 @@ import 'package:knit/features/connections/presentation/connections_state.dart';
 /// loaded payload refines the current crumb's title to the entity's real label.
 /// A collection focus then loads its "Mentioned in" list (§8.6.5) as a second
 /// step; a Link takes the row out at once and re-reads, so it reappears as a
-/// backlink, which flashes once (`justLinkedCardId`, cleared after it shows).
+/// backlink, which flashes once (`justLinkedCardId`, cleared after it shows,
+/// or when the Link fails to write).
 /// Remove (a removable row only), Clear (a broken row only) and their
 /// Undo write, then re-read. A filter chip narrows the page to one list; every
 /// focus move resets it to All, and a list that empties (its last row gone)
@@ -96,6 +97,10 @@ class ConnectionsUpdater
           ),
           [LinkMentionEffect(cardId: cardId, collectionId: collectionId)],
         );
+
+      case LinkMentionFailed(:final cardId):
+        if (state.justLinkedCardId != cardId) return (state, null);
+        return (state.copyWith(clearJustLinked: true), null);
 
       case JustLinkedFlashShown():
         if (state.justLinkedCardId == null) return (state, null);

@@ -125,6 +125,7 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
           _effectEmitter.push(
             const ConnectionsShowMessageUiEffect(ConnectionsMessage.linkFailed),
           );
+          dispatch(LinkMentionFailed(cardId));
           dispatch(const ReloadRequested());
         });
 
