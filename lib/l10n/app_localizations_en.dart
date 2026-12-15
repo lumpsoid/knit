@@ -867,9 +867,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsOpen => 'Open in collection';
 
   @override
-  String get connectionsBrokenLink => 'Broken link';
-
-  @override
   String connectionsLinkedDeleted(String kind) {
     return 'The linked $kind was deleted';
   }
@@ -924,7 +921,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsFilterMentions => 'Mentions';
 
   @override
-  String get connectionsMentionedIn => 'Mentioned in';
+  String get connectionsMentionedIn => 'Mentioned in, not linked';
 
   @override
   String connectionsMentionsMore(int count) {

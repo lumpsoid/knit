@@ -377,7 +377,6 @@
   "connectionsLinksOut": "Links to",
   "connectionsLinkedFrom": "Linked from",
   "connectionsOpen": "Open in collection",
-  "connectionsBrokenLink": "Broken link",
   "connectionsLinkedDeleted": "The linked {kind} was deleted",
   "@connectionsLinkedDeleted": {
     "placeholders": {
@@ -404,7 +403,7 @@
   "connectionsClearFailed": "That didn't clear. Please try again.",
   "connectionsFilterAll": "All",
   "connectionsFilterMentions": "Mentions",
-  "connectionsMentionedIn": "Mentioned in",
+  "connectionsMentionedIn": "Mentioned in, not linked",
   "connectionsMentionsMore": "+{count} more",
   "@connectionsMentionsMore": {
     "placeholders": {

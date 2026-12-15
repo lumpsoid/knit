@@ -877,16 +877,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionsTitle => 'Связи';
 
   @override
-  String get connectionsLinksOut => 'Исходящие связи';
+  String get connectionsLinksOut => 'Ссылается на';
 
   @override
   String get connectionsLinkedFrom => 'Ссылаются на это';
 
   @override
   String get connectionsOpen => 'Открыть в коллекции';
-
-  @override
-  String get connectionsBrokenLink => 'Битая связь';
 
   @override
   String connectionsLinkedDeleted(String kind) {
@@ -944,7 +941,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionsFilterMentions => 'Упоминания';
 
   @override
-  String get connectionsMentionedIn => 'Упоминается в';
+  String get connectionsMentionedIn => 'Упоминания без связи';
 
   @override
   String connectionsMentionsMore(int count) {

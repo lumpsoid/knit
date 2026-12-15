@@ -332,10 +332,9 @@
   "cardEditEmphasizedSubtitle": "Выделяется в ленте яркой рамкой",
 
   "connectionsTitle": "Связи",
-  "connectionsLinksOut": "Исходящие связи",
+  "connectionsLinksOut": "Ссылается на",
   "connectionsLinkedFrom": "Ссылаются на это",
   "connectionsOpen": "Открыть в коллекции",
-  "connectionsBrokenLink": "Битая связь",
   "connectionsLinkedDeleted": "Связанный объект ({kind}) был удалён",
   "@connectionsLinkedDeleted": {
     "placeholders": {
@@ -362,7 +361,7 @@
   "connectionsClearFailed": "Не удалось очистить. Попробуйте ещё раз.",
   "connectionsFilterAll": "Все",
   "connectionsFilterMentions": "Упоминания",
-  "connectionsMentionedIn": "Упоминается в",
+  "connectionsMentionedIn": "Упоминания без связи",
   "connectionsMentionsMore": "ещё {count}",
   "connectionsLinkFailed": "Не удалось связать. Попробуйте ещё раз.",
   "connectionsLinkActions": "Действия со связью",
