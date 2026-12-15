@@ -357,6 +357,8 @@
   "connectionsEmptyBody": "Свяжите карточку с коллекцией, и она появится здесь.",
   "connectionsLoadError": "Не удалось загрузить связи.",
   "connectionsClearFailed": "Не удалось очистить. Попробуйте ещё раз.",
+  "connectionsFilterAll": "Все",
+  "connectionsFilterMentions": "Упоминания",
   "connectionsMentionedIn": "Упоминается в",
   "connectionsMentionsMore": "ещё {count}",
   "connectionsLinkFailed": "Не удалось связать. Попробуйте ещё раз.",

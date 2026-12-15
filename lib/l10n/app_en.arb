@@ -376,7 +376,7 @@
   "connectionsTitle": "Connections",
   "connectionsClearTitle": "Clear this link?",
   "connectionsClearBody": "The broken link will be removed. The cards and collections it pointed at are not deleted.",
-  "connectionsLinksOut": "Links out",
+  "connectionsLinksOut": "Links to",
   "connectionsLinkedFrom": "Linked from",
   "connectionsOpen": "Open in collection",
   "connectionsBrokenLink": "Broken link",
@@ -399,6 +399,8 @@
   "connectionsEmptyBody": "Link a card to a collection and it will show up here.",
   "connectionsLoadError": "Could not load connections.",
   "connectionsClearFailed": "That didn't clear. Please try again.",
+  "connectionsFilterAll": "All",
+  "connectionsFilterMentions": "Mentions",
   "connectionsMentionedIn": "Mentioned in",
   "connectionsMentionsMore": "+{count} more",
   "@connectionsMentionsMore": {

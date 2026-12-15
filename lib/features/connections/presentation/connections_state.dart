@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 
@@ -10,7 +11,8 @@ enum ConnectionsStatus { loading, ready, failed }
 /// crumb truncates the stack — so "deep wandering doesn't lose you" is modelled
 /// here, not in the navigator. [mentions] is the collection focus's
 /// "Mentioned in" list (§8.6.5), loaded after [data]; null until then, and for
-/// a card focus.
+/// a card focus. [filter] is the chosen filter chip; the updater keeps it on a
+/// list that has rows ([ConnectionsFilterCounts.settle]).
 @immutable
 class ConnectionsState {
   const ConnectionsState({
@@ -18,12 +20,18 @@ class ConnectionsState {
     this.breadcrumb = const [],
     this.data,
     this.mentions,
+    this.filter = ConnectionsFilter.all,
   });
 
   final ConnectionsStatus status;
   final List<ConnectionCrumb> breadcrumb;
   final ConnectionsData? data;
   final UnlinkedMentions? mentions;
+  final ConnectionsFilter filter;
+
+  /// The row count of each list — what the filter chips show.
+  ConnectionsFilterCounts get counts =>
+      ConnectionsFilterCounts.of(data, mentions);
 
   /// True once the root focus is the only crumb — the app-bar back then exits
   /// the feature rather than popping a hop.
@@ -38,10 +46,12 @@ class ConnectionsState {
     ConnectionsData? data,
     UnlinkedMentions? mentions,
     bool clearMentions = false,
+    ConnectionsFilter? filter,
   }) => ConnectionsState(
     status: status ?? this.status,
     breadcrumb: breadcrumb ?? this.breadcrumb,
     data: data ?? this.data,
     mentions: clearMentions ? null : mentions ?? this.mentions,
+    filter: filter ?? this.filter,
   );
 }

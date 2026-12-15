@@ -290,6 +290,30 @@ void main() {
     expect(find.text('Connections'), findsOneWidget);
   });
 
+  testWidgets('a filter chip shows its list alone; empty ones get none', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    expect(find.text('All 4'), findsOneWidget);
+    expect(find.text('Links to 2'), findsOneWidget);
+    expect(find.text('Linked from 2'), findsOneWidget);
+    expect(find.textContaining('Mentions'), findsNothing);
+
+    // The chip row scrolls sideways once the labels overflow.
+    await tester.ensureVisible(find.text('Linked from 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Linked from 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recipes'), findsNothing);
+    expect(find.text('Tram 28'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('All 4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All 4'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recipes'), findsOneWidget);
+  });
+
   testWidgets('a card row tap opens its collection on the card', (
     tester,
   ) async {

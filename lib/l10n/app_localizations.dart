@@ -1535,7 +1535,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionsLinksOut.
   ///
   /// In en, this message translates to:
-  /// **'Links out'**
+  /// **'Links to'**
   String get connectionsLinksOut;
 
   /// No description provided for @connectionsLinkedFrom.
@@ -1609,6 +1609,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That didn\'t clear. Please try again.'**
   String get connectionsClearFailed;
+
+  /// No description provided for @connectionsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get connectionsFilterAll;
+
+  /// No description provided for @connectionsFilterMentions.
+  ///
+  /// In en, this message translates to:
+  /// **'Mentions'**
+  String get connectionsFilterMentions;
 
   /// No description provided for @connectionsMentionedIn.
   ///

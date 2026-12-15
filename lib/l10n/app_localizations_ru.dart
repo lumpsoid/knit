@@ -929,6 +929,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось очистить. Попробуйте ещё раз.';
 
   @override
+  String get connectionsFilterAll => 'Все';
+
+  @override
+  String get connectionsFilterMentions => 'Упоминания';
+
+  @override
   String get connectionsMentionedIn => 'Упоминается в';
 
   @override

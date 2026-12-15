@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 import 'package:knit/features/connections/presentation/connections_action.dart';
@@ -383,6 +384,173 @@ void main() {
       final link = effects!.single as LinkMentionEffect;
       expect(link.cardId, 'm1');
       expect(link.collectionId, 'root');
+    });
+  });
+
+  group('Filter chips (§4.4)', () {
+    const rootCrumb = ConnectionCrumb(
+      kind: ConnectedEntityKind.collection,
+      id: 'root',
+      title: 'Root',
+    );
+    const childCrumb = ConnectionCrumb(
+      kind: ConnectedEntityKind.card,
+      id: 'child',
+      title: 'Child',
+    );
+    const oneMention = UnlinkedMentions(
+      items: [
+        UnlinkedMention(
+          cardId: 'm1',
+          collectionId: 'c1',
+          collectionTitle: 'C1',
+          preview: 'about root',
+        ),
+      ],
+    );
+    final out = item('o1', direction: ConnectionDirection.outgoing);
+    final inc = item(
+      'i1',
+      direction: ConnectionDirection.incoming,
+      otherId: 'back',
+    );
+    final full = data(outgoing: [out], incoming: [inc]);
+
+    ConnectionsState readyWith(
+      ConnectionsFilter filter, {
+      List<ConnectionCrumb> breadcrumb = const [rootCrumb, childCrumb],
+      ConnectionsData? loaded,
+      UnlinkedMentions? mentions = oneMention,
+    }) => ConnectionsState(
+      status: ConnectionsStatus.ready,
+      breadcrumb: breadcrumb,
+      data: loaded ?? full,
+      mentions: mentions,
+      filter: filter,
+    );
+
+    test('the filter starts at All', () {
+      expect(const ConnectionsState().filter, ConnectionsFilter.all);
+    });
+
+    test('FilterChosen sets the filter, with no effect', () {
+      for (final filter in ConnectionsFilter.values) {
+        final (next, effects) = updater.update(
+          readyWith(ConnectionsFilter.all),
+          FilterChosen(filter),
+        );
+        expect(next.filter, filter);
+        expect(effects, isNull);
+      }
+    });
+
+    test('FilterChosen on an empty list stays at All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.all, mentions: null),
+        const FilterChosen(ConnectionsFilter.mentions),
+      );
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('ViewAttached resets to All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.linksOut),
+        const ViewAttached(
+          kind: ConnectedEntityKind.collection,
+          id: 'root',
+          title: 'Root',
+        ),
+      );
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('ConnectionTapped (a drill) resets to All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.linkedFrom),
+        ConnectionTapped(inc),
+      );
+      expect(next.breadcrumb.last.id, 'back');
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('CrumbTapped resets to All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.linksOut),
+        const CrumbTapped(0),
+      );
+      expect(next.breadcrumb.single.id, 'root');
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('BackRequested resets to All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.mentions),
+        const BackRequested(),
+      );
+      expect(next.breadcrumb.single.id, 'root');
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('a reload that keeps rows in the chosen list keeps the filter', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.linksOut, breadcrumb: const [rootCrumb]),
+        ConnectionsLoaded(full),
+      );
+      expect(next.filter, ConnectionsFilter.linksOut);
+    });
+
+    test('removing the last link of the chosen list falls back to All', () {
+      final own = item(
+        'o1',
+        direction: ConnectionDirection.outgoing,
+        ownSource: true,
+      );
+      final chosen = readyWith(
+        ConnectionsFilter.linksOut,
+        breadcrumb: const [rootCrumb],
+        loaded: data(outgoing: [own], incoming: [inc]),
+      );
+      final (removing, effects) = updater.update(
+        chosen,
+        RemoveLinkRequested(own),
+      );
+      expect(effects!.single, isA<RemoveLinkEffect>());
+      expect(removing.filter, ConnectionsFilter.linksOut);
+      // The shell re-reads after the write; the list is gone.
+      final (next, _) = updater.update(
+        removing,
+        ConnectionsLoaded(data(incoming: [inc])),
+      );
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('a reload that empties Linked from falls back to All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.linkedFrom, breadcrumb: const [rootCrumb]),
+        ConnectionsLoaded(data(outgoing: [out])),
+      );
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('linking the last mention falls back to All', () {
+      final (next, effects) = updater.update(
+        readyWith(ConnectionsFilter.mentions, breadcrumb: const [rootCrumb]),
+        const LinkMentionRequested('m1'),
+      );
+      expect(effects!.single, isA<LinkMentionEffect>());
+      expect(next.mentions!.isEmpty, isTrue);
+      expect(next.filter, ConnectionsFilter.all);
+    });
+
+    test('mentions reloaded empty fall back to All', () {
+      final (next, _) = updater.update(
+        readyWith(ConnectionsFilter.mentions, breadcrumb: const [rootCrumb]),
+        const MentionsLoaded(
+          collectionId: 'root',
+          mentions: UnlinkedMentions.none,
+        ),
+      );
+      expect(next.filter, ConnectionsFilter.all);
     });
   });
 }
