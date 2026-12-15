@@ -52,10 +52,12 @@ class BackRequested extends ConnectionsAction {
   const BackRequested();
 }
 
-/// Broken-link chip → clear (delete) the link (spec §4.8 / §8.6.1).
+/// A broken row's Clear → delete its link at once, no confirm (spec §4.8 /
+/// §8.6.1); the snackbar then offers Undo. Only a [ConnectionItem.broken] row
+/// offers it.
 class ClearLinkRequested extends ConnectionsAction {
-  const ClearLinkRequested(this.linkId);
-  final String linkId;
+  const ClearLinkRequested(this.item);
+  final ConnectionItem item;
 }
 
 /// A row's ⋮ → Remove: delete its link, every duplicate of the pair with it
@@ -65,7 +67,8 @@ class RemoveLinkRequested extends ConnectionsAction {
   final ConnectionItem item;
 }
 
-/// The "Link removed" snackbar's Undo → link the same two ends again.
+/// The "Link removed" or "Broken link cleared" snackbar's Undo → link the
+/// same two ends again (a cleared link comes back broken).
 class UndoRemoveLinkRequested extends ConnectionsAction {
   const UndoRemoveLinkRequested(this.ends);
   final LinkEnds ends;

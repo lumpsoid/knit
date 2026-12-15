@@ -1520,18 +1520,6 @@ abstract class AppLocalizations {
   /// **'Connections'**
   String get connectionsTitle;
 
-  /// No description provided for @connectionsClearTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear this link?'**
-  String get connectionsClearTitle;
-
-  /// No description provided for @connectionsClearBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The broken link will be removed. The cards and collections it pointed at are not deleted.'**
-  String get connectionsClearBody;
-
   /// No description provided for @connectionsLinksOut.
   ///
   /// In en, this message translates to:
@@ -1585,6 +1573,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'item'**
   String get connectionsKindItem;
+
+  /// No description provided for @connectionsDeletedCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted collection'**
+  String get connectionsDeletedCollection;
+
+  /// No description provided for @connectionsDeletedCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted card'**
+  String get connectionsDeletedCard;
+
+  /// No description provided for @connectionsDeletedItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted item'**
+  String get connectionsDeletedItem;
 
   /// No description provided for @connectionsEmptyTitle.
   ///
@@ -1657,6 +1663,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link removed'**
   String get connectionsLinkRemoved;
+
+  /// No description provided for @connectionsLinkCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken link cleared'**
+  String get connectionsLinkCleared;
 
   /// No description provided for @connectionsRemoveFailed.
   ///

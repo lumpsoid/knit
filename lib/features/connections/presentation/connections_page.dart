@@ -29,7 +29,7 @@ import 'package:knit/features/connections/presentation/widgets/mention_row.dart'
 /// connections (pushing a breadcrumb); a long-press or ⋮ opens the row sheet
 /// (Open, Show its connections, and Remove for a link from one of the user's
 /// own cards or collections, undoable from the snackbar). Each broken link is
-/// a §8.6.1 row that offers "clear" but never vanishes. A collection focus
+/// a calm §8.6.1 row whose Clear acts at once, undoable from the snackbar. A collection focus
 /// adds "Mentioned in" (§8.6.5): cards elsewhere that name it without linking,
 /// each with a Link button.
 class ConnectionsPage extends StatefulWidget {
@@ -92,18 +92,23 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
           context,
         ).showSnackBar(SnackBar(content: Text(text)));
       case ConnectionsLinkRemovedUiEffect(:final ends):
-        final l10n = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.connectionsLinkRemoved),
-            action: SnackBarAction(
-              label: l10n.actionUndo,
-              onPressed: () =>
-                  _controller.dispatch(UndoRemoveLinkRequested(ends)),
-            ),
-          ),
-        );
+        _showUndo(AppLocalizations.of(context).connectionsLinkRemoved, ends);
+      case ConnectionsLinkClearedUiEffect(:final ends):
+        _showUndo(AppLocalizations.of(context).connectionsLinkCleared, ends);
     }
+  }
+
+  /// A snackbar saying [text] whose Undo links [ends] again.
+  void _showUndo(String text, LinkEnds ends) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        action: SnackBarAction(
+          label: AppLocalizations.of(context).actionUndo,
+          onPressed: () => _controller.dispatch(UndoRemoveLinkRequested(ends)),
+        ),
+      ),
+    );
   }
 
   /// A live row's long-press or ⋮ (§4.4): Open in collection, Show its
@@ -130,30 +135,6 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
         _controller.dispatch(RemoveLinkRequested(item));
       case null:
         break;
-    }
-  }
-
-  Future<void> _confirmClear(ConnectionItem item) async {
-    final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.connectionsClearTitle),
-        content: Text(l10n.connectionsClearBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.actionClear),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && mounted) {
-      _controller.dispatch(ClearLinkRequested(item.linkId));
     }
   }
 
@@ -339,7 +320,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
       null => BrokenConnectionRow(
         kind: item.otherKind,
         outgoing: item.direction == ConnectionDirection.outgoing,
-        onClear: () => _confirmClear(item),
+        onClear: () => _controller.dispatch(ClearLinkRequested(item)),
       ),
       CardEndpointPreview(
         :final text,

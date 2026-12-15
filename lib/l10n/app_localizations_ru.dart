@@ -877,13 +877,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionsTitle => 'Связи';
 
   @override
-  String get connectionsClearTitle => 'Очистить эту связь?';
-
-  @override
-  String get connectionsClearBody =>
-      'Битая связь будет удалена. Карточки и коллекции, на которые она указывала, не удаляются.';
-
-  @override
   String get connectionsLinksOut => 'Исходящие связи';
 
   @override
@@ -913,6 +906,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionsKindItem => 'элемент';
+
+  @override
+  String get connectionsDeletedCollection => 'Удалённая коллекция';
+
+  @override
+  String get connectionsDeletedCard => 'Удалённая карточка';
+
+  @override
+  String get connectionsDeletedItem => 'Удалённый элемент';
 
   @override
   String get connectionsEmptyTitle => 'Пока нет связей';
@@ -953,6 +955,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionsLinkRemoved => 'Связь убрана';
+
+  @override
+  String get connectionsLinkCleared => 'Битая связь убрана';
 
   @override
   String get connectionsRemoveFailed =>
