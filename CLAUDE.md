@@ -304,7 +304,7 @@ the `lib/sync/` core below.
   window of the text with the title's span (`matchStart`/`matchEnd`) that
   `MentionRow` highlights; Link writes through `CardLinksController` and the
   row flashes once in Linked from. The in-state breadcrumb back-stack is
-  `ConnectionsBreadcrumb` (chips, back steps one back); a first load shows
+  `ConnectionsBreadcrumb` (chips, back steps one back); each new focus shows
   `ConnectionsSkeletonRow`s, and no links and no mentions `ConnectionsEmptyView`
   (a card focus offers Make a link → the card_links picker, `MakeLinkEffect`).
   `sync_status` (§4.8/§6.6) is a read-only feature with **no page**:
