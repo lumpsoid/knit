@@ -913,7 +913,7 @@ void main() {
       final rows = find.byType(ConnectionsSkeletonRow);
       expect(rows, findsOneWidget);
       expect(tester.widget<ConnectionsSkeletonRow>(rows).small, isTrue);
-      expect(find.text('MENTIONED IN'), findsOneWidget);
+      expect(find.text('MENTIONED IN, NOT LINKED'), findsOneWidget);
       // Not empty until the mentions answer.
       expect(find.byType(ConnectionsEmptyView), findsNothing);
 
