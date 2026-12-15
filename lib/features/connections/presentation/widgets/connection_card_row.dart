@@ -73,15 +73,18 @@ class ConnectionCardRow extends StatelessWidget {
           ),
         ConnectionRowMeta(
           pieces: [
-            (
-              Icons.folder_outlined,
+            ConnectionMetaText(
               l10n.connectionsInCollection(
                 collection.isEmpty ? l10n.labelUntitled : collection,
               ),
+              icon: Icons.folder_outlined,
             ),
             if (from != null)
-              (Icons.lock_outline, l10n.connectionsFromHandle(from)),
-            if (settled) (null, l10n.connectionsSettled),
+              ConnectionMetaText(
+                l10n.connectionsFromHandle(from),
+                icon: Icons.lock_outline,
+              ),
+            if (settled) ConnectionMetaText(l10n.connectionsSettled),
           ],
         ),
       ],

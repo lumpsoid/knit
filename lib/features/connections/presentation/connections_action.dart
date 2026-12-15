@@ -88,6 +88,13 @@ class LinkMentionRequested extends ConnectionsAction {
   final String cardId;
 }
 
+/// The Link of the mention [cardId] failed to write: its row won't come back
+/// as a backlink, so it isn't to flash.
+class LinkMentionFailed extends ConnectionsAction {
+  const LinkMentionFailed(this.cardId);
+  final String cardId;
+}
+
 /// A filter chip tapped → show that list alone, or every list (§4.4).
 class FilterChosen extends ConnectionsAction {
   const FilterChosen(this.filter);

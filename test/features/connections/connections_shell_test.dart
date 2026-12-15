@@ -449,7 +449,10 @@ void main() {
       (uiEffects.single as ConnectionsShowMessageUiEffect).message,
       ConnectionsMessage.linkFailed,
     );
-    expect(dispatched.single, isA<ReloadRequested>());
+    expect(dispatched, [
+      isA<LinkMentionFailed>().having((a) => a.cardId, 'cardId', 'card'),
+      isA<ReloadRequested>(),
+    ]);
   });
 
   group('Remove / Clear + Undo (§4.4, §8.6.1)', () {

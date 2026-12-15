@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:knit/core/archived/archived_marker.dart';
 
 /// One link chip under a card bubble (§4.2), already labelled: "→ Trips".
 /// [muted] draws it quieter (a broken target, §8.6.1); [archived] also adds a
@@ -96,7 +97,7 @@ class _LinkChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (chip.archived) ...[
-                  Icon(Icons.inventory_2_outlined, size: 12, color: color),
+                  Icon(ArchivedMarker.icon, size: 12, color: color),
                   const SizedBox(width: 4),
                 ],
                 Flexible(

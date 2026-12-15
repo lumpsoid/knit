@@ -483,6 +483,27 @@ void main() {
       expect(cleared.mentions, same(reloaded.mentions));
     });
 
+    test('a failed Link drops the just-linked card, not a newer one', () {
+      final (linked, _) = updater.update(
+        ready,
+        const LinkMentionRequested('m1'),
+      );
+      final (failed, effects) = updater.update(
+        linked,
+        const LinkMentionFailed('m1'),
+      );
+      expect(failed.justLinkedCardId, isNull);
+      expect(effects, isNull);
+
+      // A failure answering an earlier Link leaves a newer one's flash.
+      final (newer, _) = updater.update(
+        linked,
+        const LinkMentionRequested('m2'),
+      );
+      final (kept, _) = updater.update(newer, const LinkMentionFailed('m1'));
+      expect(kept.justLinkedCardId, 'm2');
+    });
+
     test('moving the focus drops the just-linked card', () {
       final (linked, _) = updater.update(
         ready,
