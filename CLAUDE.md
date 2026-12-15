@@ -24,8 +24,8 @@ inline collection create + open), the **Collection** screen (§4.2 —
 chat-style feed, composer, "+"-block Connection card, per-card actions sheet, reorder
 mode, long-press multi-select + move to another collection, header rename),
 the **Connections** view (§4.4 — an entity's
-links-out + backlinks over `linksOut`/`backlinks`, a breadcrumb back-stack, and
-the §8.6.1 broken-link chip with clear), the **Card Edit** page (§4.3 — text +
+links-out + backlinks as rich rows with filter chips, unlinked mentions, a
+breadcrumb back-stack, and the §8.6.1 broken-link row with Clear + Undo), the **Card Edit** page (§4.3 — text +
 image + per-card links incl. card→card), and the app-wide **sync indicator**
 (§4.8/§6.6 — a calm app-bar marker over `pendingCount()`, shown only in the
 Timeline app bar and read once when it mounts; it does not refresh after a
@@ -279,17 +279,34 @@ the `lib/sync/` core below.
   Per-feature **narrow** ports return
   `Result` (result.md §9). `collection` adds a `*_route_args.dart` carrier
   (cross_feature §2) the Timeline writes and the Collection page reads;
-  `connections` (§4.4) adds a second carrier the Collection page writes (card or
-  collection focus) and the Connections page reads, renders links-out +
-  backlinks with the §8.6.1 broken-link chip, and keeps an in-state breadcrumb
-  back-stack. A collection focus then loads "Mentioned in" (§8.6.5) as a
-  second step: the narrow `MentionReadRepository` reads the corpus (like
-  Search), the pure `UnlinkedMentionFinder` picks the own cards elsewhere
-  naming the title without linking, and Link writes through `CardLinksController`.
-  A removable row (`ConnectionItem.removable`: a live link from an own source,
-  by `CollectionOwnership`) has a ⋮ → Remove (`RemoveLinkEffect`) → a
-  `ConnectionsLinkRemovedUiEffect` snackbar whose Undo re-links the
-  `LinkEnds` (`RestoreLinkEffect`).
+  `connections` (§4.4, design `design/connections/connections.html`) adds a
+  second carrier the Collection page writes (card or collection focus) and the
+  Connections page reads. Under a `ConnectionsFocusHeader` (Open) it lists
+  Links to + Linked from as rich rows (`ConnectionCardRow` /
+  `ConnectionCollectionRow` over `ConnectionRowFrame`, previews read in batches
+  by the infra `EndpointPreviews`, link counts included). A row tap opens the
+  entity in its collection (`CollectionOpening` → the Collection carrier, a card
+  focused); the "⇄ N" `LinkCountPill` drills in (`ConnectionTapped`), and
+  long-press or ⋮ opens `ConnectionRowSheet` (Open · Show its connections ·
+  Remove). `ConnectionsFilterChips` (All / Links to / Linked from / Mentions,
+  only non-zero counts) is the pure `ConnectionsFilter` + `ConnectionsFilterCounts`
+  (`FilterChosen`; drilling or a crumb resets to All). A removable row
+  (`ConnectionItem.removable`: a live link from an own source, by
+  `CollectionOwnership`) → Remove (`RemoveLinkEffect`) → a
+  `ConnectionsLinkRemovedUiEffect` snackbar whose Undo re-links the `LinkEnds`
+  (`RestoreLinkEffect`). A §8.6.1 broken link is a calm dashed
+  `BrokenConnectionRow` ("Deleted card"), sorted last; its Clear deletes at once,
+  no confirm (`ClearLinkEffect`), and `ConnectionsLinkClearedUiEffect` offers
+  the same Undo. A collection focus then loads "Mentioned in, not linked"
+  (§8.6.5) as a second step: the narrow `MentionReadRepository` reads the corpus
+  (like Search), the pure `UnlinkedMentionFinder` picks the own cards elsewhere
+  naming the title without linking, and each `UnlinkedMention` carries a quoted
+  window of the text with the title's span (`matchStart`/`matchEnd`) that
+  `MentionRow` highlights; Link writes through `CardLinksController` and the
+  row flashes once in Linked from. The in-state breadcrumb back-stack is
+  `ConnectionsBreadcrumb` (chips, back steps one back); a first load shows
+  `ConnectionsSkeletonRow`s, and no links and no mentions `ConnectionsEmptyView`
+  (a card focus offers Make a link → the card_links picker, `MakeLinkEffect`).
   `sync_status` (§4.8/§6.6) is a read-only feature with **no page**:
   its view is `SyncStatusIndicator`, an app-bar marker over one app-wide
   `SyncStatusScope` controller reading `pendingCount()`. Only the Timeline app

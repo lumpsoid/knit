@@ -16,8 +16,3 @@ sealed class ConnectionsFailure {
 class ConnectionsLoadFailure extends ConnectionsFailure {
   const ConnectionsLoadFailure(super.error, [super.stackTrace]);
 }
-
-/// Clearing a broken link failed to persist.
-class ConnectionsWriteFailure extends ConnectionsFailure {
-  const ConnectionsWriteFailure(super.error, [super.stackTrace]);
-}

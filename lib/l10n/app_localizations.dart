@@ -1538,12 +1538,6 @@ abstract class AppLocalizations {
   /// **'Open in collection'**
   String get connectionsOpen;
 
-  /// No description provided for @connectionsBrokenLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Broken link'**
-  String get connectionsBrokenLink;
-
   /// No description provided for @connectionsLinkedDeleted.
   ///
   /// In en, this message translates to:
@@ -1643,7 +1637,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionsMentionedIn.
   ///
   /// In en, this message translates to:
-  /// **'Mentioned in'**
+  /// **'Mentioned in, not linked'**
   String get connectionsMentionedIn;
 
   /// No description provided for @connectionsMentionsMore.
