@@ -163,7 +163,7 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
         dispatch(const ReloadRequested());
 
       case RestoreLinkEffect(:final ends):
-        final result = await _cardLinks.link(
+        final result = await _cardLinks.relink(
           sourceKind: ends.sourceKind,
           sourceId: ends.sourceId,
           targetKind: ends.targetKind,

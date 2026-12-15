@@ -125,18 +125,16 @@ class CardLinksController {
   /// The session whose search cards are loading or loaded.
   int? _cardsLoadSession;
 
-  /// Link the [sourceKind] entity [sourceId] — a card unless an Undo restores
-  /// a collection's link — to the [targetKind] entity [targetId]; a pair
+  /// Link the card [sourceId] to the [targetKind] entity [targetId]; a pair
   /// already linked stays as it is (§6.4). A collection linked to is
   /// remembered as recent once the link is written.
   Future<Result<String, CardLinksFailure>> link({
-    ConnectedEntityKind sourceKind = ConnectedEntityKind.card,
     required String sourceId,
     required ConnectedEntityKind targetKind,
     required String targetId,
   }) async {
     final result = await _write.addLink(
-      sourceKind: sourceKind,
+      sourceKind: ConnectedEntityKind.card,
       sourceId: sourceId,
       targetKind: targetKind,
       targetId: targetId,
@@ -146,6 +144,23 @@ class CardLinksController {
     }
     return result;
   }
+
+  /// Put back a link a Remove or Clear took away — the Connections view's
+  /// Undo (§4.4, §8.6.1): the [sourceKind] entity [sourceId] (a card or a
+  /// collection) to the [targetKind] entity [targetId]. Restoring is no new
+  /// choice of target, so recents stay as they are — and a cleared broken
+  /// link's target is deleted, never one to offer.
+  Future<Result<String, CardLinksFailure>> relink({
+    required ConnectedEntityKind sourceKind,
+    required String sourceId,
+    required ConnectedEntityKind targetKind,
+    required String targetId,
+  }) => _write.addLink(
+    sourceKind: sourceKind,
+    sourceId: sourceId,
+    targetKind: targetKind,
+    targetId: targetId,
+  );
 
   /// Link every card of [sourceIds] to the [targetKind] entity [targetId] in
   /// one write — multi-select "Link to…" (§4.2). Pairs already linked are

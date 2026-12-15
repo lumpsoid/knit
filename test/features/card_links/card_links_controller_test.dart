@@ -363,6 +363,25 @@ void main() {
       );
     });
 
+    test('relink puts a link back and remembers nothing', () async {
+      final result = await controller.relink(
+        sourceKind: ConnectedEntityKind.card,
+        sourceId: 'c1',
+        targetKind: ConnectedEntityKind.collection,
+        targetId: 'col-gone',
+      );
+      expect(result.isSuccess, isTrue);
+      expect(write.added.single, (
+        'c1',
+        ConnectedEntityKind.collection,
+        'col-gone',
+      ));
+      expect(
+        (await recents.load(RecentPurpose.link)).getOrThrow().ids,
+        isEmpty,
+      );
+    });
+
     test('unlink removes the link', () async {
       await controller.unlink('link-7');
       expect(write.removed, ['link-7']);
