@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:knit/core/archived/archived_marker.dart';
 import 'package:knit/core/attachments/presentation/attachment_image.dart';
-import 'package:knit/l10n/app_localizations.dart';
 
 /// The frame both Connection-card tiles share in the feed (§4.2): a solid,
 /// translucent ring around a square image (or [glyph]), the tile's [lines]
@@ -70,10 +70,7 @@ class LinkTileFrame extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ...lines,
-                    if (archived) _archivedMarker(context, theme),
-                  ],
+                  children: [...lines, if (archived) _archivedMarker(theme)],
                 ),
               ),
               const SizedBox(width: 4),
@@ -104,20 +101,12 @@ class LinkTileFrame extends StatelessWidget {
     );
   }
 
-  Widget _archivedMarker(BuildContext context, ThemeData theme) {
-    final color = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8);
+  Widget _archivedMarker(ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            AppLocalizations.of(context).linkArchived,
-            style: theme.textTheme.labelSmall?.copyWith(color: color),
-          ),
-        ],
+      child: ArchivedMarker(
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+        style: theme.textTheme.labelSmall,
       ),
     );
   }

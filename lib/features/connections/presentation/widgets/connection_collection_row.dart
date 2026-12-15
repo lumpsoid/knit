@@ -55,11 +55,14 @@ class ConnectionCollectionRow extends StatelessWidget {
         ),
         ConnectionRowMeta(
           pieces: [
-            (null, l10n.connectionsKindCollectionLabel),
-            (null, l10n.connectionsCardCount(cardCount)),
-            if (archived) (Icons.inventory_2_outlined, l10n.linkArchived),
+            ConnectionMetaText(l10n.connectionsKindCollectionLabel),
+            ConnectionMetaText(l10n.connectionsCardCount(cardCount)),
+            if (archived) const ConnectionMetaArchived(),
             if (from != null)
-              (Icons.lock_outline, l10n.connectionsFromHandle(from)),
+              ConnectionMetaText(
+                l10n.connectionsFromHandle(from),
+                icon: Icons.lock_outline,
+              ),
           ],
         ),
       ],
