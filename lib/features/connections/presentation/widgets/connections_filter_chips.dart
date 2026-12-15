@@ -37,6 +37,9 @@ class ConnectionsFilterChips extends StatelessWidget {
               ),
               selected: filter == selected,
               showCheckmark: false,
+              // The prototype's 32 px chip (connections.html .fchip).
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               onSelected: (_) => onChosen(filter),
             ),
             const SizedBox(width: 8),

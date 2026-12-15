@@ -299,11 +299,16 @@ void main() {
     expect(find.text('Linked from 2'), findsOneWidget);
     expect(find.textContaining('Mentions'), findsNothing);
 
+    // The chip row scrolls sideways once the labels overflow.
+    await tester.ensureVisible(find.text('Linked from 2'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Linked from 2'));
     await tester.pumpAndSettle();
     expect(find.text('Recipes'), findsNothing);
     expect(find.text('Tram 28'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('All 4'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All 4'));
     await tester.pumpAndSettle();
     expect(find.text('Recipes'), findsOneWidget);
