@@ -1652,6 +1652,66 @@ abstract class AppLocalizations {
   /// **'That didn\'t remove. Please try again.'**
   String get connectionsRemoveFailed;
 
+  /// No description provided for @connectionsKindCollectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection'**
+  String get connectionsKindCollectionLabel;
+
+  /// No description provided for @connectionsKindCardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get connectionsKindCardLabel;
+
+  /// No description provided for @connectionsCardCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card} other{{count} cards}}'**
+  String connectionsCardCount(int count);
+
+  /// No description provided for @connectionsInCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'in {title}'**
+  String connectionsInCollection(String title);
+
+  /// No description provided for @connectionsFromHandle.
+  ///
+  /// In en, this message translates to:
+  /// **'from {handle}'**
+  String connectionsFromHandle(String handle);
+
+  /// No description provided for @connectionsSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'settled'**
+  String get connectionsSettled;
+
+  /// No description provided for @connectionsShowConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Show its connections'**
+  String get connectionsShowConnections;
+
+  /// No description provided for @connectionsLinksToIt.
+  ///
+  /// In en, this message translates to:
+  /// **'This links to it'**
+  String get connectionsLinksToIt;
+
+  /// No description provided for @connectionsLinksHere.
+  ///
+  /// In en, this message translates to:
+  /// **'It links here'**
+  String get connectionsLinksHere;
+
+  /// No description provided for @connectionsImportedLink.
+  ///
+  /// In en, this message translates to:
+  /// **'From an imported collection, can\'t be removed'**
+  String get connectionsImportedLink;
+
   /// No description provided for @profileTitle.
   ///
   /// In en, this message translates to:

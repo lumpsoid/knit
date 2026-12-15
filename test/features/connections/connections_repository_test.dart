@@ -115,7 +115,7 @@ void main() {
     expect(out.broken, isFalse);
     expect(out.label, 'Recipes');
     // A collection endpoint opens itself.
-    expect(out.openCollectionId, g.b);
+    expect(out.opening, CollectionOpening(collectionId: g.b));
   });
 
   test('the linked collection shows the card as a live backlink', () async {
@@ -130,8 +130,11 @@ void main() {
     expect(back.otherId, g.card);
     expect(back.broken, isFalse);
     expect(back.label, 'see recipes');
-    // A card endpoint opens the collection that holds it.
-    expect(back.openCollectionId, g.a);
+    // A card endpoint opens the collection that holds it, focused on the card.
+    expect(
+      back.opening,
+      CollectionOpening(collectionId: g.a, focusCardId: g.card),
+    );
   });
 
   test(
@@ -151,7 +154,7 @@ void main() {
       expect(back.label, isNull);
       expect(back.linkId, g.link);
       // A broken endpoint can't be located, so there's nothing to open.
-      expect(back.openCollectionId, isNull);
+      expect(back.opening, isNull);
     },
   );
 

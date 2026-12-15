@@ -321,6 +321,7 @@ void bootstrap(AppConfig config) {
   CollectionEditScope.setImages(imageCache.state);
   CollectionMediaScope.setImages(imageCache.state);
   CardEditScope.setImages(imageCache.state);
+  ConnectionsScope.setImages(imageCache.state);
 
   // The shared collection headers (title, description, cover — §3.1): one
   // app-wide controller the Timeline, the Collection screen and the Collection
@@ -504,6 +505,7 @@ void bootstrap(AppConfig config) {
       readRepository: SyncStoreConnectionsReadRepository(graph: graph),
       mentionRepository: SyncStoreMentionReadRepository(graph: graph),
       cardLinks: cardLinks,
+      imageCache: imageCache,
     ),
   );
   CardEditScope.setFactory(

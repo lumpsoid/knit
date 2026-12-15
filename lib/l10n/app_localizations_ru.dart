@@ -953,6 +953,51 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось убрать. Попробуйте ещё раз.';
 
   @override
+  String get connectionsKindCollectionLabel => 'Коллекция';
+
+  @override
+  String get connectionsKindCardLabel => 'Карточка';
+
+  @override
+  String connectionsCardCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count карточки',
+      many: '$count карточек',
+      few: '$count карточки',
+      one: '1 карточка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String connectionsInCollection(String title) {
+    return 'в «$title»';
+  }
+
+  @override
+  String connectionsFromHandle(String handle) {
+    return 'от $handle';
+  }
+
+  @override
+  String get connectionsSettled => 'приглушена';
+
+  @override
+  String get connectionsShowConnections => 'Показать её связи';
+
+  @override
+  String get connectionsLinksToIt => 'Отсюда есть ссылка';
+
+  @override
+  String get connectionsLinksHere => 'Ссылается сюда';
+
+  @override
+  String get connectionsImportedLink =>
+      'Из импортированной коллекции, убрать нельзя';
+
+  @override
   String get profileTitle => 'Профиль';
 
   @override

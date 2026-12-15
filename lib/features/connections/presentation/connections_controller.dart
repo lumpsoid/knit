@@ -2,6 +2,7 @@ import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
+import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/fcis_flutter/fcis_flutter.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
@@ -26,6 +27,7 @@ class ConnectionsController {
     required ConnectionsReadRepository readRepository,
     required MentionReadRepository mentionRepository,
     required CardLinksController cardLinks,
+    required AttachmentImageCache imageCache,
     Logger? logger,
   }) {
     final stateHolder = ValueListenableStateHolder<ConnectionsState>(
@@ -36,6 +38,7 @@ class ConnectionsController {
       readRepository: readRepository,
       mentionRepository: mentionRepository,
       cardLinks: cardLinks,
+      imageCache: imageCache,
       effectEmitter: effectEmitter,
       logger: logger ?? Logger('knit.connections'),
     );

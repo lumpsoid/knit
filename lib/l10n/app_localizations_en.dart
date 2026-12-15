@@ -933,6 +933,49 @@ class AppLocalizationsEn extends AppLocalizations {
       'That didn\'t remove. Please try again.';
 
   @override
+  String get connectionsKindCollectionLabel => 'Collection';
+
+  @override
+  String get connectionsKindCardLabel => 'Card';
+
+  @override
+  String connectionsCardCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String connectionsInCollection(String title) {
+    return 'in $title';
+  }
+
+  @override
+  String connectionsFromHandle(String handle) {
+    return 'from $handle';
+  }
+
+  @override
+  String get connectionsSettled => 'settled';
+
+  @override
+  String get connectionsShowConnections => 'Show its connections';
+
+  @override
+  String get connectionsLinksToIt => 'This links to it';
+
+  @override
+  String get connectionsLinksHere => 'It links here';
+
+  @override
+  String get connectionsImportedLink =>
+      'From an imported collection, can\'t be removed';
+
+  @override
   String get profileTitle => 'Profile';
 
   @override
