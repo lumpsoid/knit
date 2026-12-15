@@ -404,15 +404,53 @@ full-screen editor, and **Done** brings it back into the field; saving is still 
 Edit's.
 
 ### 4.4 Connections view
-A card's links-out + linked-from (backlinks), each tappable to jump; breadcrumb back-stack
-so deep wandering doesn't lose you. In the feed, a card's broken-link chip, its "+N" link
-chip and its "← N" backlinks badge (§4.2) open this view. Can later grow into a graph view (read-side only).
-A collection's view adds **Mentioned in** below links-out and backlinks: live cards in other
-(own) collections whose text names the collection's title but don't link to it yet (§8.6.5),
-newest first, at most 20 with a "+N more". Each row shows the card's text around the mention
-and its collection; **Link** writes the card→collection link (a signed link create, so the
-row moves into backlinks), and a tap opens the card in its collection, focused. It loads
-after the links, so it never holds them up. A card's view has no such section.
+An entity's connections: its links-out (**Links to**) and backlinks (**Linked from**), and for
+a collection its unlinked mentions. In the feed, a card's broken-link chip, its "+N" link
+chip and its "← N" backlinks badge (§4.2) open this view. Can later grow into a graph view
+(read-side only). Design: `design/connections/connections.html` (the prototype; its
+"Proposed" version is this section, "Current" the earlier build).
+
+**Focus header.** The top of the view shows what it is about, with an **Open** button that
+opens it: a collection focus shows its cover, its card count and its title; a card focus
+shows its text excerpt, its image (if it has one) and "in <collection>", and Open opens that
+collection with the card focused.
+
+**Rows.** Each row is rich, like the feed's link tiles: a card shows its excerpt, its first
+image and "in <collection>" (settled cards receded); a collection shows its cover, its card
+count and, when so, "Archived" or "from nickname#fp". **A tap opens the entity in its
+collection** (a card focused, a collection at its feed). A trailing **"⇄ N" pill** (N = that
+entity's link count, links out plus backlinks) **drills into its connections**: it becomes the
+focus and joins the breadcrumb. **Long-press or ⋮** opens the row's sheet: **Open in
+collection** · **Show its connections** · **Remove link**. Remove is offered only for a link
+from the user's own source; on a row whose link comes from an imported, read-only source
+(§10.8) the sheet says "From an imported collection, can't be removed" instead.
+
+**Filter chips.** Below the header, chips with counts: **All** · **Links to** · **Linked
+from** · **Mentions**. A chip is shown only when its count is > 0. All shows every section in
+that order; a chip shows just its own. Drilling into a row, or tapping a breadcrumb, resets
+the filter to All.
+
+**Broken link.** A live link whose other end is deleted (§8.6.1) is a calm row, not error
+red: dashed outline, muted, "Deleted card" or "Deleted collection", with **Clear**. Clear
+deletes the link at once, with no confirm dialog, and the snackbar ("Broken link cleared")
+offers **Undo**, which links the same two ends again. Broken rows sort after the live ones
+in their section.
+
+**Mentioned in.** A collection's view adds **Mentioned in, not linked** after links-out and
+backlinks (its chip is Mentions): live cards in other (own) collections whose text names the
+collection's title but don't link to it yet (§8.6.5), newest first, at most 20 with a
+"+N more". Each row quotes the card's text around the mention with the collection title
+highlighted, and names its collection. A tonal **Link** button writes the card→collection
+link (a signed link create), and the row moves into **Linked from**; a tap opens the card in
+its collection, focused. It loads after the links, so it never holds them up. A card's view
+has no such section.
+
+**Breadcrumb, loading, empty.** The breadcrumb is a row of chips (each with its entity's
+icon), the current focus last and highlighted; a tap on an earlier chip returns there, and
+back steps one chip back before it leaves the view, so deep wandering doesn't lose you.
+While the view loads it shows skeleton rows (and placeholder chips) under the header, not a
+spinner. With no links and no mentions it shows an empty state ("Nothing woven in yet"); on a
+card focus it carries a **Make a link** action that opens the link picker for that card.
 
 The **link picker** (a card's "Make a link", Card Edit) lists the collections — link to one
 directly, or drill in to pick a card. A **Recent** row at its top offers up to 3 collections
@@ -435,12 +473,14 @@ remembers it as recent. It is offered for a card's link, Card Edit, the "+" Conn
 and multi-select Link to…, never for "Link from my card…", whose targets are the user's
 cards.
 
-**Managing links.** On the Connections view, each live links-out row has a ⋮ with **Remove**,
-and so does each backlink whose source is the user's own card or collection (never an
-imported, read-only source; an imported focus's links-out have none). Remove deletes the
-link and its duplicates (§6.4), then a snackbar offers **Undo**, which links the same two
-ends again; the view re-reads either way. A broken link keeps its chip's **Clear** instead.
-Removing a Connection card's only link leaves the card as an empty link card.
+**Managing links.** On the Connections view, a link is removed from its row's sheet
+(long-press or ⋮, above): **Remove link** is offered on each live links-out row and on each
+backlink whose source is the user's own card or collection (never an imported, read-only
+source; an imported focus's links-out have none, and their sheet says why). Remove deletes
+the link and its duplicates (§6.4), then a snackbar offers **Undo**, which links the same two
+ends again; the view re-reads either way. A broken link's row keeps **Clear** instead, with
+the same Undo snackbar and no confirm. Removing a Connection card's only link leaves the card
+as an empty link card.
 
 ### 4.5 Settings
 - **Sync / Relay** (subpage): relay ip/domain field + "Check connectivity" button; shows

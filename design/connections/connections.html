@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knit — Connections view polish (§4.4)</title>
+<style>
+  /* M3 roles approximated from the app seed #5B6CFF (main.dart _seedColor), as in design/attach. */
+  :root {
+    --primary:#4355B9; --on-primary:#fff; --primary-c:#DEE0FF; --on-primary-c:#00105C;
+    --surface:#FBF8FF; --surface-c:#EFEDF4; --surface-ch:#E3E1EC; --surface-low:#F5F2FA;
+    --on-surface:#1B1B21; --on-surface-v:#46464F; --outline:#767680; --outline-v:#C6C5D0;
+    --error:#BA1A1A; --scrim:rgba(0,0,0,.32); --bubble:#fff; --amber:#B8860B; --inverse:#303036; --on-inverse:#F2EFF7;
+  }
+  .dark {
+    --primary:#BAC3FF; --on-primary:#0F2385; --primary-c:#293CA0; --on-primary-c:#DEE0FF;
+    --surface:#131318; --surface-c:#1F1F25; --surface-ch:#34343A; --surface-low:#1B1B21;
+    --on-surface:#E4E1E9; --on-surface-v:#C6C5D0; --outline:#90909A; --outline-v:#46464F;
+    --error:#FFB4AB; --scrim:rgba(0,0,0,.5); --bubble:#2A2A31; --inverse:#E4E1E9; --on-inverse:#303036;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 Roboto, system-ui, sans-serif; background:#d9d9e3;
+         display:flex; gap:32px; padding:24px; align-items:flex-start; justify-content:center; flex-wrap:wrap; }
+  .controls { width:310px; background:#fff; border-radius:16px; padding:16px 18px; color:#222;
+              box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  .controls h1 { font-size:17px; margin:0 0 4px; }
+  .controls p { color:#555; margin:4px 0 12px; font-size:12.5px; }
+  .controls fieldset { border:0; padding:0; margin:0 0 14px; }
+  .controls legend { font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#666; margin-bottom:6px; }
+  .controls label { display:block; margin:3px 0; cursor:pointer; }
+  .controls .note { font-size:12px; color:#666; border-left:3px solid #5B6CFF; padding-left:8px; margin-top:6px; }
+  .controls ul { margin:4px 0 0; padding-left:18px; font-size:12px; color:#555; }
+  .controls button { font:inherit; font-size:12.5px; padding:4px 10px; border-radius:8px; border:1px solid #bbb; background:#f6f6fa; cursor:pointer; }
+
+  /* ---------- phone ---------- */
+  .phone { width:390px; height:820px; border-radius:44px; background:#111; padding:10px; box-shadow:0 20px 50px rgba(0,0,0,.25); flex:none; }
+  .screen { position:relative; width:100%; height:100%; border-radius:36px; overflow:hidden;
+            background:var(--surface); color:var(--on-surface); display:flex; flex-direction:column; }
+  .statusbar { height:32px; display:flex; justify-content:space-between; align-items:center; padding:0 22px; font-size:12.5px; font-weight:500; flex:none; }
+  .appbar { height:56px; display:flex; align-items:center; gap:6px; padding:0 8px 0 4px; flex:none; }
+  .appbar .title { flex:1; font-size:19px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .icon { width:40px; height:40px; border-radius:20px; display:grid; place-items:center; cursor:pointer; color:var(--on-surface-v); flex:none; }
+  .icon:hover { background:color-mix(in srgb, var(--on-surface) 8%, transparent); }
+  .icon svg { width:24px; height:24px; fill:currentColor; }
+  .body { flex:1; overflow:auto; position:relative; }
+  .body::-webkit-scrollbar { display:none; }
+  .ico { width:20px; height:20px; fill:currentColor; flex:none; }
+
+  /* ---------- current (as built) ---------- */
+  .cur-crumbs { height:36px; display:flex; align-items:center; padding:0 12px; gap:2px; font-size:12px; flex:none; overflow:hidden; white-space:nowrap; }
+  .cur-crumbs a { color:var(--primary); cursor:pointer; padding:6px 4px; }
+  .cur-crumbs b { padding:6px 4px; }
+  .cur-sec { padding:16px 16px 4px; font-size:11px; letter-spacing:.08em; color:var(--on-surface-v); font-weight:500; }
+  .cur-tile { display:flex; align-items:center; gap:16px; min-height:56px; padding:4px 8px 4px 16px; cursor:pointer; }
+  .cur-tile:hover { background:color-mix(in srgb, var(--on-surface) 5%, transparent); }
+  .cur-tile .t { flex:1; min-width:0; }
+  .cur-tile .t div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:16px; }
+  .cur-tile .t small { color:var(--on-surface-v); font-size:13.5px; display:block; }
+  .cur-tile.broken { color:var(--error); cursor:default; }
+  .cur-tile .tb { color:var(--primary); font-weight:500; font-size:14px; padding:8px 12px; cursor:pointer; }
+
+  /* ---------- proposed ---------- */
+  .crumbs { display:flex; gap:4px; align-items:center; padding:0 12px 8px; overflow-x:auto; flex:none; scrollbar-width:none; }
+  .crumbs::-webkit-scrollbar { display:none; }
+  .crumb { flex:none; display:flex; align-items:center; gap:4px; max-width:140px; height:28px; padding:0 10px 0 6px; border-radius:14px;
+           background:var(--surface-c); color:var(--on-surface-v); font-size:12.5px; cursor:pointer; animation:pop .2s ease-out; }
+  .crumb span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .crumb.last { background:var(--primary-c); color:var(--on-primary-c); font-weight:500; cursor:default; }
+  .crumb .ico { width:15px; height:15px; }
+  .crumbs .sep { color:var(--outline); font-size:12px; flex:none; }
+  @keyframes pop { from { transform:translateX(12px); opacity:0; } }
+
+  .focus { margin:4px 14px 10px; padding:12px; border-radius:20px; background:var(--surface-c); display:flex; gap:12px; align-items:center; }
+  .focus .thumb { width:56px; height:56px; border-radius:14px; }
+  .focus .ft { flex:1; min-width:0; }
+  .focus .k { font-size:11.5px; color:var(--on-surface-v); display:flex; gap:6px; align-items:center; }
+  .focus .n { font-size:18px; font-weight:500; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .focus .excerpt { font-size:13px; color:var(--on-surface-v); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:2px; }
+  .focus.card { align-items:flex-start; }
+  .focus .open { flex:none; align-self:center; height:36px; padding:0 14px; border-radius:18px; border:1px solid var(--outline-v);
+                 color:var(--primary); font-weight:500; font-size:13.5px; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .focus .open .ico { width:18px; height:18px; }
+
+  .filters { display:flex; gap:8px; padding:0 14px 6px; overflow-x:auto; scrollbar-width:none; }
+  .filters::-webkit-scrollbar { display:none; }
+  .fchip { flex:none; height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--outline-v); display:flex; align-items:center; gap:6px;
+           font-size:13px; color:var(--on-surface-v); cursor:pointer; user-select:none; }
+  .fchip.on { background:var(--primary-c); color:var(--on-primary-c); border-color:transparent; }
+  .fchip b { font-weight:600; }
+
+  .sec { display:flex; align-items:center; gap:6px; padding:16px 18px 6px; font-size:12.5px; font-weight:500; color:var(--on-surface-v); }
+  .sec .ico { width:16px; height:16px; }
+  .sec .count { margin-left:auto; font-weight:400; font-size:12px; }
+  .list { display:flex; flex-direction:column; gap:6px; padding:0 10px; }
+
+  .row { position:relative; display:flex; gap:12px; align-items:center; padding:10px 6px 10px 10px; border-radius:16px; background:var(--bubble);
+         box-shadow:0 1px 2px rgba(0,0,0,.06); cursor:pointer; transition:background .15s, opacity .25s, transform .25s; }
+  .dark .row { box-shadow:none; }
+  .row:hover { background:color-mix(in srgb, var(--bubble) 92%, var(--on-surface)); }
+  .row.flash { animation:flash 1.4s ease-out; }
+  @keyframes flash { 0%,30% { background:var(--primary-c); } }
+  .row.leaving { opacity:0; transform:translateX(30px); }
+  .row .lead { width:44px; height:44px; border-radius:12px; flex:none; display:grid; place-items:center; background:var(--primary-c); color:var(--on-primary-c); }
+  .row .lead.card { background:var(--surface-ch); color:var(--on-surface-v); }
+  .row .rt { flex:1; min-width:0; }
+  .row .ttl { font-size:15px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .ex { font-size:13px; color:var(--on-surface-v); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .meta { font-size:11.5px; color:var(--on-surface-v); display:flex; gap:5px; align-items:center; margin-top:2px; opacity:.85; white-space:nowrap; overflow:hidden; }
+  .row .meta .ico { width:13px; height:13px; }
+  .row .meta .dot::before { content:"·"; }
+  .row.settled { opacity:.6; }
+  .pill { flex:none; height:30px; min-width:44px; padding:0 9px; border-radius:15px; display:flex; align-items:center; justify-content:center; gap:3px;
+          font-size:12.5px; color:var(--on-surface-v); border:1px solid var(--outline-v); cursor:pointer; }
+  .pill:hover { background:var(--surface-c); }
+  .pill .ico { width:16px; height:16px; }
+  .chev { color:var(--outline); flex:none; }
+
+  .row.broken { background:transparent; border:1.5px dashed var(--outline-v); box-shadow:none; cursor:default; }
+  .row.broken .lead { background:transparent; color:var(--outline); border:1.5px dashed var(--outline-v); }
+  .row.broken .ttl { color:var(--on-surface-v); font-weight:400; font-style:italic; }
+  .tbtn { flex:none; height:34px; padding:0 12px; border-radius:17px; color:var(--primary); font-weight:500; font-size:13.5px; display:flex; align-items:center; cursor:pointer; }
+  .tbtn:hover { background:color-mix(in srgb, var(--primary) 8%, transparent); }
+  .tonal { flex:none; height:34px; padding:0 14px; border-radius:17px; background:var(--primary-c); color:var(--on-primary-c); font-weight:500; font-size:13.5px;
+           display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .tonal .ico { width:17px; height:17px; }
+
+  .mention { display:flex; gap:10px; align-items:center; padding:10px 6px 10px 12px; border-radius:16px; border:1px solid var(--outline-v); cursor:pointer; transition:opacity .25s, transform .25s; }
+  .mention.leaving { opacity:0; transform:translateY(-16px); }
+  .mention .q { flex:1; min-width:0; border-left:3px solid var(--outline-v); padding-left:10px; }
+  .mention .q p { margin:0; font-size:13.5px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .mention mark { background:var(--primary-c); color:var(--on-primary-c); border-radius:4px; padding:0 2px; }
+  .mention .meta { font-size:11.5px; color:var(--on-surface-v); margin-top:3px; }
+  .more { font-size:12.5px; color:var(--on-surface-v); padding:8px 18px; }
+
+  .skel { height:64px; border-radius:16px; background:linear-gradient(90deg, var(--surface-c) 0%, var(--surface-ch) 50%, var(--surface-c) 100%);
+          background-size:200% 100%; animation:shimmer 1.2s linear infinite; }
+  .skel.small { height:44px; }
+  @keyframes shimmer { to { background-position:-200% 0; } }
+
+  .empty { text-align:center; padding:48px 32px; }
+  .empty svg.art { width:120px; height:80px; }
+  .empty h3 { margin:12px 0 6px; font-size:17px; font-weight:500; }
+  .empty p { margin:0 0 18px; color:var(--on-surface-v); font-size:13.5px; }
+  .empty .tonal { display:inline-flex; }
+
+  /* ---------- sheet + snackbar ---------- */
+  .scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; pointer-events:none; transition:opacity .2s; z-index:5; }
+  .scrim.on { opacity:1; pointer-events:auto; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--surface-low); border-radius:28px 28px 0 0; z-index:6;
+           transform:translateY(105%); transition:transform .26s cubic-bezier(.2,.8,.2,1); padding-bottom:12px; }
+  .sheet.on { transform:none; }
+  .sheet .handle { height:22px; display:grid; place-items:center; }
+  .sheet .handle::after { content:""; width:32px; height:4px; border-radius:2px; background:var(--outline-v); }
+  .sheet .sh { display:flex; gap:12px; align-items:center; padding:4px 20px 12px; border-bottom:1px solid var(--outline-v); margin-bottom:6px; }
+  .sheet .sh .ttl { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sheet .sh small { color:var(--on-surface-v); }
+  .sheet .it { display:flex; gap:16px; align-items:center; height:52px; padding:0 22px; cursor:pointer; }
+  .sheet .it:hover { background:color-mix(in srgb, var(--on-surface) 6%, transparent); }
+  .sheet .it.danger { color:var(--error); }
+  .snack { position:absolute; left:12px; right:12px; bottom:16px; background:var(--inverse); color:var(--on-inverse); border-radius:6px; z-index:7;
+           display:flex; align-items:center; padding:4px 8px 4px 16px; min-height:48px; font-size:14px; transform:translateY(140%); transition:transform .22s; }
+  .snack.on { transform:none; }
+  .snack span { flex:1; }
+  .snack a { color:var(--primary-c); font-weight:500; padding:10px 12px; cursor:pointer; }
+  .dark .snack a { color:var(--primary); }
+  .toast { position:absolute; top:100px; left:50%; transform:translateX(-50%); background:var(--inverse); color:var(--on-inverse); font-size:12.5px;
+           padding:6px 12px; border-radius:14px; opacity:0; transition:opacity .2s; z-index:8; pointer-events:none; white-space:nowrap; }
+  .toast.on { opacity:.92; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <h1>Connections view (§4.4)</h1>
+  <p>Prototype for the polish pass. Everything on the phone is clickable: drill in, follow the breadcrumb, long-press (or ⋮) a row, Link a mention, Clear a broken link.</p>
+
+  <fieldset><legend>Version</legend>
+    <label><input type="radio" name="ver" value="proposed" checked> Proposed</label>
+    <label><input type="radio" name="ver" value="current"> Current (as built)</label>
+  </fieldset>
+
+  <fieldset><legend>Opened on</legend>
+    <label><input type="radio" name="focus" value="col:lisbon" checked> Collection "Lisbon 2027"</label>
+    <label><input type="radio" name="focus" value="card:hotel"> Card "Hotel Alfama…"</label>
+    <label><input type="radio" name="focus" value="card:lonely"> Card with no links (empty)</label>
+  </fieldset>
+
+  <fieldset><legend>Row tap (proposed)</legend>
+    <label><input type="radio" name="tap" value="open" checked> Tap opens it in its collection, pill drills in</label>
+    <label><input type="radio" name="tap" value="drill"> Tap drills in (as today), pill opens</label>
+    <div class="note">Today a tap drills and a small ↗ opens. Most taps probably mean "take me to that card", so A makes opening the big target, and the pill shows how many connections are behind the drill.</div>
+  </fieldset>
+
+  <fieldset><legend>State</legend>
+    <label><input type="checkbox" id="loading"> Loading (skeleton instead of spinner)</label>
+    <label><input type="checkbox" id="dark"> Dark theme</label>
+  </fieldset>
+  <button id="reset">Reset data</button>
+
+  <fieldset style="margin-top:14px"><legend>What changes</legend>
+    <ul>
+      <li><b>Focus header</b>: what you're looking at, with Open.</li>
+      <li><b>Rich rows</b>: card excerpt + thumbnail + "in &lt;collection&gt;"; collection cover + card count + Archived, like the feed's link tiles.</li>
+      <li><b>Drill pill</b> "⇄ N": that entity's link count.</li>
+      <li><b>Filter chips</b> with counts: All, Links to, Linked from, Mentions.</li>
+      <li><b>Chip breadcrumb</b> that slides in.</li>
+      <li><b>Calm broken link</b>: dashed and muted, not error red.</li>
+      <li><b>Mentions</b>: quoted, the title highlighted, tonal Link that moves the row into "Linked from".</li>
+      <li><b>Long-press sheet</b>: Open · Connections · Remove link.</li>
+      <li><b>Empty state</b> with a "Make a link" action (card focus).</li>
+    </ul>
+    <div class="note">New data per row: card excerpt, first image id, card's collection title, settled flag, collection card count / cover / archived, and link counts (<code>SyncStore.linkCounts</code> + <code>backlinkCounts</code>, both already batched).</div>
+  </fieldset>
+</div>
+
+<div class="phone"><div class="screen" id="screen">
+  <div class="statusbar"><span>9:41</span><span>▲ ◆ ■</span></div>
+  <div id="top"></div>
+  <div class="body" id="body"></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="snack" id="snack"><span id="snackText"></span><a id="snackUndo">Undo</a></div>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<script>
+// ---------- icons (Material symbols, 24-unit paths) ----------
+const I = {
+  back:'<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
+  coll:'<path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/>',
+  note:'<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zM5 19V5h14v9h-5v5H5z"/>',
+  link:'<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>',
+  linkoff:'<path d="M17 7h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1 0 1.43-.98 2.63-2.31 2.98l1.46 1.46C20.88 15.61 22 13.95 22 12c0-2.76-2.24-5-5-5zm-1 4h-2.19l2 2H16zM2 4.27l3.11 3.11C3.29 8.12 2 9.91 2 12c0 2.76 2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1 0-1.59 1.21-2.9 2.76-3.07L8.73 11H8v2h2.73L13 15.27V17h1.73l4.01 4L20 19.74 3.27 3 2 4.27z"/>',
+  out:'<path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/>',
+  in:'<path d="M20 11H7.83l5.58-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
+  quote:'<path d="M6 17h3l2-4V7H5v6h3zm8 0h3l2-4V7h-6v6h3z"/>',
+  hub:'<path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/>',
+  swap:'<path d="M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/>',
+  openin:'<path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>',
+  more:'<path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>',
+  chev:'<path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>',
+  lock:'<path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10z"/>',
+  archive:'<path d="m20.54 5.23-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5 6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/>',
+  add:'<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>',
+  del:'<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
+  help:'<path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/>',
+};
+const svg = (k, cls='ico') => `<svg class="${cls}" viewBox="0 0 24 24">${I[k]}</svg>`;
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- mock graph ----------
+const G = (h1, h2) => `linear-gradient(135deg, hsl(${h1} 60% 64%), hsl(${h2} 45% 32%))`;
+function seed() {
+  return {
+    cols: {
+      lisbon:  { title:'Lisbon 2027', cards:9, cover:G(28, 350) },
+      trips:   { title:'Trips', cards:14, cover:G(200, 240) },
+      reading: { title:'Reading list', cards:22, cover:null },
+      recipes: { title:'Recipes', cards:31, cover:G(90, 30), archived:true },
+      ana:     { title:"Ana's Portugal tips", cards:12, cover:G(160, 210), from:'ana#3f2a' },
+    },
+    cards: {
+      hotel:   { col:'lisbon', text:'Hotel Alfama — booked 3 nights, check-in from 15:00. Ask for the room with the terrace.', img:G(18, 330) },
+      pasteis: { col:'lisbon', text:'Pastéis de Belém\nGo early, before 9, the queue is short then.' },
+      tram:    { col:'lisbon', text:'Tram 28 — ride it from Martim Moniz, not the touristy end.', settled:true },
+      packing: { col:'trips',  text:'Packing list: adapters, rain jacket, the good walking shoes' },
+      pessoa:  { col:'reading', text:'The Book of Disquiet — Pessoa. Read it before the trip.' },
+      bacalhau:{ col:'recipes', text:'Bacalhau à Brás — the one we had in Lisbon 2027 planning dinner' },
+      anaTip:  { col:'ana',    text:'Miradouro da Senhora do Monte at sunset, bring a snack.', img:G(40, 280) },
+      budget:  { col:'trips',  text:'Budget for Lisbon 2027: flights 240, hotel 390, food ~300' },
+      wish:    { col:'reading', text:'Wishlist: azulejo tile from the museum shop' },
+      lonely:  { col:'trips',  text:'Check passport expiry date' },
+    },
+    // source → target. kind 'col' | 'card'; target id null = deleted.
+    links: [
+      { id:'l1', s:['card','hotel'],   t:['col','trips'] },
+      { id:'l2', s:['card','pasteis'], t:['card','hotel'] },
+      { id:'l3', s:['card','packing'], t:['col','lisbon'] },
+      { id:'l4', s:['card','pessoa'],  t:['col','lisbon'] },
+      { id:'l5', s:['card','anaTip'],  t:['col','lisbon'] },
+      { id:'l6', s:['col','lisbon'],   t:['col','trips'] },
+      { id:'l7', s:['col','lisbon'],   t:['col','recipes'] },
+      { id:'l8', s:['card','hotel'],   t:['card', null] },
+      { id:'l9', s:['card','tram'],    t:['card','hotel'] },
+      { id:'l10',s:['col','lisbon'],   t:['card','anaTip'] },
+      { id:'l11',s:['card','wish'],    t:['card','pessoa'] },
+    ],
+    mentionsOf: { lisbon: ['bacalhau', 'budget'] },
+  };
+}
+let D = seed();
+
+// ---------- view state ----------
+const S = { ver:'proposed', tap:'open', loading:false, filter:'all', stack:[['col','lisbon']], sheet:null, undo:null };
+
+const ent = ([k, id]) => id == null ? null : (k === 'col' ? D.cols[id] : D.cards[id]);
+const firstLine = t => t.split('\n')[0];
+const titleOf = ([k, id]) => { const e = ent([k, id]); return !e ? 'Deleted' : k === 'col' ? e.title : firstLine(e.text); };
+const own = ([k, id]) => { const e = ent([k, id]); if (!e) return false; const c = k === 'col' ? e : D.cols[e.col]; return !c.from; };
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+const linkCount = e => D.links.filter(l => same(l.s, e) || same(l.t, e)).length;
+const cardCount = id => Object.values(D.cards).filter(c => c.col === id).length || D.cols[id].cards;
+
+function connections(focus) {
+  const out = D.links.filter(l => same(l.s, focus)).map(l => ({ link:l, other:l.t, dir:'out', removable: own(focus) && l.t[1] != null }));
+  const inc = D.links.filter(l => same(l.t, focus)).map(l => ({ link:l, other:l.s, dir:'in', removable: own(l.s) }));
+  // live first, as the feed's LinkChip.allOf does
+  const live = a => a.sort((x, y) => (x.other[1] == null) - (y.other[1] == null));
+  return { out: live(out), inc: live(inc) };
+}
+function mentions(focus) {
+  if (focus[0] !== 'col') return [];
+  return (D.mentionsOf[focus[1]] || []).map(id => ({ id, card:D.cards[id] }));
+}
+
+// ---------- render ----------
+const $ = id => document.getElementById(id);
+function render() {
+  $('screen').classList.toggle('dark', $('dark').checked);
+  S.ver === 'current' ? renderCurrent() : renderProposed();
+}
+
+function renderCurrent() {
+  const focus = S.stack.at(-1);
+  let top = `<div class="appbar"><div class="icon" data-act="back">${svg('back','')}</div><div class="title">${esc(titleOf(focus))}</div></div>`;
+  if (S.stack.length > 1) {
+    top += `<div class="cur-crumbs">` + S.stack.map((c, i) => (i ? '›' : '') + (i === S.stack.length - 1
+      ? `<b>${esc(titleOf(c))}</b>` : `<a data-crumb="${i}">${esc(titleOf(c))}</a>`)).join('') + `</div>`;
+  }
+  $('top').innerHTML = top;
+  if (S.loading) { $('body').innerHTML = `<div style="display:grid;place-items:center;height:100%"><div style="width:40px;height:40px;border:4px solid var(--primary);border-right-color:transparent;border-radius:50%;animation:spin 1s linear infinite"></div></div><style>@keyframes spin{to{transform:rotate(1turn)}}</style>`; return; }
+  const { out, inc } = connections(focus), men = mentions(focus);
+  if (!out.length && !inc.length) {
+    $('body').innerHTML = `<div class="empty"><div style="color:var(--primary)">${svg('hub','').replace('<svg','<svg style="width:64px;height:64px"')}</div><h3 style="font-weight:700">No connections yet</h3><p>Links to and from this card will show up here.</p></div>`;
+    return;
+  }
+  const tile = c => {
+    if (c.other[1] == null) return `<div class="cur-tile broken">${svg('linkoff')}<div class="t"><div>Broken link</div><small>Linked card was deleted</small></div><span class="tb" data-clear="${c.link.id}">Clear</span></div>`;
+    return `<div class="cur-tile" data-drill="${c.other.join(':')}">${svg(c.other[0] === 'col' ? 'coll' : 'note')}<div class="t"><div>${esc(titleOf(c.other))}</div></div>
+      <span class="icon" data-open="${c.other.join(':')}">${svg('openin','')}</span>${c.removable ? `<span class="icon" data-more="${c.link.id}">${svg('more','')}</span>` : ''}${svg('chev')}</div>`;
+  };
+  let h = '';
+  if (out.length) h += `<div class="cur-sec">LINKS OUT</div>` + out.map(tile).join('');
+  if (inc.length) h += `<div class="cur-sec">LINKED FROM</div>` + inc.map(tile).join('');
+  if (men.length) h += `<div class="cur-sec">MENTIONED IN</div>` + men.map(m => `<div class="cur-tile" data-open="card:${m.id}">${svg('quote')}<div class="t"><div style="white-space:normal;font-size:15px">${esc(m.card.text)}</div><small>${esc(D.cols[m.card.col].title)}</small></div><span class="tb" data-link="${m.id}">Link</span></div>`).join('');
+  $('body').innerHTML = h;
+}
+
+function lead(e) {
+  const [k, id] = e, x = ent(e);
+  if (k === 'col') return x.cover ? `<div class="lead" style="background:${x.cover}"></div>` : `<div class="lead">${svg('coll')}</div>`;
+  return x.img ? `<div class="lead" style="background:${x.img}"></div>` : `<div class="lead card">${svg('note')}</div>`;
+}
+function rowBody(e, dir) {
+  const [k, id] = e, x = ent(e);
+  if (k === 'col') {
+    const meta = [`Collection`, `${cardCount(id)} cards`];
+    return `<div class="ttl">${esc(x.title)}</div><div class="meta">${meta.join(' · ')}${x.archived ? ` · ${svg('archive')} Archived` : ''}${x.from ? ` · ${svg('lock')} from ${x.from}` : ''}</div>`;
+  }
+  const lines = x.text.split(/\n|(?<=[.—:])\s/);
+  const ttl = firstLine(x.text).length > 46 ? x.text : lines[0];
+  const rest = x.text.slice(ttl.length).trim();
+  const c = D.cols[x.col];
+  return `<div class="ttl">${esc(ttl)}</div>${rest ? `<div class="ex">${esc(rest)}</div>` : ''}
+    <div class="meta">${svg('coll')} in ${esc(c.title)}${c.from ? ` · ${svg('lock')} from ${c.from}` : ''}${x.settled ? ' · settled' : ''}</div>`;
+}
+
+function renderProposed() {
+  const focus = S.stack.at(-1), fx = ent(focus);
+  let top = `<div class="appbar"><div class="icon" data-act="back">${svg('back','')}</div><div class="title">Connections</div></div>`;
+  if (S.stack.length > 1) {
+    top += `<div class="crumbs">` + S.stack.map((c, i) => {
+      const last = i === S.stack.length - 1;
+      return (i ? `<span class="sep">›</span>` : '') + `<div class="crumb${last ? ' last' : ''}" ${last ? '' : `data-crumb="${i}"`}>${svg(c[0] === 'col' ? 'coll' : 'note')}<span>${esc(titleOf(c))}</span></div>`;
+    }).join('') + `</div>`;
+  }
+  $('top').innerHTML = top;
+
+  // focus header
+  let h;
+  if (focus[0] === 'col') {
+    h = `<div class="focus">${fx.cover ? `<div class="thumb" style="background:${fx.cover}"></div>` : `<div class="thumb lead" style="display:grid;place-items:center;background:var(--primary-c);color:var(--on-primary-c)">${svg('coll')}</div>`}
+      <div class="ft"><div class="k">${svg('coll')} Collection · ${cardCount(focus[1])} cards</div><div class="n">${esc(fx.title)}</div></div>
+      <div class="open" data-open="${focus.join(':')}">Open</div></div>`;
+  } else {
+    const c = D.cols[fx.col];
+    h = `<div class="focus card">${fx.img ? `<div class="thumb" style="background:${fx.img}"></div>` : ''}
+      <div class="ft"><div class="k">${svg('note')} Card · in ${esc(c.title)}</div><div class="excerpt" style="color:var(--on-surface);font-size:14px;-webkit-line-clamp:3">${esc(fx.text)}</div></div>
+      <div class="open" data-open="${focus.join(':')}">Open</div></div>`;
+  }
+
+  if (S.loading) {
+    h += `<div class="filters">${['All','Links to','Linked from'].map(t => `<div class="fchip">${t}</div>`).join('')}</div>`;
+    h += `<div class="sec">&nbsp;</div><div class="list">${'<div class="skel"></div>'.repeat(4)}</div>`;
+    $('body').innerHTML = h; return;
+  }
+
+  const { out, inc } = connections(focus), men = mentions(focus);
+  if (!out.length && !inc.length && !men.length) {
+    h += `<div class="empty">
+      <svg class="art" viewBox="0 0 120 80"><circle cx="30" cy="40" r="16" fill="var(--primary-c)"/><circle cx="90" cy="40" r="16" fill="var(--surface-ch)"/>
+      <path d="M46 40h28" stroke="var(--outline-v)" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round"/></svg>
+      <h3>Nothing woven in yet</h3><p>Link this card to a collection or another card, and both ends show up here.</p>
+      <div class="tonal" data-act="make">${svg('add')} Make a link</div></div>`;
+    $('body').innerHTML = h; return;
+  }
+
+  const f = S.filter;
+  const chip = (key, label, n) => n ? `<div class="fchip${f === key ? ' on' : ''}" data-filter="${key}">${label} <b>${n}</b></div>` : '';
+  h += `<div class="filters">${chip('all', 'All', out.length + inc.length + men.length)}${chip('out', 'Links to', out.length)}${chip('in', 'Linked from', inc.length)}${chip('men', 'Mentions', men.length)}</div>`;
+
+  const row = c => {
+    if (c.other[1] == null) {
+      const what = c.other[0] === 'col' ? 'collection' : 'card';
+      return `<div class="row broken"><div class="lead">${svg('linkoff')}</div><div class="rt"><div class="ttl">Deleted ${what}</div>
+        <div class="meta">${c.dir === 'out' ? 'This link points' : 'A link came from'} to a ${what} that was deleted</div></div><div class="tbtn" data-clear="${c.link.id}">Clear</div></div>`;
+    }
+    const key = c.other.join(':'), n = linkCount(c.other);
+    const pill = S.tap === 'open'
+      ? `<div class="pill" data-drill="${key}" title="Show its connections">${svg('swap')}${n}</div>`
+      : `<div class="pill" data-open="${key}" title="Open in its collection">${svg('openin')}</div>`;
+    const settled = c.other[0] === 'card' && ent(c.other).settled ? ' settled' : '';
+    return `<div class="row${settled}" data-row="${c.link.id}" data-tap="${key}" data-flash="${c.link.id}">${lead(c.other)}<div class="rt">${rowBody(c.other, c.dir)}</div>${pill}<div class="icon" data-more="${c.link.id}" style="width:32px">${svg('more','')}</div></div>`;
+  };
+  const section = (icon, label, items, n) => `<div class="sec">${svg(icon)} ${label}<span class="count">${n}</span></div><div class="list">${items}</div>`;
+
+  if ((f === 'all' || f === 'out') && out.length) h += section('out', 'Links to', out.map(row).join(''), out.length);
+  if ((f === 'all' || f === 'in') && inc.length) h += section('in', 'Linked from', inc.map(row).join(''), inc.length);
+  if ((f === 'all' || f === 'men') && men.length) {
+    const title = fx.title;
+    const mark = t => esc(t).replace(new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), m => `<mark>${m}</mark>`);
+    h += section('quote', 'Mentioned in, not linked', men.map(m => `<div class="mention" data-men="${m.id}" data-open="card:${m.id}">
+      <div class="q"><p>${mark(m.card.text)}</p><div class="meta">in ${esc(D.cols[m.card.col].title)}</div></div>
+      <div class="tonal" data-link="${m.id}">${svg('link')} Link</div></div>`).join(''), men.length);
+  }
+  h += `<div style="height:80px"></div>`;
+  $('body').innerHTML = h;
+  if (S.flash) { document.querySelector(`[data-flash="${S.flash}"]`)?.classList.add('flash'); S.flash = null; }
+}
+
+// ---------- actions ----------
+const parse = k => { const [a, b] = k.split(':'); return [a, b]; };
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
+function drill(e) { S.stack.push(e); S.filter = 'all'; $('body').scrollTop = 0; render(); }
+function open(e) { const x = ent(e); toast(e[0] === 'col' ? `→ opens "${x.title}"` : `→ opens "${D.cols[x.col].title}", card focused`); }
+function snack(text, undo) {
+  S.undo = undo; $('snackText').textContent = text; $('snackUndo').style.display = undo ? '' : 'none';
+  $('snack').classList.add('on'); clearTimeout(snack.t); snack.t = setTimeout(() => $('snack').classList.remove('on'), 4000);
+}
+function removeLink(id) {
+  const i = D.links.findIndex(l => l.id === id), l = D.links[i];
+  const el = document.querySelector(`[data-row="${id}"]`);
+  const go = () => { D.links.splice(i, 1); render(); snack('Link removed', () => { D.links.splice(i, 0, l); S.flash = id; render(); }); };
+  if (el && S.ver === 'proposed') { el.classList.add('leaving'); setTimeout(go, 220); } else go();
+}
+function openSheet(id) {
+  const l = D.links.find(x => x.id === id), focus = S.stack.at(-1);
+  const other = same(l.s, focus) ? l.t : l.s, removable = same(l.s, focus) ? own(focus) : own(l.s);
+  $('sheet').innerHTML = `<div class="handle"></div>
+    <div class="sh">${S.ver === 'proposed' ? lead(other) : ''}<div style="min-width:0"><div class="ttl">${esc(titleOf(other))}</div><small>${same(l.s, focus) ? 'This links to it' : 'It links here'}</small></div></div>
+    ${S.ver === 'proposed' ? `<div class="it" data-sheet="open">${svg('openin')} Open in collection</div><div class="it" data-sheet="drill">${svg('swap')} Show its connections</div>` : ''}
+    ${removable ? `<div class="it danger" data-sheet="remove">${svg('linkoff')} Remove link</div>` : `<div class="it" style="color:var(--on-surface-v);cursor:default">${svg('lock')} From an imported collection, can't be removed</div>`}`;
+  S.sheet = { id, other };
+  $('scrim').classList.add('on'); $('sheet').classList.add('on');
+}
+function closeSheet() { $('scrim').classList.remove('on'); $('sheet').classList.remove('on'); }
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-act],[data-crumb],[data-drill],[data-open],[data-more],[data-clear],[data-link],[data-filter],[data-sheet],[data-tap],#scrim,#snackUndo');
+  if (!t) return;
+  const d = t.dataset;
+  if (t.id === 'scrim') return closeSheet();
+  if (t.id === 'snackUndo') { $('snack').classList.remove('on'); S.undo?.(); return; }
+  if (d.act === 'back') { if (S.stack.length > 1) { S.stack.pop(); S.filter = 'all'; render(); } else toast('← leaves Connections'); return; }
+  if (d.act === 'make') return toast('→ opens the link picker');
+  if (d.crumb) { S.stack.length = +d.crumb + 1; S.filter = 'all'; return render(); }
+  if (d.filter) { S.filter = d.filter; return render(); }
+  if (d.more) { ev.stopPropagation(); return openSheet(d.more); }
+  if (d.clear) {
+    const i = D.links.findIndex(l => l.id === d.clear);
+    if (S.ver === 'current' && !confirm('Clear this broken link?')) return;
+    const l = D.links.splice(i, 1)[0]; render();
+    return snack('Broken link cleared', S.ver === 'proposed' ? () => { D.links.splice(i, 0, l); render(); } : null);
+  }
+  if (d.link) {
+    ev.stopPropagation();
+    const focus = S.stack.at(-1), id = 'm' + Date.now();
+    const go = () => { D.mentionsOf[focus[1]] = D.mentionsOf[focus[1]].filter(x => x !== d.link); D.links.push({ id, s:['card', d.link], t:focus }); S.flash = id; render(); };
+    const el = t.closest('.mention');
+    if (el) { el.classList.add('leaving'); setTimeout(go, 220); } else go();
+    return;
+  }
+  if (d.sheet) {
+    closeSheet(); const { id, other } = S.sheet;
+    if (d.sheet === 'remove') return setTimeout(() => removeLink(id), 120);
+    if (d.sheet === 'drill') return drill(other);
+    return open(other);
+  }
+  if (d.drill) return drill(parse(d.drill));
+  if (d.open) return open(parse(d.open));
+  if (d.tap) return S.tap === 'open' ? open(parse(d.tap)) : drill(parse(d.tap));
+});
+// long-press a row → its sheet
+let lp;
+document.addEventListener('pointerdown', ev => { const r = ev.target.closest('.row[data-row]'); if (r) lp = setTimeout(() => { lp = 'fired'; openSheet(r.dataset.row); }, 450); });
+document.addEventListener('pointerup', () => { if (lp !== 'fired') clearTimeout(lp); });
+document.addEventListener('click', ev => { if (lp === 'fired') { ev.stopPropagation(); lp = null; } }, true);
+
+document.querySelectorAll('input[name=ver]').forEach(r => r.onchange = () => { S.ver = r.value; render(); });
+document.querySelectorAll('input[name=tap]').forEach(r => r.onchange = () => { S.tap = r.value; render(); });
+document.querySelectorAll('input[name=focus]').forEach(r => r.onchange = () => { S.stack = [parse(r.value)]; S.filter = 'all'; render(); });
+$('loading').onchange = () => { S.loading = $('loading').checked; render(); };
+$('dark').onchange = render;
+$('reset').onclick = () => { D = seed(); S.stack = [parse(document.querySelector('input[name=focus]:checked').value)]; S.filter = 'all'; render(); };
+render();
+</script>
+</body>
+</html>
