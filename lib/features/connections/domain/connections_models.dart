@@ -44,6 +44,10 @@ sealed class EndpointPreview {
   /// The one-line name of the endpoint: a collection's title, or a card's text
   /// (falling back to a kind-based summary).
   String get label;
+
+  /// The image a row or the focus header shows for the endpoint: a card's
+  /// first image, or a collection's cover; null when it has none.
+  String? get thumbnailId;
 }
 
 /// A live card endpoint.
@@ -72,6 +76,9 @@ class CardEndpointPreview extends EndpointPreview {
 
   @override
   String get label => text;
+
+  @override
+  String? get thumbnailId => imageId;
 }
 
 /// A live collection endpoint.
@@ -97,6 +104,38 @@ class CollectionEndpointPreview extends EndpointPreview {
 
   @override
   String get label => title;
+
+  @override
+  String? get thumbnailId => coverId;
+}
+
+/// Where to open an endpoint so it can be seen inside its collection (§4.2):
+/// the collection, and the card to scroll to and highlight for a card endpoint.
+@immutable
+class CollectionOpening {
+  const CollectionOpening({required this.collectionId, this.focusCardId});
+
+  final String collectionId;
+  final String? focusCardId;
+
+  /// The opening of the live endpoint [id] described by [preview].
+  static CollectionOpening of(String id, EndpointPreview preview) =>
+      switch (preview) {
+        CollectionEndpointPreview() => CollectionOpening(collectionId: id),
+        CardEndpointPreview(:final collectionId) => CollectionOpening(
+          collectionId: collectionId,
+          focusCardId: id,
+        ),
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CollectionOpening &&
+      other.collectionId == collectionId &&
+      other.focusCardId == focusCardId;
+
+  @override
+  int get hashCode => Object.hash(collectionId, focusCardId);
 }
 
 /// One connection in the §4.4 view: the *other* endpoint of a link touching the
@@ -144,15 +183,13 @@ class ConnectionItem {
   /// it is broken.
   String? get label => preview?.label;
 
-  /// The collection to open so the far endpoint can be seen *inside* it (§4.2):
-  /// for a collection endpoint, the endpoint itself; for a card endpoint, the
-  /// collection that holds it. Null when it is broken — the View then shows no
-  /// "open" affordance.
-  String? get openCollectionId => switch (preview) {
-    CollectionEndpointPreview() => otherId,
-    CardEndpointPreview(:final collectionId) => collectionId,
-    null => null,
-  };
+  /// Where to open the far endpoint so it can be seen *inside* its collection
+  /// (§4.2): a collection itself, or a card's collection focused on the card.
+  /// Null when it is broken — the View then offers no "open".
+  CollectionOpening? get opening {
+    final preview = this.preview;
+    return preview == null ? null : CollectionOpening.of(otherId, preview);
+  }
 
   /// Whether the row offers Remove (§4.4): a live link from an own source. A
   /// broken one offers the §8.6.1 clear instead.
@@ -227,6 +264,17 @@ class ConnectionsData {
   final List<ConnectionItem> incoming;
 
   bool get isEmpty => outgoing.isEmpty && incoming.isEmpty;
+
+  /// Where the focus header's Open goes: the focused collection, or a focused
+  /// card's collection scrolled to the card.
+  CollectionOpening get focusOpening => CollectionOpening.of(focusId, focus);
+
+  /// Every image the page shows: the focus header's and each live row's
+  /// thumbnail (what the shared image cache is told to hold).
+  Set<String> get imageIds => {
+    ?focus.thumbnailId,
+    for (final item in [...outgoing, ...incoming]) ?item.preview?.thumbnailId,
+  };
 
   /// The ends of [item]'s link: the focus is its source for a link out, its
   /// target for a backlink (§8.6.2).

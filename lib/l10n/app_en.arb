@@ -411,6 +411,31 @@
   "connectionsRemoveLink": "Remove link",
   "connectionsLinkRemoved": "Link removed",
   "connectionsRemoveFailed": "That didn't remove. Please try again.",
+  "connectionsKindCollectionLabel": "Collection",
+  "connectionsKindCardLabel": "Card",
+  "connectionsCardCount": "{count, plural, =1{1 card} other{{count} cards}}",
+  "@connectionsCardCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "connectionsInCollection": "in {title}",
+  "@connectionsInCollection": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "connectionsFromHandle": "from {handle}",
+  "@connectionsFromHandle": {
+    "placeholders": {
+      "handle": { "type": "String" }
+    }
+  },
+  "connectionsSettled": "settled",
+  "connectionsShowConnections": "Show its connections",
+  "connectionsLinksToIt": "This links to it",
+  "connectionsLinksHere": "It links here",
+  "connectionsImportedLink": "From an imported collection, can't be removed",
 
   "profileTitle": "Profile",
   "profileNicknameLabel": "Nickname",

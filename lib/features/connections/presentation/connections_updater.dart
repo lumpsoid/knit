@@ -113,7 +113,7 @@ class ConnectionsUpdater
         return (state, [RestoreLinkEffect(ends)]);
 
       case DeactivateFeature():
-        return (state, null);
+        return (state, const [ReleaseImagesEffect()]);
     }
   }
 

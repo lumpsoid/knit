@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
+import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
@@ -19,24 +22,32 @@ import 'package:knit/features/connections/presentation/connections_ui_effect.dar
 /// themselves are the pure [UnlinkedMentionFinder]'s pick over the read corpus.
 /// Removing a link (and its Undo) writes the same way, then re-reads; a
 /// removal also raises the "Link removed" snackbar that carries the Undo.
+/// Each load tells the shared [AttachmentImageCache] which thumbnails the page
+/// shows (the focus header's and the rows'); leaving releases them.
 class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
   ConnectionsShell({
     required ConnectionsReadRepository readRepository,
     required MentionReadRepository mentionRepository,
     required CardLinksController cardLinks,
+    required AttachmentImageCache imageCache,
     required EffectEmitter<ConnectionsUiEffect> effectEmitter,
     required Logger logger,
   }) : _read = readRepository,
        _mentions = mentionRepository,
        _cardLinks = cardLinks,
+       _images = imageCache,
        _effectEmitter = effectEmitter,
        _log = logger;
 
   final ConnectionsReadRepository _read;
   final MentionReadRepository _mentions;
   final CardLinksController _cardLinks;
+  final AttachmentImageCache _images;
   final EffectEmitter<ConnectionsUiEffect> _effectEmitter;
   final Logger _log;
+
+  /// This page's owner token in the shared image cache.
+  final Object _thumbnails = Object();
 
   @override
   Future<void> run(
@@ -46,14 +57,24 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
     switch (effect) {
       case LoadConnectionsEffect(:final kind, :final id):
         final result = await _read.loadConnections(kind, id);
-        result.onTap((data) => dispatch(ConnectionsLoaded(data)), (failure) {
-          _log.severe(
-            'Connections load failed',
-            failure.error,
-            failure.stackTrace,
-          );
-          dispatch(const LoadFailed());
-        });
+        result.onTap(
+          (data) {
+            // The rows render at once; each thumbnail shows once it loads.
+            unawaited(_images.show(_thumbnails, data.imageIds));
+            dispatch(ConnectionsLoaded(data));
+          },
+          (failure) {
+            _log.severe(
+              'Connections load failed',
+              failure.error,
+              failure.stackTrace,
+            );
+            dispatch(const LoadFailed());
+          },
+        );
+
+      case ReleaseImagesEffect():
+        _images.release(_thumbnails);
 
       case LoadMentionsEffect(:final collectionId, :final title):
         final result = await _mentions.loadMentionCorpus(collectionId);

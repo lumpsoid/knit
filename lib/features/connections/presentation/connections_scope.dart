@@ -1,3 +1,4 @@
+import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_controller.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
@@ -13,12 +14,27 @@ abstract final class ConnectionsScope {
   static ConnectionsController Function()? _factory;
   static ConnectionsRouteArgs? _routeArgs;
   static CollectionRouteArgsWriter? _collectionWriter;
+  static AttachmentImageCacheState? _images;
 
   static void setFactory(ConnectionsController Function() factory) =>
       _factory = factory;
   static void setRouteArgs(ConnectionsRouteArgs args) => _routeArgs = args;
   static void setCollectionRouteArgsWriter(CollectionRouteArgsWriter writer) =>
       _collectionWriter = writer;
+  static void setImages(AttachmentImageCacheState images) => _images = images;
+
+  /// The shared decoded images (read-only here): the rows' and the focus
+  /// header's thumbnails.
+  static AttachmentImageCacheState get images {
+    final images = _images;
+    if (images == null) {
+      throw StateError(
+        'ConnectionsScope.images is not initialized.\n'
+        'Call ConnectionsScope.setImages() during composition.',
+      );
+    }
+    return images;
+  }
 
   /// Build a controller for one page instance. Not cached — the page owns the
   /// returned controller and calls `dispose()` on exit (fcis.md §4).

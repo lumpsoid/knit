@@ -48,3 +48,8 @@ class LinkMentionEffect extends ConnectionsEffect {
   final String cardId;
   final String collectionId;
 }
+
+/// The page left: release the thumbnails the shared image cache holds for it.
+class ReleaseImagesEffect extends ConnectionsEffect {
+  const ReleaseImagesEffect();
+}
