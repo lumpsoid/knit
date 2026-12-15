@@ -967,7 +967,7 @@ void main() {
           'lisbon',
         ));
         expect(find.byType(ConnectionsEmptyView), findsNothing);
-        expect(find.text('LINKS OUT'), findsOneWidget);
+        expect(find.text('LINKS TO'), findsOneWidget);
         expect(
           find.descendant(
             of: find.byType(ConnectionCollectionRow),
