@@ -2,14 +2,15 @@ import 'package:knit/app/app_graph.dart';
 import 'package:knit/features/card_edit/domain/card_edit_failure.dart';
 import 'package:knit/features/card_edit/domain/card_edit_links_read_repository.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/features/connections/infra/endpoint_previews.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
 
 /// [CardEditLinksReadRepository] over the graph's [SyncStore]: the card's
-/// links-out via [SyncStore.linksOut] (§4.4), each far endpoint's liveness via
-/// the canonical §8.6.1 derivation [SyncStore.linkStatus] (the
-/// [BrokenLinkResolver]). Builds the same [ConnectionItem] shape the Connections
-/// view renders, restricted to [ConnectionDirection.outgoing].
+/// links-out via [SyncStore.linksOut] (§4.4), the targets read in batches by
+/// [EndpointPreviews] (liveness is the §8.6.1 [endpointBroken] on their rows).
+/// Builds the same [ConnectionItem] shape the Connections view renders,
+/// restricted to [ConnectionDirection.outgoing].
 class SyncStoreCardEditLinksReadRepository
     implements CardEditLinksReadRepository {
   SyncStoreCardEditLinksReadRepository({required AppGraph graph})
@@ -23,38 +24,40 @@ class SyncStoreCardEditLinksReadRepository
   ) async {
     try {
       final store = _graph.store;
-      final items = <ConnectionItem>[];
-      for (final link in await store.linksOut(cardId)) {
-        final status = await store.linkStatus(link);
-        final otherKind = ConnectedEntityKind.fromTag(
-          link.content['target_type'] as String?,
-        );
-        final otherId = link.content['target_id'] as String;
-        final broken = status.targetBroken;
-        final other = broken
-            ? null
-            : await store.get(_entityType(otherKind), otherId);
-        items.add(
-          ConnectionItem(
-            linkId: link.id,
-            direction: ConnectionDirection.outgoing,
-            otherKind: otherKind,
-            otherId: otherId,
-            broken: broken,
-            label: other == null ? null : endpointLabel(other),
+      final links = await store.linksOut(cardId);
+      final targets = [
+        for (final l in links)
+          (
+            linkId: l.id,
+            kind: ConnectedEntityKind.fromTag(
+              l.content[LinkSchema.colTargetType] as String?,
+            ),
+            id: l.content[LinkSchema.colTargetId] as String,
           ),
-        );
-      }
-      return Ok(items);
+      ];
+      final ends = await EndpointPreviews.read(
+        store,
+        cardIds: [
+          for (final t in targets)
+            if (t.kind == ConnectedEntityKind.card) t.id,
+        ],
+        collectionIds: [
+          for (final t in targets)
+            if (t.kind == ConnectedEntityKind.collection) t.id,
+        ],
+      );
+      return Ok([
+        for (final t in targets)
+          ConnectionItem(
+            linkId: t.linkId,
+            direction: ConnectionDirection.outgoing,
+            otherKind: t.kind,
+            otherId: t.id,
+            preview: ends.previewOf(t.kind, t.id),
+          ),
+      ]);
     } catch (e, st) {
       return Failure(CardEditReadFailure(e, st));
     }
   }
-
-  EntityType _entityType(ConnectedEntityKind kind) => switch (kind) {
-    ConnectedEntityKind.collection => EntityType.collection,
-    ConnectedEntityKind.card => EntityType.card,
-    // Unknown endpoints are already marked broken, so this table is unread.
-    ConnectedEntityKind.unknown => EntityType.collection,
-  };
 }
