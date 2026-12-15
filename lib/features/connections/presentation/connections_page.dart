@@ -240,8 +240,9 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
     }
   }
 
-  /// The first load: the focus header from what the route args said, over
-  /// placeholder rows (no spinner).
+  /// A new focus loading (the first, or a drill, crumb or back): the focus
+  /// header from its crumb, over placeholder rows (no spinner). A reload of the
+  /// same focus keeps its rows instead.
   Widget _skeleton(ConnectionsState state) {
     final focus = state.breadcrumb.isEmpty ? null : state.breadcrumb.last;
     return ListView(

@@ -28,6 +28,7 @@ import 'package:knit/features/connections/presentation/widgets/connection_collec
 import 'package:knit/features/connections/presentation/widgets/connection_row_sheet.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_breadcrumb.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_empty_view.dart';
+import 'package:knit/features/connections/presentation/widgets/connections_filter_chips.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_skeleton_row.dart';
 import 'package:knit/features/connections/presentation/widgets/mention_row.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -41,11 +42,14 @@ import 'package:result_dart/result_dart.dart';
 /// into "Linked from", whose row flashes once. Then the chip breadcrumb, the
 /// first-load skeleton, and the empty view's Make a link.
 class _Read implements ConnectionsReadRepository {
-  _Read(this.byId, {this.gate});
+  _Read(this.byId, {this.gate, this.gates = const {}});
   final Map<String, ConnectionsData> byId;
 
   /// When set, every load waits for it (the first-load skeleton).
   final Future<void>? gate;
+
+  /// Loads of these ids wait for their future (a drill's skeleton).
+  final Map<String, Future<void>> gates;
 
   @override
   Future<Result<ConnectionsData, ConnectionsFailure>> loadConnections(
@@ -53,6 +57,7 @@ class _Read implements ConnectionsReadRepository {
     String id,
   ) async {
     await gate;
+    await gates[id];
     return Ok(byId[id]!);
   }
 }
@@ -427,6 +432,7 @@ void main() {
     void Function()? onLink,
     String title = '',
     Future<void>? readGate,
+    Map<String, Future<void>> readGates = const {},
     Future<void>? mentionsGate,
     bool settle = true,
   }) async {
@@ -454,7 +460,7 @@ void main() {
     );
     ConnectionsScope.setFactory(
       () => controller = ConnectionsController(
-        readRepository: read ?? _Read(byId, gate: readGate),
+        readRepository: read ?? _Read(byId, gate: readGate, gates: readGates),
         mentionRepository: mentions ?? _NoMentions(gate: mentionsGate),
         cardLinks: cardLinks,
         imageCache: images,
@@ -893,6 +899,27 @@ void main() {
       expect(find.byType(ConnectionsSkeletonRow), findsNWidgets(4));
 
       gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionsSkeletonRow), findsNothing);
+      expect(find.text('Card · in Trips'), findsOneWidget);
+    });
+
+    testWidgets('a drill shows skeleton rows, not the old focus\'s rows', (
+      tester,
+    ) async {
+      final hotel = Completer<void>();
+      await pumpPage(tester, readGates: {'hotel': hotel.future});
+      expect(find.byType(ConnectionsSkeletonRow), findsNothing);
+      expect(find.text('LINKS TO'), findsOneWidget);
+      expect(find.byType(ConnectionsFilterChips), findsOneWidget);
+
+      await tester.tap(find.text('3'));
+      await tester.pump();
+      expect(find.byType(ConnectionsSkeletonRow), findsNWidgets(4));
+      expect(find.text('LINKS TO'), findsNothing);
+      expect(find.byType(ConnectionsFilterChips), findsNothing);
+
+      hotel.complete();
       await tester.pumpAndSettle();
       expect(find.byType(ConnectionsSkeletonRow), findsNothing);
       expect(find.text('Card · in Trips'), findsOneWidget);

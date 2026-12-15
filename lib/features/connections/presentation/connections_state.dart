@@ -61,8 +61,18 @@ class ConnectionsState {
       item.direction == ConnectionDirection.incoming &&
       item.otherId == justLinkedCardId;
 
-  /// [clearMentions] drops the mention list and the just-linked card (the
-  /// focus moved); [clearJustLinked] drops only the latter (its row flashed).
+  /// The focus moved to `breadcrumb.last` (a drill, a crumb, back, a new
+  /// root): loading it, with nothing of the previous focus kept — no rows (so
+  /// the page shows skeleton rows, §4.4), no mentions, no flash — and the
+  /// filter back at All.
+  ConnectionsState loadingFocus(List<ConnectionCrumb> breadcrumb) =>
+      ConnectionsState(
+        status: ConnectionsStatus.loading,
+        breadcrumb: breadcrumb,
+      );
+
+  /// [clearMentions] drops the mention list and the just-linked card;
+  /// [clearJustLinked] drops only the latter (its row flashed).
   ConnectionsState copyWith({
     ConnectionsStatus? status,
     List<ConnectionCrumb>? breadcrumb,

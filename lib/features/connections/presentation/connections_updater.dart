@@ -30,12 +30,7 @@ class ConnectionsUpdater
       case ViewAttached(:final kind, :final id, :final title):
         final crumb = ConnectionCrumb(kind: kind, id: id, title: title);
         return (
-          state.copyWith(
-            status: ConnectionsStatus.loading,
-            breadcrumb: [crumb],
-            clearMentions: true,
-            filter: ConnectionsFilter.all,
-          ),
+          state.loadingFocus([crumb]),
           [LoadConnectionsEffect(kind: kind, id: id)],
         );
 
@@ -117,12 +112,7 @@ class ConnectionsUpdater
           title: item.label ?? '',
         );
         return (
-          state.copyWith(
-            status: ConnectionsStatus.loading,
-            breadcrumb: [...state.breadcrumb, crumb],
-            clearMentions: true,
-            filter: ConnectionsFilter.all,
-          ),
+          state.loadingFocus([...state.breadcrumb, crumb]),
           [LoadConnectionsEffect(kind: item.otherKind, id: item.otherId)],
         );
 
@@ -192,12 +182,7 @@ class ConnectionsUpdater
     final trimmed = state.breadcrumb.sublist(0, index + 1);
     final focus = trimmed.last;
     return (
-      state.copyWith(
-        status: ConnectionsStatus.loading,
-        breadcrumb: trimmed,
-        clearMentions: true,
-        filter: ConnectionsFilter.all,
-      ),
+      state.loadingFocus(trimmed),
       [LoadConnectionsEffect(kind: focus.kind, id: focus.id)],
     );
   }
