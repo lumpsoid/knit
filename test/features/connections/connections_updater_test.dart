@@ -15,15 +15,22 @@ void main() {
     ConnectedEntityKind otherKind = ConnectedEntityKind.collection,
     String otherId = 'other',
     bool broken = false,
-    String? label = 'Other',
+    String label = 'Other',
     bool ownSource = false,
   }) => ConnectionItem(
     linkId: linkId,
     direction: direction,
     otherKind: otherKind,
     otherId: otherId,
-    broken: broken,
-    label: label,
+    preview: broken
+        ? null
+        : otherKind == ConnectedEntityKind.card
+        ? CardEndpointPreview(
+            text: label,
+            collectionId: 'holder',
+            collectionTitle: 'Holder',
+          )
+        : CollectionEndpointPreview(title: label, cardCount: 0),
     ownSource: ownSource,
   );
 
@@ -35,7 +42,7 @@ void main() {
   }) => ConnectionsData(
     focusKind: ConnectedEntityKind.collection,
     focusId: focusId,
-    focusTitle: focusTitle,
+    focus: CollectionEndpointPreview(title: focusTitle, cardCount: 0),
     outgoing: outgoing,
     incoming: incoming,
   );
@@ -312,7 +319,11 @@ void main() {
           ConnectionsData(
             focusKind: ConnectedEntityKind.card,
             focusId: 'card',
-            focusTitle: 'A card',
+            focus: CardEndpointPreview(
+              text: 'A card',
+              collectionId: 'holder',
+              collectionTitle: 'Holder',
+            ),
             outgoing: [],
             incoming: [],
           ),

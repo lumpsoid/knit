@@ -14,8 +14,9 @@ void main() {
     direction: ConnectionDirection.outgoing,
     otherKind: ConnectedEntityKind.collection,
     otherId: 'col-$id',
-    broken: broken,
-    label: broken ? null : 'Target $id',
+    preview: broken
+        ? null
+        : CollectionEndpointPreview(title: 'Target $id', cardCount: 0),
   );
 
   group('attach', () {

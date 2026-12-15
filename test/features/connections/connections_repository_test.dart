@@ -64,6 +64,44 @@ void main() {
     return (a: a, b: b, card: card, link: link);
   }
 
+  /// Seeds the projection with a collection someone else made (imported,
+  /// read-only), holding the card 'theirs' linked to [targetId].
+  Future<void> importedLinkTo(String targetId) async {
+    Snapshot row(EntityType type, String id, Map<String, Object?> content) =>
+        Snapshot(
+          type: type,
+          id: id,
+          author: 'someone',
+          createdBy: 'someone',
+          createdAt: 1,
+          hlc: const Hlc(1, 0),
+          deleted: false,
+          sig: 'sig-$id',
+          placement: type == EntityType.card ? const Hlc(1, 0) : null,
+          position: type == EntityType.card ? 'a0' : null,
+          content: content,
+        );
+    await store.projection.upsert(
+      row(EntityType.collection, 'imp', {'title': 'Imported'}),
+    );
+    await store.projection.upsert(
+      row(EntityType.card, 'theirs', {
+        'collection_id': 'imp',
+        'kind': 'text',
+        'text': 'their note',
+      }),
+    );
+    await store.projection.upsert(
+      row(EntityType.link, 'their-link', {
+        'source_type': 'card',
+        'source_id': 'theirs',
+        'target_type': 'collection',
+        'target_id': targetId,
+        'label': null,
+      }),
+    );
+  }
+
   test('a card shows the collection it links to as a live links-out', () async {
     final g = await linkedGraph();
     final data = await connections(ConnectedEntityKind.card, g.card);
@@ -150,44 +188,6 @@ void main() {
   });
 
   group('ownership and duplicates (§4.4/§6.4)', () {
-    /// Seeds the projection with a collection someone else made (imported,
-    /// read-only), holding the card 'theirs' linked to [targetId].
-    Future<void> importedLinkTo(String targetId) async {
-      Snapshot row(EntityType type, String id, Map<String, Object?> content) =>
-          Snapshot(
-            type: type,
-            id: id,
-            author: 'someone',
-            createdBy: 'someone',
-            createdAt: 1,
-            hlc: const Hlc(1, 0),
-            deleted: false,
-            sig: 'sig-$id',
-            placement: type == EntityType.card ? const Hlc(1, 0) : null,
-            position: type == EntityType.card ? 'a0' : null,
-            content: content,
-          );
-      await store.projection.upsert(
-        row(EntityType.collection, 'imp', {'title': 'Imported'}),
-      );
-      await store.projection.upsert(
-        row(EntityType.card, 'theirs', {
-          'collection_id': 'imp',
-          'kind': 'text',
-          'text': 'their note',
-        }),
-      );
-      await store.projection.upsert(
-        row(EntityType.link, 'their-link', {
-          'source_type': 'card',
-          'source_id': 'theirs',
-          'target_type': 'collection',
-          'target_id': targetId,
-          'label': null,
-        }),
-      );
-    }
-
     test('own links are removable both ways', () async {
       final g = await linkedGraph();
       final out = (await connections(ConnectedEntityKind.card, g.card));
@@ -225,5 +225,195 @@ void main() {
         hasLength(1),
       );
     });
+  });
+
+  group('previews and counts (§4.4)', () {
+    test('a card endpoint carries its excerpt, image, collection and settled '
+        'flag', () async {
+      final g = await linkedGraph();
+      final photo = (await collectionWrite.addCard(
+        collectionId: g.a,
+        kind: CardKind.image,
+        position: 'a1',
+        text: 'the hotel',
+        attachmentId: 'img-1',
+        moreAttachmentIds: ['img-2'],
+      )).getOrThrow();
+      await links.addLink(
+        sourceKind: ConnectedEntityKind.card,
+        sourceId: photo,
+        targetKind: ConnectedEntityKind.collection,
+        targetId: g.b,
+      );
+      await store.setCardsSettled([g.card], settled: true);
+
+      final data = await connections(ConnectedEntityKind.collection, g.b);
+      final byId = {for (final i in data.incoming) i.otherId: i.preview};
+      final text = byId[g.card]! as CardEndpointPreview;
+      expect(text.text, 'see recipes');
+      expect(text.imageId, isNull);
+      expect(text.collectionId, g.a);
+      expect(text.collectionTitle, 'Espresso');
+      expect(text.settled, isTrue);
+      expect(text.importedFrom, isNull);
+      final image = byId[photo]! as CardEndpointPreview;
+      expect(image.imageId, 'img-1');
+      expect(image.settled, isFalse);
+    });
+
+    test('a non-image card carries no image id', () async {
+      final g = await linkedGraph();
+      final file = (await collectionWrite.addCard(
+        collectionId: g.a,
+        kind: CardKind.file,
+        position: 'a1',
+        attachmentId: 'file-1',
+      )).getOrThrow();
+      await links.addLink(
+        sourceKind: ConnectedEntityKind.card,
+        sourceId: file,
+        targetKind: ConnectedEntityKind.collection,
+        targetId: g.b,
+      );
+
+      final data = await connections(ConnectedEntityKind.collection, g.b);
+      final preview =
+          data.incoming.firstWhere((i) => i.otherId == file).preview!
+              as CardEndpointPreview;
+      expect(preview.imageId, isNull);
+    });
+
+    test('a collection endpoint carries its cover, card count and archived '
+        'flag', () async {
+      final g = await linkedGraph();
+      await collectionWrite.addCard(
+        collectionId: g.b,
+        kind: CardKind.text,
+        position: 'a0',
+        text: 'one',
+      );
+      final gone = (await collectionWrite.addCard(
+        collectionId: g.b,
+        kind: CardKind.text,
+        position: 'a1',
+        text: 'two',
+      )).getOrThrow();
+      await collectionWrite.deleteCard(gone);
+      await store.edit(EntityType.collection, g.b, {
+        'cover_attachment_id': 'cover-1',
+      });
+      await store.setCollectionArchived(g.b, archived: true);
+
+      final data = await connections(ConnectedEntityKind.card, g.card);
+      final preview =
+          data.outgoing.single.preview! as CollectionEndpointPreview;
+      expect(preview.title, 'Recipes');
+      expect(preview.coverId, 'cover-1');
+      expect(preview.cardCount, 1, reason: 'live cards only');
+      expect(preview.archived, isTrue);
+      expect(preview.importedFrom, isNull);
+    });
+
+    test('imported endpoints carry their author as nickname#fp', () async {
+      final g = await linkedGraph();
+      await importedLinkTo(g.b);
+      await store.projection.upsert(
+        Snapshot(
+          type: EntityType.profile,
+          id: 'someone',
+          author: 'someone',
+          createdBy: 'someone',
+          createdAt: 1,
+          hlc: const Hlc(1, 0),
+          deleted: false,
+          sig: 'sig-profile',
+          content: const {ProfileSchema.colNickname: 'ana'},
+        ),
+      );
+      final handle = 'ana#${await store.signer.fingerprintOf('someone')}';
+
+      final back = await connections(ConnectedEntityKind.collection, g.b);
+      final card =
+          back.incoming.firstWhere((i) => i.otherId == 'theirs').preview!
+              as CardEndpointPreview;
+      expect(card.importedFrom, handle);
+      expect(card.collectionTitle, 'Imported');
+
+      final own = (await collectionWrite.addCard(
+        collectionId: g.a,
+        kind: CardKind.text,
+        position: 'a1',
+        text: 'their tips',
+      )).getOrThrow();
+      await links.addLink(
+        sourceKind: ConnectedEntityKind.card,
+        sourceId: own,
+        targetKind: ConnectedEntityKind.collection,
+        targetId: 'imp',
+      );
+      final out = await connections(ConnectedEntityKind.card, own);
+      final collection =
+          out.outgoing.single.preview! as CollectionEndpointPreview;
+      expect(collection.importedFrom, handle);
+      expect(collection.title, 'Imported');
+    });
+
+    test('a broken item carries no preview and no count', () async {
+      final g = await linkedGraph();
+      await collectionWrite.deleteCard(g.card);
+
+      final back = (await connections(
+        ConnectedEntityKind.collection,
+        g.b,
+      )).incoming.single;
+      expect(back.broken, isTrue);
+      expect(back.preview, isNull);
+      expect(back.linkCount, 0);
+    });
+
+    test(
+      'each live endpoint has its link count, as SyncStore.linkCounts',
+      () async {
+        final g = await linkedGraph();
+        final other = await createCollection('Trips');
+        await links.addLink(
+          sourceKind: ConnectedEntityKind.card,
+          sourceId: g.card,
+          targetKind: ConnectedEntityKind.collection,
+          targetId: other,
+        );
+        await links.addLink(
+          sourceKind: ConnectedEntityKind.collection,
+          sourceId: other,
+          targetKind: ConnectedEntityKind.collection,
+          targetId: g.b,
+        );
+
+        final data = await connections(ConnectedEntityKind.collection, g.b);
+        final counts = await store.linkCounts([g.card, other]);
+        final byId = {for (final i in data.incoming) i.otherId: i.linkCount};
+        expect(byId, {g.card: counts[g.card], other: counts[other]});
+        expect(byId, {g.card: 2, other: 2});
+      },
+    );
+
+    test(
+      'the focus preview is set for a card focus and a collection focus',
+      () async {
+        final g = await linkedGraph();
+
+        final card = await connections(ConnectedEntityKind.card, g.card);
+        final cardFocus = card.focus as CardEndpointPreview;
+        expect(cardFocus.text, 'see recipes');
+        expect(cardFocus.collectionTitle, 'Espresso');
+        expect(card.focusTitle, 'see recipes');
+
+        final col = await connections(ConnectedEntityKind.collection, g.a);
+        final colFocus = col.focus as CollectionEndpointPreview;
+        expect(colFocus.title, 'Espresso');
+        expect(colFocus.cardCount, 1);
+        expect(col.focusTitle, 'Espresso');
+      },
+    );
   });
 }
