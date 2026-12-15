@@ -9,7 +9,7 @@ import 'package:knit/l10n/app_localizations.dart';
 /// A live card at the far end of a link (§4.4): its image (or a note glyph),
 /// its first line as the title, the rest as a one-line excerpt, and where it
 /// lives ("in Trips", "from nickname#fp" when imported, "settled"). A settled
-/// card is faded.
+/// card is faded. A [flash] row (a mention just linked) flashes once.
 class ConnectionCardRow extends StatelessWidget {
   const ConnectionCardRow({
     super.key,
@@ -22,6 +22,7 @@ class ConnectionCardRow extends StatelessWidget {
     required this.onMore,
     this.settled = false,
     this.importedFrom,
+    this.flash = false,
   });
 
   final String text;
@@ -30,6 +31,7 @@ class ConnectionCardRow extends StatelessWidget {
   final int linkCount;
   final bool settled;
   final String? importedFrom;
+  final bool flash;
   final VoidCallback onOpen;
   final VoidCallback onDrill;
   final VoidCallback onMore;
@@ -88,6 +90,7 @@ class ConnectionCardRow extends StatelessWidget {
       onDrill: onDrill,
       onMore: onMore,
       faded: settled,
+      flash: flash,
     );
   }
 }

@@ -11,7 +11,8 @@ import 'package:knit/features/connections/presentation/connections_state.dart';
 /// loaded payload refines the current crumb's title to the entity's real label.
 /// A collection focus then loads its "Mentioned in" list (§8.6.5) as a second
 /// step; a Link takes the row out at once and re-reads, so it reappears as a
-/// backlink. Remove (a removable row only), Clear (a broken row only) and their
+/// backlink, which flashes once (`justLinkedCardId`, cleared after it shows).
+/// Remove (a removable row only), Clear (a broken row only) and their
 /// Undo write, then re-read. A filter chip narrows the page to one list; every
 /// focus move resets it to All, and a list that empties (its last row gone)
 /// falls back to All, as [ConnectionsFilterCounts.settle] decides.
@@ -44,16 +45,17 @@ class ConnectionsUpdater
 
       case ConnectionsLoaded(:final data):
         final isCollection = data.focusKind == ConnectedEntityKind.collection;
-        // A reload of the same focus keeps its rows until the fresh ones.
-        final mentions = state.data?.focusId == data.focusId
-            ? state.mentions
-            : null;
+        final sameFocus = state.data?.focusId == data.focusId;
+        // A reload of the same focus keeps its rows until the fresh ones, and
+        // the just-linked card whose row is to flash.
+        final mentions = sameFocus ? state.mentions : null;
         return (
           ConnectionsState(
             status: ConnectionsStatus.ready,
             breadcrumb: _retitleLast(state.breadcrumb, data.focusTitle),
             data: data,
             mentions: mentions,
+            justLinkedCardId: sameFocus ? state.justLinkedCardId : null,
             filter: ConnectionsFilterCounts.of(
               data,
               mentions,
@@ -90,6 +92,7 @@ class ConnectionsUpdater
         return (
           state.copyWith(
             mentions: left,
+            justLinkedCardId: cardId,
             filter: ConnectionsFilterCounts.of(
               state.data,
               left,
@@ -97,6 +100,10 @@ class ConnectionsUpdater
           ),
           [LinkMentionEffect(cardId: cardId, collectionId: collectionId)],
         );
+
+      case JustLinkedFlashShown():
+        if (state.justLinkedCardId == null) return (state, null);
+        return (state.copyWith(clearJustLinked: true), null);
 
       case LoadFailed():
         return (state.copyWith(status: ConnectionsStatus.failed), null);

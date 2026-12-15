@@ -6,8 +6,10 @@ import 'package:knit/l10n/app_localizations.dart';
 /// bubble: the [lead] thumbnail, the row's [lines], the "⇄ N" pill and a ⋮.
 /// A tap calls [onOpen] (open it in its collection), the pill [onDrill] (its
 /// own connections), and a long-press or the ⋮ [onMore] (the row sheet). A
-/// [faded] row (a settled card) recedes.
-class ConnectionRowFrame extends StatelessWidget {
+/// [faded] row (a settled card) recedes. A [flash] row (a mention just
+/// linked) washes in the primary container once and settles; a later rebuild
+/// never replays it.
+class ConnectionRowFrame extends StatefulWidget {
   const ConnectionRowFrame({
     super.key,
     required this.lead,
@@ -17,6 +19,7 @@ class ConnectionRowFrame extends StatelessWidget {
     required this.onDrill,
     required this.onMore,
     this.faded = false,
+    this.flash = false,
   });
 
   final Widget lead;
@@ -26,51 +29,102 @@ class ConnectionRowFrame extends StatelessWidget {
   final VoidCallback onDrill;
   final VoidCallback onMore;
   final bool faded;
+  final bool flash;
 
+  @override
+  State<ConnectionRowFrame> createState() => _ConnectionRowFrameState();
+}
+
+class _ConnectionRowFrameState extends State<ConnectionRowFrame>
+    with SingleTickerProviderStateMixin {
   static const double _fadedOpacity = 0.6;
+
+  /// The prototype's flash: held for the first 30%, then eased out.
+  static const Duration _flashDuration = Duration(milliseconds: 1400);
+  static const double _flashHold = 0.3;
+
+  AnimationController? _flash;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.flash) _startFlash();
+  }
+
+  @override
+  void didUpdateWidget(ConnectionRowFrame old) {
+    super.didUpdateWidget(old);
+    if (widget.flash && !old.flash && _flash == null) _startFlash();
+  }
+
+  void _startFlash() {
+    _flash = AnimationController(vsync: this, duration: _flashDuration)
+      ..forward();
+  }
+
+  @override
+  void dispose() {
+    _flash?.dispose();
+    super.dispose();
+  }
+
+  /// How much of the flash colour shows at controller value [t].
+  static double _flashAmount(double t) => t <= _flashHold
+      ? 1
+      : Curves.easeOut.transform(1 - (t - _flashHold) / (1 - _flashHold));
 
   @override
   Widget build(BuildContext context) {
+    final flash = _flash;
+    if (flash == null) return _frame(context, 0);
+    return AnimatedBuilder(
+      animation: flash,
+      builder: (context, _) => _frame(context, _flashAmount(flash.value)),
+    );
+  }
+
+  Widget _frame(BuildContext context, double flashAmount) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final light = theme.brightness == Brightness.light;
+    final surface = light
+        ? scheme.surfaceContainerLowest
+        : scheme.surfaceContainerHigh;
     final row = Material(
-      color: light
-          ? scheme.surfaceContainerLowest
-          : scheme.surfaceContainerHigh,
+      color: Color.lerp(surface, scheme.primaryContainer, flashAmount),
       borderRadius: BorderRadius.circular(16),
       elevation: light ? 0.5 : 0,
       shadowColor: Colors.black26,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onOpen,
-        onLongPress: onMore,
+        onTap: widget.onOpen,
+        onLongPress: widget.onMore,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 2, 10),
           child: Row(
             children: [
-              lead,
+              widget.lead,
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: lines,
+                  children: widget.lines,
                 ),
               ),
               const SizedBox(width: 8),
               LinkCountPill(
-                count: linkCount,
+                count: widget.linkCount,
                 tooltip: l10n.connectionsShowConnections,
-                onTap: onDrill,
+                onTap: widget.onDrill,
               ),
               IconButton(
                 icon: const Icon(Icons.more_vert),
                 tooltip: l10n.connectionsLinkActions,
                 color: scheme.onSurfaceVariant,
                 visualDensity: VisualDensity.compact,
-                onPressed: onMore,
+                onPressed: widget.onMore,
               ),
             ],
           ),
@@ -79,7 +133,7 @@ class ConnectionRowFrame extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      child: faded ? Opacity(opacity: _fadedOpacity, child: row) : row,
+      child: widget.faded ? Opacity(opacity: _fadedOpacity, child: row) : row,
     );
   }
 }

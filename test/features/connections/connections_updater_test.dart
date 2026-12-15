@@ -354,12 +354,16 @@ void main() {
           collectionId: 'c1',
           collectionTitle: 'C1',
           preview: 'about root',
+          matchStart: 6,
+          matchEnd: 10,
         ),
         UnlinkedMention(
           cardId: 'm2',
           collectionId: 'c2',
           collectionTitle: 'C2',
           preview: 'root again',
+          matchStart: 0,
+          matchEnd: 4,
         ),
       ],
       more: 4,
@@ -443,6 +447,45 @@ void main() {
       expect(link.cardId, 'm1');
       expect(link.collectionId, 'root');
     });
+
+    test('Link marks the card whose Linked from row is to flash', () {
+      final (linked, _) = updater.update(
+        ready,
+        const LinkMentionRequested('m1'),
+      );
+      expect(linked.justLinkedCardId, 'm1');
+
+      // The re-read of the same focus keeps it, so the new row can flash.
+      final (reloaded, _) = updater.update(linked, ConnectionsLoaded(data()));
+      expect(reloaded.justLinkedCardId, 'm1');
+
+      final (cleared, effects) = updater.update(
+        reloaded,
+        const JustLinkedFlashShown(),
+      );
+      expect(cleared.justLinkedCardId, isNull);
+      expect(effects, isNull);
+      expect(cleared.mentions, same(reloaded.mentions));
+    });
+
+    test('moving the focus drops the just-linked card', () {
+      final (linked, _) = updater.update(
+        ready,
+        const LinkMentionRequested('m1'),
+      );
+      final (moved, _) = updater.update(
+        linked,
+        ConnectionsLoaded(data(focusId: 'other')),
+      );
+      expect(moved.justLinkedCardId, isNull);
+      final (jumped, _) = updater.update(
+        linked,
+        ConnectionTapped(
+          item('l1', direction: ConnectionDirection.outgoing, otherId: 'x'),
+        ),
+      );
+      expect(jumped.justLinkedCardId, isNull);
+    });
   });
 
   group('Filter chips (§4.4)', () {
@@ -463,6 +506,8 @@ void main() {
           collectionId: 'c1',
           collectionTitle: 'C1',
           preview: 'about root',
+          matchStart: 6,
+          matchEnd: 10,
         ),
       ],
     );
