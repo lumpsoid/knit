@@ -70,6 +70,7 @@ class _UnusedTargets implements LinkTargetsReadRepository {
 
 class _Write implements CardLinksWriteRepository {
   final removed = <String>[];
+  final added = <(String, String)>[];
 
   @override
   Future<Result<String, CardLinksFailure>> addLink({
@@ -77,7 +78,10 @@ class _Write implements CardLinksWriteRepository {
     required String sourceId,
     required ConnectedEntityKind targetKind,
     required String targetId,
-  }) async => const Ok('link-new');
+  }) async {
+    added.add((sourceId, targetId));
+    return const Ok('link-new');
+  }
 
   @override
   Future<Result<LinksAdded, CardLinksFailure>> addLinks({
@@ -223,6 +227,23 @@ const _hotel = ConnectionsData(
   ],
 );
 
+const _withBroken = ConnectionsData(
+  focusKind: ConnectedEntityKind.collection,
+  focusId: 'porto',
+  focus: CollectionEndpointPreview(title: 'Porto', cardCount: 2),
+  outgoing: [
+    ConnectionItem(
+      linkId: 'l-gone',
+      direction: ConnectionDirection.outgoing,
+      otherKind: ConnectedEntityKind.card,
+      otherId: 'gone',
+      preview: null,
+      ownSource: true,
+    ),
+  ],
+  incoming: [],
+);
+
 void main() {
   late _CollectionArgs collectionArgs;
   late _Write write;
@@ -242,7 +263,11 @@ void main() {
     final images = _Images();
     ConnectionsScope.setFactory(
       () => ConnectionsController(
-        readRepository: _Read({'lisbon': _lisbon, 'hotel': _hotel}),
+        readRepository: _Read({
+          'lisbon': _lisbon,
+          'hotel': _hotel,
+          'porto': _withBroken,
+        }),
         mentionRepository: _NoMentions(),
         cardLinks: CardLinksController(
           readRepository: _UnusedTargets(),
@@ -393,6 +418,35 @@ void main() {
     expect(write.removed, ['l-hotel']);
     expect(find.text('Link removed'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
+  });
+
+  testWidgets('a broken row is calm: dashed, muted, no error red', (
+    tester,
+  ) async {
+    await pumpPage(tester, id: 'porto');
+    expect(find.text('Deleted card'), findsOneWidget);
+    expect(find.text('The linked card was deleted'), findsOneWidget);
+    final context = tester.element(find.text('Deleted card'));
+    final error = Theme.of(context).colorScheme.error;
+    final title = tester.widget<Text>(find.text('Deleted card'));
+    expect(title.style?.color, isNot(error));
+    expect(title.style?.fontStyle, FontStyle.italic);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.link_off));
+    expect(icon.color, isNot(error));
+  });
+
+  testWidgets('Clear acts at once and offers Undo, which re-links', (
+    tester,
+  ) async {
+    await pumpPage(tester, id: 'porto');
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(write.removed, ['l-gone']);
+    expect(find.text('Broken link cleared'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(write.added, [('porto', 'gone')]);
   });
 
   testWidgets('an imported row shows the disabled line, no Remove', (

@@ -13,10 +13,12 @@ class LoadConnectionsEffect extends ConnectionsEffect {
   final String id;
 }
 
-/// Clear (delete) a broken link (spec §4.8 / §8.6.1).
+/// Clear (delete) the broken link [linkId] (spec §4.8 / §8.6.1); [ends] is
+/// what an Undo re-links.
 class ClearLinkEffect extends ConnectionsEffect {
-  const ClearLinkEffect(this.linkId);
+  const ClearLinkEffect({required this.linkId, required this.ends});
   final String linkId;
+  final LinkEnds ends;
 }
 
 /// Remove the link [linkId] and its pair's duplicates (§4.4/§6.4); [ends]
@@ -27,7 +29,7 @@ class RemoveLinkEffect extends ConnectionsEffect {
   final LinkEnds ends;
 }
 
-/// Re-create a removed link between [ends] (the snackbar's Undo).
+/// Re-create a removed or cleared link between [ends] (the snackbar's Undo).
 class RestoreLinkEffect extends ConnectionsEffect {
   const RestoreLinkEffect(this.ends);
   final LinkEnds ends;

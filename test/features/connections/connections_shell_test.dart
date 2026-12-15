@@ -343,7 +343,7 @@ void main() {
     expect(dispatched.single, isA<ReloadRequested>());
   });
 
-  group('Remove + Undo (§4.4)', () {
+  group('Remove / Clear + Undo (§4.4, §8.6.1)', () {
     const ends = LinkEnds(
       sourceKind: ConnectedEntityKind.collection,
       sourceId: 'hub',
@@ -385,6 +385,31 @@ void main() {
       expect(write.added.single, ('hub', ConnectedEntityKind.card, 'c9'));
       expect(write.sourceKinds.single, ConnectedEntityKind.collection);
       expect(uiEffects, isEmpty);
+      expect(dispatched.single, isA<ReloadRequested>());
+    });
+
+    test('Clear deletes the broken link, offers Undo, then re-reads', () async {
+      final write = _FakeLinkWrite();
+      final dispatched = <ConnectionsAction>[];
+      await shell(write: write).run(
+        const ClearLinkEffect(linkId: 'l1', ends: ends),
+        dispatch: dispatched.add,
+      );
+      expect(write.removed, ['l1']);
+      expect((uiEffects.single as ConnectionsLinkClearedUiEffect).ends, ends);
+      expect(dispatched.single, isA<ReloadRequested>());
+    });
+
+    test('a failed Clear says so, offers no Undo, and re-reads', () async {
+      final dispatched = <ConnectionsAction>[];
+      await shell(write: _FakeLinkWrite(fail: true)).run(
+        const ClearLinkEffect(linkId: 'l1', ends: ends),
+        dispatch: dispatched.add,
+      );
+      expect(
+        (uiEffects.single as ConnectionsShowMessageUiEffect).message,
+        ConnectionsMessage.clearFailed,
+      );
       expect(dispatched.single, isA<ReloadRequested>());
     });
 

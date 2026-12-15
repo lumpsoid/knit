@@ -11,10 +11,10 @@ import 'package:knit/features/connections/presentation/connections_state.dart';
 /// loaded payload refines the current crumb's title to the entity's real label.
 /// A collection focus then loads its "Mentioned in" list (§8.6.5) as a second
 /// step; a Link takes the row out at once and re-reads, so it reappears as a
-/// backlink. Remove (a removable row only) and its Undo write, then re-read.
-/// A filter chip narrows the page to one list; every focus move resets it to
-/// All, and a list that empties (its last row gone) falls back to All, as
-/// [ConnectionsFilterCounts.settle] decides.
+/// backlink. Remove (a removable row only), Clear (a broken row only) and their
+/// Undo write, then re-read. A filter chip narrows the page to one list; every
+/// focus move resets it to All, and a list that empties (its last row gone)
+/// falls back to All, as [ConnectionsFilterCounts.settle] decides.
 class ConnectionsUpdater
     implements Updater<ConnectionsState, ConnectionsAction, ConnectionsEffect> {
   const ConnectionsUpdater();
@@ -125,8 +125,13 @@ class ConnectionsUpdater
         if (state.atRoot) return (state, null);
         return _jumpToCrumb(state, state.breadcrumb.length - 2);
 
-      case ClearLinkRequested(:final linkId):
-        return (state, [ClearLinkEffect(linkId)]);
+      case ClearLinkRequested(:final item):
+        final data = state.data;
+        if (data == null || !item.broken) return (state, null);
+        return (
+          state,
+          [ClearLinkEffect(linkId: item.linkId, ends: data.endsOf(item))],
+        );
 
       case RemoveLinkRequested(:final item):
         final data = state.data;

@@ -858,13 +858,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsTitle => 'Connections';
 
   @override
-  String get connectionsClearTitle => 'Clear this link?';
-
-  @override
-  String get connectionsClearBody =>
-      'The broken link will be removed. The cards and collections it pointed at are not deleted.';
-
-  @override
   String get connectionsLinksOut => 'Links to';
 
   @override
@@ -894,6 +887,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsKindItem => 'item';
+
+  @override
+  String get connectionsDeletedCollection => 'Deleted collection';
+
+  @override
+  String get connectionsDeletedCard => 'Deleted card';
+
+  @override
+  String get connectionsDeletedItem => 'Deleted item';
 
   @override
   String get connectionsEmptyTitle => 'No connections yet';
@@ -933,6 +935,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsLinkRemoved => 'Link removed';
+
+  @override
+  String get connectionsLinkCleared => 'Broken link cleared';
 
   @override
   String get connectionsRemoveFailed =>

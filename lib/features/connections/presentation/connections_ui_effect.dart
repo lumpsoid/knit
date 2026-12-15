@@ -23,3 +23,10 @@ class ConnectionsLinkRemovedUiEffect extends ConnectionsUiEffect {
   const ConnectionsLinkRemovedUiEffect(this.ends);
   final LinkEnds ends;
 }
+
+/// A broken link was cleared (§8.6.1): show "Broken link cleared" with an
+/// Undo that links [ends] again.
+class ConnectionsLinkClearedUiEffect extends ConnectionsUiEffect {
+  const ConnectionsLinkClearedUiEffect(this.ends);
+  final LinkEnds ends;
+}

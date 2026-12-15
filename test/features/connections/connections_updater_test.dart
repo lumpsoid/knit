@@ -197,12 +197,70 @@ void main() {
     expect(rootEffects, isNull);
   });
 
-  test('ClearLinkRequested emits a clear effect', () {
-    final (_, effects) = updater.update(
-      const ConnectionsState(),
-      const ClearLinkRequested('l1'),
-    );
-    expect((effects!.single as ClearLinkEffect).linkId, 'l1');
+  group('Clear + Undo (§8.6.1)', () {
+    test('a broken link out is cleared at once; Undo re-links its ends', () {
+      final gone = item(
+        'l1',
+        direction: ConnectionDirection.outgoing,
+        otherKind: ConnectedEntityKind.card,
+        otherId: 'c9',
+        broken: true,
+      );
+      final state = ConnectionsState(
+        status: ConnectionsStatus.ready,
+        data: data(outgoing: [gone]),
+      );
+      final (next, effects) = updater.update(state, ClearLinkRequested(gone));
+      expect(next, same(state));
+      final effect = effects!.single as ClearLinkEffect;
+      expect(effect.linkId, 'l1');
+      expect(
+        effect.ends,
+        const LinkEnds(
+          sourceKind: ConnectedEntityKind.collection,
+          sourceId: 'root',
+          targetKind: ConnectedEntityKind.card,
+          targetId: 'c9',
+        ),
+      );
+
+      final (_, undo) = updater.update(
+        state,
+        UndoRemoveLinkRequested(effect.ends),
+      );
+      expect((undo!.single as RestoreLinkEffect).ends, effect.ends);
+    });
+
+    test('a broken backlink: its deleted source is the far end', () {
+      final gone = item(
+        'l2',
+        direction: ConnectionDirection.incoming,
+        otherKind: ConnectedEntityKind.card,
+        otherId: 'deleted',
+        broken: true,
+      );
+      final (_, effects) = updater.update(
+        ConnectionsState(data: data(incoming: [gone])),
+        ClearLinkRequested(gone),
+      );
+      expect(
+        (effects!.single as ClearLinkEffect).ends,
+        const LinkEnds(
+          sourceKind: ConnectedEntityKind.card,
+          sourceId: 'deleted',
+          targetKind: ConnectedEntityKind.collection,
+          targetId: 'root',
+        ),
+      );
+    });
+
+    test('a live link is not cleared', () {
+      final live = item('l3', direction: ConnectionDirection.outgoing);
+      final state = ConnectionsState(data: data(outgoing: [live]));
+      final (next, effects) = updater.update(state, ClearLinkRequested(live));
+      expect(next, same(state));
+      expect(effects, isNull);
+    });
   });
 
   group('Remove + Undo (§4.4)', () {

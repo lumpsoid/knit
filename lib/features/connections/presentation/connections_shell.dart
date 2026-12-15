@@ -16,12 +16,14 @@ import 'package:knit/features/connections/presentation/connections_ui_effect.dar
 
 /// Imperative shell for the Connections view (fcis.md §6.6). Unwraps each
 /// repository [Result] at the seam (result.md §9.3) into a success/failure
-/// Action; the updater never sees a Result. Clearing a broken link goes through
-/// the shared card links, then re-reads the focus (via [ReloadRequested]) so the projection — not an optimistic guess —
-/// is the source of truth. So does linking an unlinked mention; the mentions
-/// themselves are the pure [UnlinkedMentionFinder]'s pick over the read corpus.
-/// Removing a link (and its Undo) writes the same way, then re-reads; a
-/// removal also raises the "Link removed" snackbar that carries the Undo.
+/// Action; the updater never sees a Result. Linking an unlinked mention goes
+/// through the shared card links, then re-reads the focus (via
+/// [ReloadRequested]) so the projection — not an optimistic guess — is the
+/// source of truth; the mentions themselves are the pure
+/// [UnlinkedMentionFinder]'s pick over the read corpus. Removing a link,
+/// clearing a broken one, and their Undo write the same way, then re-read; a
+/// removal raises the "Link removed" snackbar and a clear the "Broken link
+/// cleared" one, each carrying the Undo.
 /// Each load tells the shared [AttachmentImageCache] which thumbnails the page
 /// shows (the focus header's and the rows'); leaving releases them.
 class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
@@ -153,21 +155,24 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
         });
         dispatch(const ReloadRequested());
 
-      case ClearLinkEffect(:final linkId):
+      case ClearLinkEffect(:final linkId, :final ends):
         final result = await _cardLinks.unlink(linkId);
-        result.onTap((_) => dispatch(const ReloadRequested()), (failure) {
-          _log.severe(
-            'Connections clear-link failed',
-            failure.error,
-            failure.stackTrace,
-          );
-          _effectEmitter.push(
-            const ConnectionsShowMessageUiEffect(
-              ConnectionsMessage.clearFailed,
-            ),
-          );
-          dispatch(const ReloadRequested());
-        });
+        result.onTap(
+          (_) => _effectEmitter.push(ConnectionsLinkClearedUiEffect(ends)),
+          (failure) {
+            _log.severe(
+              'Connections clear-link failed',
+              failure.error,
+              failure.stackTrace,
+            );
+            _effectEmitter.push(
+              const ConnectionsShowMessageUiEffect(
+                ConnectionsMessage.clearFailed,
+              ),
+            );
+          },
+        );
+        dispatch(const ReloadRequested());
     }
   }
 }
