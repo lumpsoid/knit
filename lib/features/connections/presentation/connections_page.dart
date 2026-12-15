@@ -220,6 +220,13 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
     final filter = state.filter;
     final counts = state.counts;
     final l10n = AppLocalizations.of(context);
+    // The just-linked card's row is drawn flashing in this frame; clear it
+    // after, so no later rebuild or reload flashes it again.
+    if (data.incoming.any(state.flashes)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.dispatch(const JustLinkedFlashShown());
+      });
+    }
     return RefreshIndicator(
       onRefresh: () async => _controller.dispatch(const ReloadRequested()),
       // Thumbnails fill in as the shared cache loads them.
@@ -246,7 +253,8 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
             if (filter.shows(ConnectionsSection.linkedFrom) &&
                 data.incoming.isNotEmpty) ...[
               ConnectionsSectionHeader(l10n.connectionsLinkedFrom),
-              for (final item in data.incoming) _row(item),
+              for (final item in data.incoming)
+                _row(item, flash: state.flashes(item)),
             ],
             if (filter.shows(ConnectionsSection.mentions) &&
                 mentions != null &&
@@ -255,6 +263,8 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
               for (final mention in mentions.items)
                 MentionRow(
                   preview: mention.preview,
+                  matchStart: mention.matchStart,
+                  matchEnd: mention.matchEnd,
                   collectionTitle: mention.collectionTitle,
                   onOpen: () => _openMention(mention),
                   onLink: () => _controller.dispatch(
@@ -312,7 +322,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   /// One connection: a live card or collection row (a tap opens it in its
   /// collection, the pill drills in, long-press or ⋮ opens the row sheet), or
   /// the §8.6.1 broken row with Clear.
-  Widget _row(ConnectionItem item) {
+  Widget _row(ConnectionItem item, {bool flash = false}) {
     void open() => _openInCollection(item.opening);
     void drill() => _controller.dispatch(ConnectionTapped(item));
     void more() => _openRowSheet(item);
@@ -336,6 +346,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
           linkCount: item.linkCount,
           settled: settled,
           importedFrom: importedFrom,
+          flash: flash,
           onOpen: open,
           onDrill: drill,
           onMore: more,

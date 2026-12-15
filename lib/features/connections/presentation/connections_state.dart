@@ -12,7 +12,9 @@ enum ConnectionsStatus { loading, ready, failed }
 /// here, not in the navigator. [mentions] is the collection focus's
 /// "Mentioned in" list (§8.6.5), loaded after [data]; null until then, and for
 /// a card focus. [filter] is the chosen filter chip; the updater keeps it on a
-/// list that has rows ([ConnectionsFilterCounts.settle]).
+/// list that has rows ([ConnectionsFilterCounts.settle]). [justLinkedCardId] is
+/// the card a mention's Link just linked: once the re-read lists it under
+/// "Linked from", that row flashes once and the page clears it.
 @immutable
 class ConnectionsState {
   const ConnectionsState({
@@ -21,6 +23,7 @@ class ConnectionsState {
     this.data,
     this.mentions,
     this.filter = ConnectionsFilter.all,
+    this.justLinkedCardId,
   });
 
   final ConnectionsStatus status;
@@ -28,6 +31,7 @@ class ConnectionsState {
   final ConnectionsData? data;
   final UnlinkedMentions? mentions;
   final ConnectionsFilter filter;
+  final String? justLinkedCardId;
 
   /// The row count of each list — what the filter chips show.
   ConnectionsFilterCounts get counts =>
@@ -39,19 +43,31 @@ class ConnectionsState {
 
   bool get isEmpty => (data?.isEmpty ?? true) && (mentions?.isEmpty ?? true);
 
-  /// [clearMentions] drops the mention list (the focus moved).
+  /// Whether [item], a "Linked from" row, is the one to flash.
+  bool flashes(ConnectionItem item) =>
+      justLinkedCardId != null &&
+      item.direction == ConnectionDirection.incoming &&
+      item.otherId == justLinkedCardId;
+
+  /// [clearMentions] drops the mention list and the just-linked card (the
+  /// focus moved); [clearJustLinked] drops only the latter (its row flashed).
   ConnectionsState copyWith({
     ConnectionsStatus? status,
     List<ConnectionCrumb>? breadcrumb,
     ConnectionsData? data,
     UnlinkedMentions? mentions,
+    String? justLinkedCardId,
     bool clearMentions = false,
     ConnectionsFilter? filter,
+    bool clearJustLinked = false,
   }) => ConnectionsState(
     status: status ?? this.status,
     breadcrumb: breadcrumb ?? this.breadcrumb,
     data: data ?? this.data,
     mentions: clearMentions ? null : mentions ?? this.mentions,
     filter: filter ?? this.filter,
+    justLinkedCardId: clearMentions || clearJustLinked
+        ? null
+        : justLinkedCardId ?? this.justLinkedCardId,
   );
 }

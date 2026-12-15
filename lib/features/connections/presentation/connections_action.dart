@@ -94,6 +94,12 @@ class FilterChosen extends ConnectionsAction {
   final ConnectionsFilter filter;
 }
 
+/// The just-linked card's "Linked from" row has flashed: clear it, so a later
+/// rebuild or reload doesn't flash it again.
+class JustLinkedFlashShown extends ConnectionsAction {
+  const JustLinkedFlashShown();
+}
+
 class DeactivateFeature extends ConnectionsAction {
   const DeactivateFeature();
 }

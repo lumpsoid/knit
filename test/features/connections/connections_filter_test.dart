@@ -33,6 +33,8 @@ void main() {
           collectionId: 'c',
           collectionTitle: 'C',
           preview: 'root',
+          matchStart: 0,
+          matchEnd: 4,
         ),
     ],
     more: more,

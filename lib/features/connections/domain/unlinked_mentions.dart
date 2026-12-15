@@ -38,19 +38,25 @@ class MentionCorpus {
 
 /// One "Mentioned in" row: a card whose text names the focused collection but
 /// does not link to it yet. [preview] is a one-line window of the card's text
-/// around the mention.
+/// around the mention; [matchStart]..[matchEnd] (end exclusive) is where the
+/// title sits in it, found with the finder's folding, so the page highlights
+/// it without searching again.
 class UnlinkedMention {
   const UnlinkedMention({
     required this.cardId,
     required this.collectionId,
     required this.collectionTitle,
     required this.preview,
+    required this.matchStart,
+    required this.matchEnd,
   });
 
   final String cardId;
   final String collectionId;
   final String collectionTitle;
   final String preview;
+  final int matchStart;
+  final int matchEnd;
 }
 
 /// The capped "Mentioned in" list: up to [UnlinkedMentionFinder.limit] rows,
@@ -204,12 +210,7 @@ abstract final class UnlinkedMentionFinder {
     return UnlinkedMentions(
       items: [
         for (final f in found.take(limit))
-          UnlinkedMention(
-            cardId: f.card.cardId,
-            collectionId: f.card.collectionId,
-            collectionTitle: f.card.collectionTitle,
-            preview: _preview(f.flat, f.at),
-          ),
+          _row(f.card, f.flat, f.at, phrase.length),
       ],
       more: found.length > limit ? found.length - limit : 0,
     );
@@ -232,13 +233,36 @@ abstract final class UnlinkedMentionFinder {
     }
   }
 
-  /// The text from a little before the mention, with an ellipsis when cut.
-  static String _preview(String text, int at) {
-    if (at <= previewLead) return text;
-    var start = at - previewLead;
-    while (start < at && text[start] != ' ') {
-      start++;
+  /// The row for [card], whose mention of [length] units sits at [at] in its
+  /// flattened text [flat]: the preview runs from a little before the mention,
+  /// with an ellipsis when cut, and the span is moved into it.
+  static UnlinkedMention _row(
+    MentionCandidate card,
+    String flat,
+    int at,
+    int length,
+  ) {
+    var start = 0;
+    var lead = '';
+    if (at > previewLead) {
+      start = at - previewLead;
+      while (start < at && flat[start] != ' ') {
+        start++;
+      }
+      // [flat] holds single spaces only, so at most one is skipped.
+      while (start < at && flat[start] == ' ') {
+        start++;
+      }
+      lead = '…';
     }
-    return '…${text.substring(start).trimLeft()}';
+    final offset = lead.length - start;
+    return UnlinkedMention(
+      cardId: card.cardId,
+      collectionId: card.collectionId,
+      collectionTitle: card.collectionTitle,
+      preview: '$lead${flat.substring(start)}',
+      matchStart: at + offset,
+      matchEnd: at + length + offset,
+    );
   }
 }

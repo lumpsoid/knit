@@ -16,20 +16,25 @@ import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
 import 'package:knit/features/connections/domain/mention_read_repository.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
+import 'package:knit/features/connections/presentation/connections_action.dart';
 import 'package:knit/features/connections/presentation/connections_controller.dart';
 import 'package:knit/features/connections/presentation/connections_page.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_scope.dart';
+import 'package:knit/features/connections/presentation/widgets/connection_card_row.dart';
 import 'package:knit/features/connections/presentation/widgets/connection_collection_row.dart';
 import 'package:knit/features/connections/presentation/widgets/connection_row_sheet.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_breadcrumb.dart';
+import 'package:knit/features/connections/presentation/widgets/mention_row.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:result_dart/result_dart.dart';
 
 /// The Connections page's rows, header and sheet (§4.4) over fake ports: a
 /// row tap opens the endpoint in its collection, the "⇄ N" pill drills in,
 /// long-press and ⋮ open one sheet, Remove offers Undo, an imported link
-/// can't be removed, and a settled card's row is faded.
+/// can't be removed, and a settled card's row is faded. A "Mentioned in" row
+/// quotes the card with the title highlighted, and its Link moves the card
+/// into "Linked from", whose row flashes once.
 class _Read implements ConnectionsReadRepository {
   _Read(this.byId);
   final Map<String, ConnectionsData> byId;
@@ -39,6 +44,69 @@ class _Read implements ConnectionsReadRepository {
     ConnectedEntityKind kind,
     String id,
   ) async => Ok(byId[id]!);
+}
+
+/// The Bacalhau card names "Lisbon 2027" without linking, until [linked].
+class _Mentioning implements MentionReadRepository {
+  bool linked = false;
+
+  @override
+  Future<Result<MentionCorpus, ConnectionsFailure>> loadMentionCorpus(
+    String collectionId,
+  ) async => Ok(
+    MentionCorpus(
+      cards: const [
+        MentionCandidate(
+          cardId: 'bacalhau',
+          collectionId: 'recipes',
+          collectionTitle: 'Recipes',
+          text: _bacalhauText,
+          updatedAtMs: 1,
+          canLink: true,
+        ),
+      ],
+      linkedCardIds: linked ? const {'bacalhau'} : const <String>{},
+    ),
+  );
+}
+
+const _bacalhauText = 'Bacalhau à Brás, as we had in lisbon 2027 at the tasca';
+
+/// Lisbon before and after the Bacalhau card links to it.
+class _LinkingRead implements ConnectionsReadRepository {
+  _LinkingRead(this.mentions);
+  final _Mentioning mentions;
+
+  @override
+  Future<Result<ConnectionsData, ConnectionsFailure>> loadConnections(
+    ConnectedEntityKind kind,
+    String id,
+  ) async => Ok(
+    mentions.linked
+        ? ConnectionsData(
+            focusKind: _lisbon.focusKind,
+            focusId: _lisbon.focusId,
+            focus: _lisbon.focus,
+            outgoing: _lisbon.outgoing,
+            incoming: [
+              ..._lisbon.incoming,
+              const ConnectionItem(
+                linkId: 'link-new',
+                direction: ConnectionDirection.incoming,
+                otherKind: ConnectedEntityKind.card,
+                otherId: 'bacalhau',
+                preview: CardEndpointPreview(
+                  text: _bacalhauText,
+                  collectionId: 'recipes',
+                  collectionTitle: 'Recipes',
+                ),
+                linkCount: 1,
+                ownSource: true,
+              ),
+            ],
+          )
+        : _lisbon,
+  );
 }
 
 class _NoMentions implements MentionReadRepository {
@@ -72,6 +140,9 @@ class _Write implements CardLinksWriteRepository {
   final removed = <String>[];
   final added = <(String, String)>[];
 
+  /// Called on every link written.
+  void Function()? onLink;
+
   @override
   Future<Result<String, CardLinksFailure>> addLink({
     required ConnectedEntityKind sourceKind,
@@ -80,6 +151,7 @@ class _Write implements CardLinksWriteRepository {
     required String targetId,
   }) async {
     added.add((sourceId, targetId));
+    onLink?.call();
     return const Ok('link-new');
   }
 
@@ -248,27 +320,29 @@ void main() {
   late _CollectionArgs collectionArgs;
   late _Write write;
   late _Pushes pushes;
+  late ConnectionsController controller;
 
   Future<void> pumpPage(
     WidgetTester tester, {
     ConnectedEntityKind kind = ConnectedEntityKind.collection,
     String id = 'lisbon',
+    ConnectionsReadRepository? read,
+    MentionReadRepository? mentions,
+    void Function()? onLink,
   }) async {
     tester.view.physicalSize = const Size(1260, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     collectionArgs = _CollectionArgs();
-    write = _Write();
+    write = _Write()..onLink = onLink;
     pushes = _Pushes();
     final images = _Images();
     ConnectionsScope.setFactory(
-      () => ConnectionsController(
-        readRepository: _Read({
-          'lisbon': _lisbon,
-          'hotel': _hotel,
-          'porto': _withBroken,
-        }),
-        mentionRepository: _NoMentions(),
+      () => controller = ConnectionsController(
+        readRepository:
+            read ??
+            _Read({'lisbon': _lisbon, 'hotel': _hotel, 'porto': _withBroken}),
+        mentionRepository: mentions ?? _NoMentions(),
         cardLinks: CardLinksController(
           readRepository: _UnusedTargets(),
           writeRepository: write,
@@ -498,5 +572,118 @@ void main() {
     await pumpPage(tester);
     await tester.tap(find.text('Open'));
     await expectOpened(tester, ('lisbon', null));
+  });
+
+  group('Mentioned in', () {
+    late _Mentioning mentions;
+
+    Future<void> pumpMentions(WidgetTester tester) {
+      mentions = _Mentioning();
+      return pumpPage(
+        tester,
+        read: _LinkingRead(mentions),
+        mentions: mentions,
+        onLink: () => mentions.linked = true,
+      );
+    }
+
+    Color rowColor(WidgetTester tester) => tester
+        .widget<Material>(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byType(ConnectionCardRow),
+                  matching: find.text(_bacalhauText),
+                ),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color!;
+
+    ColorScheme scheme(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(ConnectionsPage))).colorScheme;
+
+    testWidgets('a row quotes the card, highlights the title, names its '
+        'collection and offers a tonal Link', (tester) async {
+      await pumpMentions(tester);
+      final row = find.byType(MentionRow);
+      expect(row, findsOneWidget);
+
+      final marked = <TextSpan>[];
+      for (final rich in tester.widgetList<RichText>(
+        find.descendant(of: row, matching: find.byType(RichText)),
+      )) {
+        rich.text.visitChildren((span) {
+          if (span is TextSpan && span.style?.backgroundColor != null) {
+            marked.add(span);
+          }
+          return true;
+        });
+      }
+      expect(marked.single.text, 'lisbon 2027');
+      expect(
+        marked.single.style!.backgroundColor,
+        scheme(tester).primaryContainer,
+      );
+
+      final quoteBar = find.descendant(
+        of: row,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              ((w.decoration as BoxDecoration).border as Border?)?.left.width ==
+                  3,
+        ),
+      );
+      expect(quoteBar, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('in Recipes')),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Link'),
+          matching: find.byWidgetPredicate((w) => w is FilledButton),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Link moves the card into Linked from, which flashes once', (
+      tester,
+    ) async {
+      await pumpMentions(tester);
+      await tester.tap(find.text('Link'));
+      for (var i = 0; i < 10; i++) {
+        if (find.byType(ConnectionCardRow).evaluate().length == 4) break;
+        await tester.pump();
+      }
+      expect(find.byType(MentionRow), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ConnectionCardRow),
+          matching: find.text(_bacalhauText),
+        ),
+        findsOneWidget,
+      );
+      // Drawn in the flash colour on the frame it appears...
+      expect(rowColor(tester), scheme(tester).primaryContainer);
+      await tester.pumpAndSettle();
+      // ...then back to the row's surface, and the flag is cleared.
+      expect(rowColor(tester), isNot(scheme(tester).primaryContainer));
+      final settled = rowColor(tester);
+      expect(controller.stateHolder.value.justLinkedCardId, isNull);
+
+      // A later reload doesn't flash it again.
+      controller.dispatch(const ReloadRequested());
+      await tester.pump();
+      expect(rowColor(tester), settled);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(rowColor(tester), settled);
+      await tester.pumpAndSettle();
+      expect(rowColor(tester), settled);
+    });
   });
 }
