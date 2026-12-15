@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
+import 'package:knit/features/search/domain/search_ranker.dart';
 
 /// The §8.6.5 unlinked-mention rule: the folded title as a whole phrase on word
 /// boundaries, only cards a link may come from, newest first, capped.
@@ -111,5 +112,63 @@ void main() {
     expect(preview, startsWith('…'));
     expect(preview, endsWith('then Kyoto at last'));
     expect(preview.length, lessThan(text.length));
+  });
+
+  group('the match span', () {
+    UnlinkedMention only(String title, String text) =>
+        UnlinkedMentionFinder.find(
+          collectionId: 'focus',
+          title: title,
+          corpus: MentionCorpus(
+            cards: [card('a', text)],
+            linkedCardIds: const {},
+          ),
+        ).items.single;
+
+    void expectSpan(
+      UnlinkedMention m,
+      String title, {
+      required int start,
+      required String covers,
+    }) {
+      expect(m.matchStart, start);
+      expect(m.matchEnd, start + covers.length);
+      final span = m.preview.substring(m.matchStart, m.matchEnd);
+      expect(span, covers);
+      expect(SearchQuery.parse(span).phrase, SearchQuery.parse(title).phrase);
+    }
+
+    test('covers an accent-folded match as written in the card', () {
+      final m = only('Cafe Plans', 'we booked the Café plans today');
+      expectSpan(m, 'Cafe Plans', start: 14, covers: 'Café plans');
+    });
+
+    test('covers a case-folded match as written in the card', () {
+      final m = only('kyoto trip', 'Notes on the KYOTO Trip.');
+      expectSpan(m, 'kyoto trip', start: 13, covers: 'KYOTO Trip');
+    });
+
+    test('covers the title at the start of the preview', () {
+      final m = only('Lisbon', 'Lisbon in spring');
+      expectSpan(m, 'Lisbon', start: 0, covers: 'Lisbon');
+    });
+
+    test('covers the title at the end of the preview', () {
+      final m = only('Lisbon', 'flights booked for lisbon');
+      expectSpan(m, 'Lisbon', start: 19, covers: 'lisbon');
+      expect(m.matchEnd, m.preview.length);
+    });
+
+    test('moves with the cut of a late mention, after the ellipsis', () {
+      final m = only('Ёлка', '${'слово ' * 20}и   наша\nЕлка в конце');
+      expect(m.preview, startsWith('…'));
+      expectSpan(m, 'Ёлка', start: m.preview.indexOf('Елка'), covers: 'Елка');
+      expect(m.preview.indexOf('Елка'), greaterThan(1));
+    });
+
+    test('keeps whitespace runs collapsed inside the span', () {
+      final m = only('Café Plans', 'the cafe\n   plans');
+      expectSpan(m, 'Café Plans', start: 4, covers: 'cafe plans');
+    });
   });
 }
