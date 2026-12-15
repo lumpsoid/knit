@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
+import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 import 'package:knit/features/connections/presentation/connections_action.dart';
@@ -17,6 +18,7 @@ import 'package:knit/features/connections/presentation/widgets/connection_row_sh
 import 'package:knit/features/connections/presentation/widgets/connections_breadcrumb.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_empty_view.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_error_view.dart';
+import 'package:knit/features/connections/presentation/widgets/connections_filter_chips.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_focus_header.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_section_header.dart';
 import 'package:knit/features/connections/presentation/widgets/mention_row.dart';
@@ -234,6 +236,8 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   Widget _list(ConnectionsState state) {
     final data = state.data!;
     final mentions = state.mentions;
+    final filter = state.filter;
+    final counts = state.counts;
     final l10n = AppLocalizations.of(context);
     return RefreshIndicator(
       onRefresh: () async => _controller.dispatch(const ReloadRequested()),
@@ -247,15 +251,25 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
             _focusHeader(data),
             if (state.status == ConnectionsStatus.ready && state.isEmpty)
               const ConnectionsEmptyView(),
-            if (data.outgoing.isNotEmpty) ...[
+            if (counts.all > 0)
+              ConnectionsFilterChips(
+                counts: counts,
+                selected: filter,
+                onChosen: (f) => _controller.dispatch(FilterChosen(f)),
+              ),
+            if (filter.shows(ConnectionsSection.linksOut) &&
+                data.outgoing.isNotEmpty) ...[
               ConnectionsSectionHeader(l10n.connectionsLinksOut),
               for (final item in data.outgoing) _row(item),
             ],
-            if (data.incoming.isNotEmpty) ...[
+            if (filter.shows(ConnectionsSection.linkedFrom) &&
+                data.incoming.isNotEmpty) ...[
               ConnectionsSectionHeader(l10n.connectionsLinkedFrom),
               for (final item in data.incoming) _row(item),
             ],
-            if (mentions != null && !mentions.isEmpty) ...[
+            if (filter.shows(ConnectionsSection.mentions) &&
+                mentions != null &&
+                !mentions.isEmpty) ...[
               ConnectionsSectionHeader(l10n.connectionsMentionedIn),
               for (final mention in mentions.items)
                 MentionRow(

@@ -865,7 +865,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The broken link will be removed. The cards and collections it pointed at are not deleted.';
 
   @override
-  String get connectionsLinksOut => 'Links out';
+  String get connectionsLinksOut => 'Links to';
 
   @override
   String get connectionsLinkedFrom => 'Linked from';
@@ -907,6 +907,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsClearFailed => 'That didn\'t clear. Please try again.';
+
+  @override
+  String get connectionsFilterAll => 'All';
+
+  @override
+  String get connectionsFilterMentions => 'Mentions';
 
   @override
   String get connectionsMentionedIn => 'Mentioned in';

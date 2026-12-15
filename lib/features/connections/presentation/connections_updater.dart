@@ -1,4 +1,5 @@
 import 'package:fcis_core/fcis_core.dart';
+import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/presentation/connections_action.dart';
 import 'package:knit/features/connections/presentation/connections_effect.dart';
@@ -11,6 +12,9 @@ import 'package:knit/features/connections/presentation/connections_state.dart';
 /// A collection focus then loads its "Mentioned in" list (§8.6.5) as a second
 /// step; a Link takes the row out at once and re-reads, so it reappears as a
 /// backlink. Remove (a removable row only) and its Undo write, then re-read.
+/// A filter chip narrows the page to one list; every focus move resets it to
+/// All, and a list that empties (its last row gone) falls back to All, as
+/// [ConnectionsFilterCounts.settle] decides.
 class ConnectionsUpdater
     implements Updater<ConnectionsState, ConnectionsAction, ConnectionsEffect> {
   const ConnectionsUpdater();
@@ -28,6 +32,7 @@ class ConnectionsUpdater
             status: ConnectionsStatus.loading,
             breadcrumb: [crumb],
             clearMentions: true,
+            filter: ConnectionsFilter.all,
           ),
           [LoadConnectionsEffect(kind: kind, id: id)],
         );
@@ -39,15 +44,20 @@ class ConnectionsUpdater
 
       case ConnectionsLoaded(:final data):
         final isCollection = data.focusKind == ConnectedEntityKind.collection;
+        // A reload of the same focus keeps its rows until the fresh ones.
+        final mentions = state.data?.focusId == data.focusId
+            ? state.mentions
+            : null;
         return (
           ConnectionsState(
             status: ConnectionsStatus.ready,
             breadcrumb: _retitleLast(state.breadcrumb, data.focusTitle),
             data: data,
-            // A reload of the same focus keeps its rows until the fresh ones.
-            mentions: state.data?.focusId == data.focusId
-                ? state.mentions
-                : null,
+            mentions: mentions,
+            filter: ConnectionsFilterCounts.of(
+              data,
+              mentions,
+            ).settle(state.filter),
           ),
           isCollection
               ? [
@@ -61,14 +71,30 @@ class ConnectionsUpdater
 
       case MentionsLoaded(:final collectionId, :final mentions):
         if (_focusCollectionId(state) != collectionId) return (state, null);
-        return (state.copyWith(mentions: mentions), null);
+        return (
+          state.copyWith(
+            mentions: mentions,
+            filter: ConnectionsFilterCounts.of(
+              state.data,
+              mentions,
+            ).settle(state.filter),
+          ),
+          null,
+        );
 
       case LinkMentionRequested(:final cardId):
         final collectionId = _focusCollectionId(state);
         final mentions = state.mentions;
         if (collectionId == null || mentions == null) return (state, null);
+        final left = mentions.without(cardId);
         return (
-          state.copyWith(mentions: mentions.without(cardId)),
+          state.copyWith(
+            mentions: left,
+            filter: ConnectionsFilterCounts.of(
+              state.data,
+              left,
+            ).settle(state.filter),
+          ),
           [LinkMentionEffect(cardId: cardId, collectionId: collectionId)],
         );
 
@@ -87,6 +113,7 @@ class ConnectionsUpdater
             status: ConnectionsStatus.loading,
             breadcrumb: [...state.breadcrumb, crumb],
             clearMentions: true,
+            filter: ConnectionsFilter.all,
           ),
           [LoadConnectionsEffect(kind: item.otherKind, id: item.otherId)],
         );
@@ -112,6 +139,9 @@ class ConnectionsUpdater
       case UndoRemoveLinkRequested(:final ends):
         return (state, [RestoreLinkEffect(ends)]);
 
+      case FilterChosen(:final filter):
+        return (state.copyWith(filter: state.counts.settle(filter)), null);
+
       case DeactivateFeature():
         return (state, const [ReleaseImagesEffect()]);
     }
@@ -131,6 +161,7 @@ class ConnectionsUpdater
         status: ConnectionsStatus.loading,
         breadcrumb: trimmed,
         clearMentions: true,
+        filter: ConnectionsFilter.all,
       ),
       [LoadConnectionsEffect(kind: focus.kind, id: focus.id)],
     );

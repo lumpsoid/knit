@@ -1,3 +1,4 @@
+import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 
@@ -82,6 +83,12 @@ class MentionsLoaded extends ConnectionsAction {
 class LinkMentionRequested extends ConnectionsAction {
   const LinkMentionRequested(this.cardId);
   final String cardId;
+}
+
+/// A filter chip tapped → show that list alone, or every list (§4.4).
+class FilterChosen extends ConnectionsAction {
+  const FilterChosen(this.filter);
+  final ConnectionsFilter filter;
 }
 
 class DeactivateFeature extends ConnectionsAction {
