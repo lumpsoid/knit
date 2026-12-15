@@ -100,11 +100,17 @@ class _FakeLinkWrite implements CardLinksWriteRepository {
     required String targetId,
   }) => throw UnimplementedError();
 
+  final madeCollections = <(List<String>, String)>[];
+
   @override
   Future<Result<LinksAdded, CardLinksFailure>> addLinksToNewCollection({
     required List<String> sourceIds,
     required String title,
-  }) => throw UnimplementedError();
+  }) async {
+    if (fail) return const Failure(CardLinksWriteFailure('disk full'));
+    madeCollections.add((sourceIds, title));
+    return const Ok(LinksAdded(targetId: 'new-col', count: 1));
+  }
 
   final bool fail;
   final added = <(String, ConnectedEntityKind, String)>[];
@@ -304,14 +310,117 @@ void main() {
     expect(loaded.mentions.items.map((m) => m.cardId), ['hit']);
   });
 
-  test('a failed mention read dispatches nothing', () async {
+  test('a failed mention read delivers none, quietly', () async {
     final dispatched = <ConnectionsAction>[];
     await shell(corpus: const Failure(ConnectionsLoadFailure('boom'))).run(
       const LoadMentionsEffect(collectionId: 'kyoto', title: 'Kyoto'),
       dispatch: dispatched.add,
     );
-    expect(dispatched, isEmpty);
+    final loaded = dispatched.single as MentionsLoaded;
+    expect(loaded.collectionId, 'kyoto');
+    expect(loaded.mentions.isEmpty, isTrue);
     expect(uiEffects, isEmpty);
+  });
+
+  group('Make a link (§4.4)', () {
+    test(
+      'links the focused card through the card links, then re-reads',
+      () async {
+        final write = _FakeLinkWrite();
+        final dispatched = <ConnectionsAction>[];
+        await shell(write: write).run(
+          const MakeLinkEffect(
+            cardId: 'card',
+            targetKind: ConnectedEntityKind.card,
+            targetId: 'other',
+          ),
+          dispatch: dispatched.add,
+        );
+        expect(write.added.single, ('card', ConnectedEntityKind.card, 'other'));
+        expect(write.sourceKinds.single, ConnectedEntityKind.card);
+        expect(dispatched.single, isA<ReloadRequested>());
+        expect(uiEffects, isEmpty);
+      },
+    );
+
+    test('a new collection is made with the link, then re-reads', () async {
+      final write = _FakeLinkWrite();
+      final dispatched = <ConnectionsAction>[];
+      await shell(write: write).run(
+        const MakeLinkToNewCollectionEffect(cardId: 'card', title: 'Ideas'),
+        dispatch: dispatched.add,
+      );
+      expect(write.madeCollections.single.$1, ['card']);
+      expect(write.madeCollections.single.$2, 'Ideas');
+      expect(dispatched.single, isA<ReloadRequested>());
+    });
+
+    test('a failed write says so and still re-reads', () async {
+      final dispatched = <ConnectionsAction>[];
+      await shell(write: _FakeLinkWrite(fail: true)).run(
+        const MakeLinkEffect(
+          cardId: 'card',
+          targetKind: ConnectedEntityKind.collection,
+          targetId: 'trips',
+        ),
+        dispatch: dispatched.add,
+      );
+      expect(
+        (uiEffects.single as ConnectionsShowMessageUiEffect).message,
+        ConnectionsMessage.linkFailed,
+      );
+      expect(dispatched.single, isA<ReloadRequested>());
+    });
+
+    test(
+      'a pick runs through the updater into the link, then a reload',
+      () async {
+        // Updater → shell → updater: the pick on an own, empty card focus.
+        const focused = ConnectionsState(
+          status: ConnectionsStatus.ready,
+          breadcrumb: [
+            ConnectionCrumb(
+              kind: ConnectedEntityKind.card,
+              id: 'card',
+              title: 'A card',
+            ),
+          ],
+          data: ConnectionsData(
+            focusKind: ConnectedEntityKind.card,
+            focusId: 'card',
+            focus: CardEndpointPreview(
+              text: 'A card',
+              collectionId: 'holder',
+              collectionTitle: 'Holder',
+            ),
+            outgoing: [],
+            incoming: [],
+          ),
+        );
+        final (_, effects) = const ConnectionsUpdater().update(
+          focused,
+          const MakeLinkRequested(
+            targetKind: ConnectedEntityKind.collection,
+            targetId: 'trips',
+          ),
+        );
+        final write = _FakeLinkWrite();
+        final dispatched = <ConnectionsAction>[];
+        await shell(
+          write: write,
+        ).run(effects!.single, dispatch: dispatched.add);
+        expect(write.added.single, (
+          'card',
+          ConnectedEntityKind.collection,
+          'trips',
+        ));
+        final (_, reload) = const ConnectionsUpdater().update(
+          focused,
+          dispatched.single,
+        );
+        expect((reload!.single as LoadConnectionsEffect).id, 'card');
+      },
+    );
   });
 
   test('Link writes a card→collection link, then re-reads', () async {

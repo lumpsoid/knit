@@ -898,11 +898,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsDeletedItem => 'Deleted item';
 
   @override
-  String get connectionsEmptyTitle => 'No connections yet';
+  String get connectionsEmptyTitle => 'Nothing woven in yet';
 
   @override
-  String get connectionsEmptyBody =>
-      'Link a card to a collection and it will show up here.';
+  String get connectionsEmptyBodyCard =>
+      'Link this card to a collection or another card, and both ends show up here.';
+
+  @override
+  String get connectionsEmptyBodyCollection =>
+      'Link a card to this collection, and both ends show up here. Cards that name it show up too.';
+
+  @override
+  String get connectionsMakeLink => 'Make a link';
 
   @override
   String get connectionsLoadError => 'Could not load connections.';

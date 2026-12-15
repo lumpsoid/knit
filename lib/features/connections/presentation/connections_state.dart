@@ -41,7 +41,19 @@ class ConnectionsState {
   /// the feature rather than popping a hop.
   bool get atRoot => breadcrumb.length <= 1;
 
-  bool get isEmpty => (data?.isEmpty ?? true) && (mentions?.isEmpty ?? true);
+  /// A collection focus whose "Mentioned in" read hasn't answered yet: the
+  /// page shows a small placeholder row, and no empty view.
+  bool get mentionsPending =>
+      status == ConnectionsStatus.ready &&
+      data?.focusKind == ConnectedEntityKind.collection &&
+      mentions == null;
+
+  /// Nothing to show: no links either way, and no mentions (answered, or a
+  /// card focus, which has none).
+  bool get isEmpty =>
+      (data?.isEmpty ?? true) &&
+      !mentionsPending &&
+      (mentions?.isEmpty ?? true);
 
   /// Whether [item], a "Linked from" row, is the one to flash.
   bool flashes(ConnectionItem item) =>

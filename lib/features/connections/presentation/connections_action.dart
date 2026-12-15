@@ -100,6 +100,21 @@ class JustLinkedFlashShown extends ConnectionsAction {
   const JustLinkedFlashShown();
 }
 
+/// The empty view's "Make a link" picked [targetKind] [targetId] → link the
+/// focused card to it (§4.4). Only an own card focus offers it.
+class MakeLinkRequested extends ConnectionsAction {
+  const MakeLinkRequested({required this.targetKind, required this.targetId});
+  final ConnectedEntityKind targetKind;
+  final String targetId;
+}
+
+/// The empty view's "Make a link" picked "New collection" → create it titled
+/// [title] and link the focused card to it.
+class MakeLinkToNewCollectionRequested extends ConnectionsAction {
+  const MakeLinkToNewCollectionRequested(this.title);
+  final String title;
+}
+
 class DeactivateFeature extends ConnectionsAction {
   const DeactivateFeature();
 }

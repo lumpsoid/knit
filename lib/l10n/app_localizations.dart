@@ -1595,14 +1595,26 @@ abstract class AppLocalizations {
   /// No description provided for @connectionsEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'No connections yet'**
+  /// **'Nothing woven in yet'**
   String get connectionsEmptyTitle;
 
-  /// No description provided for @connectionsEmptyBody.
+  /// No description provided for @connectionsEmptyBodyCard.
   ///
   /// In en, this message translates to:
-  /// **'Link a card to a collection and it will show up here.'**
-  String get connectionsEmptyBody;
+  /// **'Link this card to a collection or another card, and both ends show up here.'**
+  String get connectionsEmptyBodyCard;
+
+  /// No description provided for @connectionsEmptyBodyCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'Link a card to this collection, and both ends show up here. Cards that name it show up too.'**
+  String get connectionsEmptyBodyCollection;
+
+  /// No description provided for @connectionsMakeLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a link'**
+  String get connectionsMakeLink;
 
   /// No description provided for @connectionsLoadError.
   ///

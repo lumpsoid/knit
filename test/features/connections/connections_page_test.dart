@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
 import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/connections/domain/connections_failure.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
@@ -25,6 +27,8 @@ import 'package:knit/features/connections/presentation/widgets/connection_card_r
 import 'package:knit/features/connections/presentation/widgets/connection_collection_row.dart';
 import 'package:knit/features/connections/presentation/widgets/connection_row_sheet.dart';
 import 'package:knit/features/connections/presentation/widgets/connections_breadcrumb.dart';
+import 'package:knit/features/connections/presentation/widgets/connections_empty_view.dart';
+import 'package:knit/features/connections/presentation/widgets/connections_skeleton_row.dart';
 import 'package:knit/features/connections/presentation/widgets/mention_row.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:result_dart/result_dart.dart';
@@ -34,16 +38,23 @@ import 'package:result_dart/result_dart.dart';
 /// long-press and ⋮ open one sheet, Remove offers Undo, an imported link
 /// can't be removed, and a settled card's row is faded. A "Mentioned in" row
 /// quotes the card with the title highlighted, and its Link moves the card
-/// into "Linked from", whose row flashes once.
+/// into "Linked from", whose row flashes once. Then the chip breadcrumb, the
+/// first-load skeleton, and the empty view's Make a link.
 class _Read implements ConnectionsReadRepository {
-  _Read(this.byId);
+  _Read(this.byId, {this.gate});
   final Map<String, ConnectionsData> byId;
+
+  /// When set, every load waits for it (the first-load skeleton).
+  final Future<void>? gate;
 
   @override
   Future<Result<ConnectionsData, ConnectionsFailure>> loadConnections(
     ConnectedEntityKind kind,
     String id,
-  ) async => Ok(byId[id]!);
+  ) async {
+    await gate;
+    return Ok(byId[id]!);
+  }
 }
 
 /// The Bacalhau card names "Lisbon 2027" without linking, until [linked].
@@ -110,37 +121,61 @@ class _LinkingRead implements ConnectionsReadRepository {
 }
 
 class _NoMentions implements MentionReadRepository {
+  _NoMentions({this.gate});
+
+  /// When set, the read waits for it (the mentions placeholder row).
+  final Future<void>? gate;
+
   @override
   Future<Result<MentionCorpus, ConnectionsFailure>> loadMentionCorpus(
     String collectionId,
-  ) async => const Ok(MentionCorpus(cards: [], linkedCardIds: <String>{}));
+  ) async {
+    await gate;
+    return const Ok(MentionCorpus(cards: [], linkedCardIds: <String>{}));
+  }
 }
 
-class _UnusedTargets implements LinkTargetsReadRepository {
+/// The link picker's targets: two collections, no cards in them.
+class _Targets implements LinkTargetsReadRepository {
   @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCollections() =>
-      throw UnimplementedError();
+  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCollections() async =>
+      const Ok([
+        LinkTarget(
+          kind: ConnectedEntityKind.collection,
+          id: 'lisbon',
+          label: 'Lisbon 2027',
+        ),
+        LinkTarget(
+          kind: ConnectedEntityKind.collection,
+          id: 'holder',
+          label: 'Holder',
+        ),
+      ]);
 
   @override
-  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards() =>
-      throw UnimplementedError();
+  Future<Result<List<CardInCollection>, CardLinksFailure>>
+  loadAllCards() async => const Ok([]);
 
   @override
   Future<Result<List<LinkTarget>, CardLinksFailure>> loadCards(
     String collectionId,
-  ) => throw UnimplementedError();
+  ) async => const Ok([]);
 
   @override
   Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
     String cardId,
-  ) => throw UnimplementedError();
+  ) async => const Ok(LinkedTargets());
 }
 
 class _Write implements CardLinksWriteRepository {
-  final removed = <String>[];
-  final added = <(String, String)>[];
+  _Write({this.onAdd});
 
-  /// Called on every link written.
+  /// Runs on each written link (a test swaps in what the re-read returns).
+  final void Function()? onAdd;
+  final removed = <String>[];
+  final added = <(String, ConnectedEntityKind, String)>[];
+
+  /// Called on every link written, after [onAdd].
   void Function()? onLink;
 
   @override
@@ -150,7 +185,8 @@ class _Write implements CardLinksWriteRepository {
     required ConnectedEntityKind targetKind,
     required String targetId,
   }) async {
-    added.add((sourceId, targetId));
+    added.add((sourceId, targetKind, targetId));
+    onAdd?.call();
     onLink?.call();
     return const Ok('link-new');
   }
@@ -316,11 +352,71 @@ const _withBroken = ConnectionsData(
   incoming: [],
 );
 
+/// An own card with no links at all.
+const _lonely = ConnectionsData(
+  focusKind: ConnectedEntityKind.card,
+  focusId: 'lonely',
+  focus: CardEndpointPreview(
+    text: 'Pack the rain jacket',
+    collectionId: 'holder',
+    collectionTitle: 'Holder',
+  ),
+  outgoing: [],
+  incoming: [],
+);
+
+/// [_lonely] once linked to Lisbon 2027.
+const _lonelyLinked = ConnectionsData(
+  focusKind: ConnectedEntityKind.card,
+  focusId: 'lonely',
+  focus: CardEndpointPreview(
+    text: 'Pack the rain jacket',
+    collectionId: 'holder',
+    collectionTitle: 'Holder',
+  ),
+  outgoing: [
+    ConnectionItem(
+      linkId: 'link-new',
+      direction: ConnectionDirection.outgoing,
+      otherKind: ConnectedEntityKind.collection,
+      otherId: 'lisbon',
+      preview: CollectionEndpointPreview(title: 'Lisbon 2027', cardCount: 9),
+      linkCount: 1,
+      ownSource: true,
+    ),
+  ],
+  incoming: [],
+);
+
+/// A card in an imported collection, with no links.
+const _foreign = ConnectionsData(
+  focusKind: ConnectedEntityKind.card,
+  focusId: 'foreign',
+  focus: CardEndpointPreview(
+    text: 'Miradouro at sunset',
+    collectionId: 'ana',
+    collectionTitle: "Ana's tips",
+    importedFrom: 'ana#3f2a',
+  ),
+  outgoing: [],
+  incoming: [],
+);
+
+/// A collection nothing links to or from.
+const _quiet = ConnectionsData(
+  focusKind: ConnectedEntityKind.collection,
+  focusId: 'quiet',
+  focus: CollectionEndpointPreview(title: 'Quiet', cardCount: 2),
+  outgoing: [],
+  incoming: [],
+);
+
 void main() {
   late _CollectionArgs collectionArgs;
   late _Write write;
   late _Pushes pushes;
   late ConnectionsController controller;
+  late Map<String, ConnectionsData> byId;
 
   Future<void> pumpPage(
     WidgetTester tester, {
@@ -329,31 +425,45 @@ void main() {
     ConnectionsReadRepository? read,
     MentionReadRepository? mentions,
     void Function()? onLink,
+    String title = '',
+    Future<void>? readGate,
+    Future<void>? mentionsGate,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = const Size(1260, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     collectionArgs = _CollectionArgs();
-    write = _Write()..onLink = onLink;
+    byId = {
+      'lisbon': _lisbon,
+      'hotel': _hotel,
+      'lonely': _lonely,
+      'foreign': _foreign,
+      'quiet': _quiet,
+      'porto': _withBroken,
+    };
+    write = _Write(onAdd: () => byId['lonely'] = _lonelyLinked)
+      ..onLink = onLink;
     pushes = _Pushes();
     final images = _Images();
+    final cardLinks = CardLinksController(
+      readRepository: _Targets(),
+      writeRepository: write,
+      recentsReadRepository: InMemoryRecentTargetsRepository(),
+      recentsWriteRepository: InMemoryRecentTargetsRepository(),
+    );
     ConnectionsScope.setFactory(
       () => controller = ConnectionsController(
-        readRepository:
-            read ??
-            _Read({'lisbon': _lisbon, 'hotel': _hotel, 'porto': _withBroken}),
-        mentionRepository: mentions ?? _NoMentions(),
-        cardLinks: CardLinksController(
-          readRepository: _UnusedTargets(),
-          writeRepository: write,
-          recentsReadRepository: InMemoryRecentTargetsRepository(),
-          recentsWriteRepository: InMemoryRecentTargetsRepository(),
-        ),
+        readRepository: read ?? _Read(byId, gate: readGate),
+        mentionRepository: mentions ?? _NoMentions(gate: mentionsGate),
+        cardLinks: cardLinks,
         imageCache: images,
       ),
     );
+    ConnectionsScope.setCardLinks(cardLinks);
     ConnectionsScope.setRouteArgs(
-      InMemoryConnectionsRouteArgsStore()..open(kind: kind, id: id, title: ''),
+      InMemoryConnectionsRouteArgsStore()
+        ..open(kind: kind, id: id, title: title),
     );
     ConnectionsScope.setCollectionRouteArgsWriter(collectionArgs);
     ConnectionsScope.setImages(images.state);
@@ -365,7 +475,7 @@ void main() {
         home: const ConnectionsPage(),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
     pushes.count = 0;
   }
 
@@ -520,7 +630,7 @@ void main() {
     expect(find.text('Broken link cleared'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(write.added, [('porto', 'gone')]);
+    expect(write.added, [('porto', ConnectedEntityKind.card, 'gone')]);
   });
 
   testWidgets('an imported row shows the disabled line, no Remove', (
@@ -684,6 +794,208 @@ void main() {
       expect(rowColor(tester), settled);
       await tester.pumpAndSettle();
       expect(rowColor(tester), settled);
+    });
+  });
+
+  group('chip breadcrumb', () {
+    Finder inCrumbs(Finder f) =>
+        find.descendant(of: find.byType(ConnectionsBreadcrumb), matching: f);
+
+    testWidgets('a drill slides in a chip trail; the last one is filled', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      expect(find.byType(ConnectionsBreadcrumb), findsNothing);
+      await tester.tap(find.text('3'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final sliding = tester
+          .widgetList<Opacity>(inCrumbs(find.byType(Opacity)))
+          .map((o) => o.opacity);
+      expect(sliding, isNotEmpty);
+      expect(sliding, everyElement(lessThan(1)));
+      await tester.pumpAndSettle();
+
+      final crumbs = tester.widget<ConnectionsBreadcrumb>(
+        find.byType(ConnectionsBreadcrumb),
+      );
+      expect(crumbs.kinds, [
+        ConnectedEntityKind.collection,
+        ConnectedEntityKind.card,
+      ]);
+      expect(inCrumbs(find.byIcon(Icons.folder_outlined)), findsOneWidget);
+      expect(
+        inCrumbs(find.byIcon(Icons.sticky_note_2_outlined)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<ListView>(inCrumbs(find.byType(ListView)))
+            .scrollDirection,
+        Axis.horizontal,
+      );
+      // A card's chip shows its first line, ellipsized.
+      final last = tester.widget<Text>(inCrumbs(find.text('Hotel Alfama')));
+      expect(last.maxLines, 1);
+      expect(last.overflow, TextOverflow.ellipsis);
+      final scheme = Theme.of(
+        tester.element(find.byType(ConnectionsBreadcrumb)),
+      ).colorScheme;
+      Material chipOf(String label) => tester.widget<Material>(
+        find
+            .ancestor(
+              of: inCrumbs(find.text(label)),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(chipOf('Hotel Alfama').color, scheme.primaryContainer);
+      expect(chipOf('Lisbon 2027').color, scheme.surfaceContainer);
+      // The current chip is inert.
+      final ink = find
+          .ancestor(
+            of: inCrumbs(find.text('Hotel Alfama')),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      expect(tester.widget<InkWell>(ink).onTap, isNull);
+    });
+
+    testWidgets('an earlier chip goes back to that focus', (tester) async {
+      await pumpPage(tester);
+      await tester.tap(find.text('3'));
+      await tester.pumpAndSettle();
+      expect(find.text('Card · in Trips'), findsOneWidget);
+      await tester.tap(inCrumbs(find.text('Lisbon 2027')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionsBreadcrumb), findsNothing);
+      expect(find.text('Collection · 9 cards'), findsOneWidget);
+    });
+  });
+
+  group('first load', () {
+    testWidgets('the header from the route args over skeleton rows', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      await pumpPage(
+        tester,
+        kind: ConnectedEntityKind.card,
+        id: 'hotel',
+        title: 'Hotel Alfama',
+        readGate: gate.future,
+        settle: false,
+      );
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Hotel Alfama'), findsOneWidget);
+      expect(find.text('Card'), findsOneWidget);
+      expect(find.byType(ConnectionsSkeletonRow), findsNWidgets(4));
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionsSkeletonRow), findsNothing);
+      expect(find.text('Card · in Trips'), findsOneWidget);
+    });
+
+    testWidgets("a collection's mentions wait in one small skeleton row", (
+      tester,
+    ) async {
+      final mentions = Completer<void>();
+      await pumpPage(
+        tester,
+        id: 'quiet',
+        mentionsGate: mentions.future,
+        settle: false,
+      );
+      await tester.pump();
+      await tester.pump();
+      final rows = find.byType(ConnectionsSkeletonRow);
+      expect(rows, findsOneWidget);
+      expect(tester.widget<ConnectionsSkeletonRow>(rows).small, isTrue);
+      expect(find.text('MENTIONED IN'), findsOneWidget);
+      // Not empty until the mentions answer.
+      expect(find.byType(ConnectionsEmptyView), findsNothing);
+
+      mentions.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionsSkeletonRow), findsNothing);
+      expect(find.byType(ConnectionsEmptyView), findsOneWidget);
+    });
+  });
+
+  group('empty view', () {
+    testWidgets(
+      'a card with no links: art, copy and Make a link, which links and '
+      're-reads',
+      (tester) async {
+        await pumpPage(tester, kind: ConnectedEntityKind.card, id: 'lonely');
+        expect(find.byType(ConnectionsEmptyView), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ConnectionsEmptyView),
+            matching: find.byType(CustomPaint),
+          ),
+          findsWidgets,
+        );
+        expect(find.text('Nothing woven in yet'), findsOneWidget);
+        expect(
+          find.text(
+            'Link this card to a collection or another card, and both ends '
+            'show up here.',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Make a link'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LinkPickerSheet), findsOneWidget);
+        final source = ConnectionsScope.cardLinks.state.source as LinkSource;
+        expect(source.cardId, 'lonely');
+        expect(source.collectionId, 'holder');
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(LinkPickerSheet),
+            matching: find.widgetWithText(TextButton, 'Link'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(write.added.single, (
+          'lonely',
+          ConnectedEntityKind.collection,
+          'lisbon',
+        ));
+        expect(find.byType(ConnectionsEmptyView), findsNothing);
+        expect(find.text('LINKS TO'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ConnectionCollectionRow),
+            matching: find.text('Lisbon 2027'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a collection: art and copy, no button', (tester) async {
+      await pumpPage(tester, id: 'quiet');
+      expect(find.byType(ConnectionsEmptyView), findsOneWidget);
+      expect(find.text('Nothing woven in yet'), findsOneWidget);
+      expect(
+        find.text(
+          'Link a card to this collection, and both ends show up here. '
+          'Cards that name it show up too.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Make a link'), findsNothing);
+    });
+
+    testWidgets('a card in an imported collection: no button', (tester) async {
+      await pumpPage(tester, kind: ConnectedEntityKind.card, id: 'foreign');
+      expect(find.byType(ConnectionsEmptyView), findsOneWidget);
+      expect(find.text('Make a link'), findsNothing);
     });
   });
 }

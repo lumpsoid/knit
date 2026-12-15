@@ -21,7 +21,8 @@ class ConnectionsFocusHeader extends StatelessWidget {
        _cardCount = cardCount,
        _collectionTitle = '',
        _imageBytes = coverBytes,
-       _hasImage = true;
+       _hasImage = true,
+       _pending = false;
 
   /// A focused card: its [text], the [collectionTitle] it lives in, and its
   /// image when it is an image card ([hasImage]).
@@ -37,7 +38,24 @@ class ConnectionsFocusHeader extends StatelessWidget {
        _cardCount = 0,
        _collectionTitle = collectionTitle,
        _imageBytes = imageBytes,
-       _hasImage = hasImage;
+       _hasImage = hasImage,
+       _pending = false;
+
+  /// The focus before its first load: only what the route args (or the
+  /// drilled row) already said — its kind and [title]. No count, no
+  /// collection, no image, and Open waits for the load.
+  const ConnectionsFocusHeader.pending({
+    super.key,
+    required bool isCard,
+    required String title,
+  }) : _isCard = isCard,
+       _text = title,
+       _cardCount = 0,
+       _collectionTitle = '',
+       _imageBytes = null,
+       _hasImage = !isCard,
+       _pending = true,
+       onOpen = null;
 
   final bool _isCard;
   final String _text;
@@ -48,7 +66,12 @@ class ConnectionsFocusHeader extends StatelessWidget {
   /// Whether to draw the thumbnail at all: a collection always has one (its
   /// cover or a glyph); a card only when it has an image.
   final bool _hasImage;
-  final VoidCallback onOpen;
+
+  /// Loaded yet? A pending header names the kind alone and can't open.
+  final bool _pending;
+
+  /// Show it in its collection; null while [_pending].
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +81,11 @@ class ConnectionsFocusHeader extends StatelessWidget {
     final muted = scheme.onSurfaceVariant;
     final text = _text.trim();
     final collection = _collectionTitle.trim();
-    final kindLine = _isCard
+    final kindLine = _pending
+        ? (_isCard
+              ? l10n.connectionsKindCardLabel
+              : l10n.connectionsKindCollectionLabel)
+        : _isCard
         ? '${l10n.connectionsKindCardLabel} · '
               '${l10n.connectionsInCollection(collection.isEmpty ? l10n.labelUntitled : collection)}'
         : '${l10n.connectionsKindCollectionLabel} · '
