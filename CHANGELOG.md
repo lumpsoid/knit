@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-16
+
+### Added
+- The **+** button in a collection opens an attach sheet with four modes:
+  **Gallery** shows your recent photos in a grid (pick several and send them
+  as one card), **File** browses the device or picks a file already in Knit,
+  **Audio** records a voice note you can play back before sending, and
+  **Connection** links to another collection or card. While you type a
+  caption, the sheet grows into a full page.
+- The link picker has a search field that finds collections and cards by
+  name.
+- The Connections view is redesigned: a header for the card or collection in
+  focus, rows with previews and link counts, **⇄ N** to step into a row's own
+  connections with a breadcrumb back, and filter chips (All, Links to,
+  Linked from, Mentions).
+- A collection's Connections also lists cards that mention its title without
+  linking to it, quoting where the title appears, with a **Link** button.
+- Removing a link in Connections offers **Undo**.
+
+### Changed
+- A link to a deleted card is a quiet "Deleted card" row at the end of
+  Connections. **Clear** removes it at once, with Undo instead of a
+  confirmation.
+- Connections shows placeholder rows while it loads, and when there is
+  nothing to show a card offers **Make a link**.
+
+### Fixed
+- The desktop app on Linux and Windows opens its database.
+- The onboarding "generating" and "restoring" screens center their title.
+
 ## [0.4.0] — 2026-12-08
 
 ### Added
