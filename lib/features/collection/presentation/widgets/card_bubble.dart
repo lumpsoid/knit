@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/core/attachments/presentation/attachment_image.dart';
 import 'package:knit/core/emphasized/emphasized_palette.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
+import 'package:knit/shared/audio_playback/models/playback_phase.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/presentation/widgets/card_image_grid.dart';
 import 'package:knit/features/collection/presentation/widgets/card_selectable_text.dart';
@@ -79,10 +81,10 @@ class CardBubble extends StatelessWidget {
   /// feed shows (§4.2) is cut and offers it. Null never cuts.
   final VoidCallback? onReadMore;
 
-  /// The shared player snapshot for a playable audio card, so its chip flips to
-  /// a now-playing state when this card is the one in the player. Null for every
-  /// other card kind (and audio cards whose bytes are gone).
-  final ValueListenable<PlaybackSnapshot>? playback;
+  /// The shared player's state and this audio card's clip, so its chip flips
+  /// to a now-playing state when the clip is the one in the player. Null for
+  /// every other card kind (and audio cards with no attachment).
+  final AudioChipPlayback? playback;
 
   /// Toggle this audio card's playback (play / pause / replay); null when not a
   /// playable audio card.
@@ -308,7 +310,6 @@ class CardBubble extends StatelessWidget {
       case CardKind.audio:
         final audioCaption = text?.trim();
         final chip = AudioCardChip(
-          cardId: cardId,
           name: fileName?.trim(),
           playback: playback,
           onToggle: onToggleAudio,
@@ -398,6 +399,12 @@ class CardBubble extends StatelessWidget {
   );
 }
 
+/// The shared player's [state] and the [clip] an audio chip plays.
+typedef AudioChipPlayback = ({
+  ValueListenable<PlaybackState> state,
+  PlaybackSource clip,
+});
+
 /// An audio card's in-feed chip. Tapping its icon starts/toggles playback in the
 /// shared player; when this card is the one playing it flips — a primary-tinted
 /// pause/play icon and a "Now playing" label — so the user can scroll back and
@@ -405,18 +412,15 @@ class CardBubble extends StatelessWidget {
 class AudioCardChip extends StatelessWidget {
   const AudioCardChip({
     super.key,
-    required this.cardId,
     required this.name,
     required this.playback,
     required this.onToggle,
   });
 
-  final String cardId;
-
   /// The picked file's name, shown in place of the generic "Audio" label; null
   /// or empty for an in-app recording.
   final String? name;
-  final ValueListenable<PlaybackSnapshot>? playback;
+  final AudioChipPlayback? playback;
   final VoidCallback? onToggle;
 
   @override
@@ -425,15 +429,15 @@ class AudioCardChip extends StatelessWidget {
     if (playback == null) {
       return _chip(context, active: false, playing: false, loading: false);
     }
-    return ValueListenableBuilder<PlaybackSnapshot>(
-      valueListenable: playback,
-      builder: (context, snap, _) {
-        final active = snap.cardId == cardId;
+    return ValueListenableBuilder<PlaybackState>(
+      valueListenable: playback.state,
+      builder: (context, state, _) {
+        final phase = state.phaseOf(playback.clip);
         return _chip(
           context,
-          active: active,
-          playing: active && snap.isPlaying,
-          loading: active && snap.isLoading,
+          active: phase != null,
+          playing: phase == PlaybackPhase.playing,
+          loading: phase == PlaybackPhase.loading,
         );
       },
     );

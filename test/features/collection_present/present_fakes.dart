@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:knit/core/attachments/domain/attachment_failure.dart';
 import 'package:knit/core/attachments/domain/attachment_models.dart';
 import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
-import 'package:knit/core/attachments/domain/audio_player_port.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/link_launcher.dart';
 import 'package:knit/features/collection_present/domain/present_failure.dart';
@@ -50,28 +49,6 @@ class FakeAttachments implements AttachmentReadRepository {
     reads.add(id);
     return Ok(AttachmentBytes(bytes: Uint8List(4), mime: 'image/png'));
   }
-}
-
-class SilentPlayer implements AudioPlayerPort {
-  final List<String> calls = [];
-
-  @override
-  Stream<PlaybackProgress> get progress => const Stream.empty();
-  @override
-  Stream<PlaybackPhase> get phases => const Stream.empty();
-  @override
-  Future<void> play(Uint8List bytes, {required String mime}) async =>
-      calls.add('play');
-  @override
-  Future<void> pause() async {}
-  @override
-  Future<void> resume() async {}
-  @override
-  Future<void> seek(Duration position) async {}
-  @override
-  Future<void> stop() async => calls.add('stop');
-  @override
-  Future<void> dispose() async {}
 }
 
 class FakeLauncher implements LinkLauncher {

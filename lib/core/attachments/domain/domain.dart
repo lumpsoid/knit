@@ -4,7 +4,6 @@ export 'attachment_hashing.dart';
 export 'attachment_models.dart';
 export 'attachment_read_repository.dart';
 export 'attachment_write_repository.dart';
-export 'audio_player_port.dart';
 export 'audio_recorder_port.dart';
 export 'file_picker_port.dart';
 export 'gallery_port.dart';

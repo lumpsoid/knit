@@ -11,7 +11,9 @@ import 'package:knit/features/collection_present/presentation/widgets/card_slide
 import 'package:knit/features/collection_present/presentation/widgets/link_slide_view.dart';
 import 'package:knit/features/collection_present/presentation/widgets/slide_photos.dart';
 import 'package:knit/features/collection_present/presentation/widgets/title_slide_view.dart';
+import 'package:knit/core/result.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/ui/playback_failure_text.dart';
 
 /// Presents a collection full screen (§4.9): its slides one above the next,
 /// swiped up and down, from the title slide on. A tap on a slide shows or
@@ -126,6 +128,16 @@ class _PresentPageState extends State<PresentPage> {
         content: Text(AppLocalizations.of(context).collectionLinkOpenFailed),
       ),
     );
+  }
+
+  Future<void> _toggleAudio(PresentCard card) async {
+    final played = await _controller.toggleAudio(card);
+    if (!mounted) return;
+    if (played case Err(:final failure)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failure.text(context))));
+    }
   }
 
   void _openPhotos(List<SlidePhoto> photos, int index) {
@@ -273,7 +285,7 @@ class _PresentPageState extends State<PresentPage> {
           playback: _controller.playback,
           onOpenPhoto: (i) => _openPhotos(photos, i),
           onOpenUrl: (url) => unawaited(_openUrl(url)),
-          onToggleAudio: (card) => unawaited(_controller.toggleAudio(card)),
+          onToggleAudio: (card) => unawaited(_toggleAudio(card)),
           onOpenLink: (link) => unawaited(_openLink(link)),
           onNext: _next,
           onPrevious: _previous,

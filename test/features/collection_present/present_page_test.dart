@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/domain/present_read_repository.dart';
@@ -10,8 +9,10 @@ import 'package:knit/features/collection_present/infra/in_memory_present_progres
 import 'package:knit/features/collection_present/presentation/present_controller.dart';
 import 'package:knit/features/collection_present/presentation/present_page.dart';
 import 'package:knit/features/collection_present/presentation/present_route_args.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
+import '../../fakes/fake_audio_player.dart';
 import 'present_fakes.dart';
 
 /// A smoke test of the presentation page: the title slide, the resume offer,
@@ -71,9 +72,9 @@ void main() {
       progressReadRepository: progress,
       progressWriteRepository: progress,
       imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
-      playback: AudioPlaybackController(
-        player: SilentPlayer(),
-        attachmentRead: attachments,
+      playback: AudioPlayback(
+        player: FakeAudioPlayer(),
+        attachments: attachments,
       ),
       linkLauncher: FakeLauncher(),
       screenAwake: FakeAwake(),

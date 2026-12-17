@@ -19,7 +19,6 @@ import 'package:knit/features/collection/infra/sync_store_collection_outline_rea
 import 'package:knit/features/collection/infra/sync_store_collection_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_recent_files_read_repository.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
@@ -35,8 +34,12 @@ import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
+
+import '../../fakes/fake_audio_player.dart';
 
 /// Opening a collection with a focus card (a search hit) must scroll that card
 /// into view, even when it sits far above the newest card the feed starts at.
@@ -110,25 +113,6 @@ class _NoopTimelineChannel implements TimelineChannelEmitter {
   void emit(TimelineChannelEvent event) {}
 }
 
-class _SilentPlayer implements AudioPlayerPort {
-  @override
-  Stream<PlaybackProgress> get progress => const Stream.empty();
-  @override
-  Stream<PlaybackPhase> get phases => const Stream.empty();
-  @override
-  Future<void> play(Uint8List bytes, {required String mime}) async {}
-  @override
-  Future<void> pause() async {}
-  @override
-  Future<void> resume() async {}
-  @override
-  Future<void> seek(Duration position) async {}
-  @override
-  Future<void> stop() async {}
-  @override
-  Future<void> dispose() async {}
-}
-
 /// Long-presses a feed card off its text (the text itself is selectable), in the
 /// bubble's outer margin, which the row's long-press (multi-select) still covers.
 Future<void> longPressCard(WidgetTester tester, String text) async {
@@ -188,12 +172,11 @@ void main() {
       attachmentReadRepository: SyncStoreAttachmentReadRepository(graph: graph),
     );
     CollectionScope.setImages(images.state);
-    CollectionScope.setPlaybackController(
-      AudioPlaybackController(
-        player: _SilentPlayer(),
-        attachmentRead: SyncStoreAttachmentReadRepository(graph: graph),
-      ),
+    final playback = AudioPlayback(
+      player: FakeAudioPlayer(),
+      attachments: SyncStoreAttachmentReadRepository(graph: graph),
     );
+    CollectionScope.setPlayback(playback, AudioPlaybackMirror(playback));
     CollectionScope.setFactory(
       () => CollectionController(
         readRepository: SyncStoreCollectionReadRepository(graph: graph),

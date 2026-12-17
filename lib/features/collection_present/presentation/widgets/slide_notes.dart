@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:knit/core/emphasized/emphasized_palette.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
@@ -27,7 +28,7 @@ class SlideNotes extends StatelessWidget {
 
   /// The links of the slide's photo cards.
   final List<PresentLink> photoLinks;
-  final ValueListenable<PlaybackSnapshot> playback;
+  final ValueListenable<PlaybackState> playback;
   final ValueChanged<String> onOpenUrl;
   final ValueChanged<PresentCard> onToggleAudio;
   final ValueChanged<PresentLink> onOpenLink;
@@ -66,9 +67,11 @@ class SlideNotes extends StatelessWidget {
       ),
       CardKind.audio => _withCaption(
         AudioCardChip(
-          cardId: card.id,
           name: card.fileName,
-          playback: card.attachmentId == null ? null : playback,
+          playback: switch (card.attachmentId) {
+            final id? => (state: playback, clip: AttachmentClip(id)),
+            null => null,
+          },
           onToggle: card.attachmentId == null
               ? null
               : () => onToggleAudio(card),

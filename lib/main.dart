@@ -40,7 +40,6 @@ import 'package:knit/features/collection/infra/sync_store_recent_files_read_repo
 import 'package:knit/features/collection/infra/sync_store_collection_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/collection/infra/url_launcher_link_launcher.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
@@ -391,17 +390,13 @@ void bootstrap(AppConfig config) {
       timelineChannel: timelineChannel,
     ),
   );
-  // The audio player is an app-wide singleton (not rebuilt per page entry) so a
-  // clip survives the Collection feed's post-write re-syncs; the page stops it on
-  // exit. It plays the same content-addressed bytes the read path already serves.
-  // The Media overview shares it, so a clip started there keeps playing in the
-  // feed's bar.
-  final playback = AudioPlaybackController(
-    player: AudioPlayersAudioPlayer(),
-    attachmentRead: SyncStoreAttachmentReadRepository(graph: graph),
-  );
-  CollectionScope.setPlaybackController(playback);
-  CollectionMediaScope.setPlaybackController(playback);
+  // The app's one audio player: a clip survives the Collection feed's
+  // post-write re-syncs, and one started in the Media overview keeps playing
+  // in the feed's bar.
+  final playback = dependencies.playback;
+  final playbackState = dependencies.playbackState;
+  CollectionScope.setPlayback(playback, playbackState);
+  CollectionMediaScope.setPlayback(playback, playbackState);
 
   // Presenting a collection (§4.9), from the Collection app bar's ⋮ sheet: a
   // carrier names the collection, and a fresh controller per page plans it

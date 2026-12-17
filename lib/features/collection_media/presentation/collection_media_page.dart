@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
-import 'package:knit/features/audio_playback/presentation/audio_mini_player.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/image_gallery_page.dart';
 import 'package:knit/features/collection_media/domain/collection_media_models.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_action.dart';
@@ -13,7 +11,15 @@ import 'package:knit/features/collection_media/presentation/collection_media_con
 import 'package:knit/features/collection_media/presentation/collection_media_scope.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_state.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_ui_effect.dart';
+import 'package:knit/core/result.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/models/playback_phase.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
+import 'package:knit/shared/audio_playback/playback_failure.dart';
+import 'package:knit/ui/audio_mini_player.dart';
+import 'package:knit/ui/playback_failure_text.dart';
 
 /// The Collection Media page (§4.2) — a read-only overview of a collection's
 /// media cards, one tab per kind (photos · audio · files · links), newest first
@@ -31,8 +37,20 @@ class CollectionMediaPage extends StatefulWidget {
 
 class _CollectionMediaPageState extends State<CollectionMediaPage> {
   CollectionMediaController get _controller => CollectionMediaScope.controller;
-  AudioPlaybackController get _playback =>
-      CollectionMediaScope.playbackController;
+  AudioPlayback get _playback => CollectionMediaScope.playback;
+  ValueListenable<PlaybackState> get _playbackState =>
+      CollectionMediaScope.playbackState;
+
+  /// Runs a player call and tells the user when the clip didn't play.
+  Future<void> _play(Future<Result<void, PlaybackFailure>> call) async {
+    final played = await call;
+    if (!mounted) return;
+    if (played case Err(:final failure)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failure.text(context))));
+    }
+  }
 
   @override
   void initState() {
@@ -135,20 +153,26 @@ class _CollectionMediaPageState extends State<CollectionMediaPage> {
           ]),
           builder: (context, _) => _body(_controller.stateHolder.value),
         ),
-        bottomNavigationBar: ValueListenableBuilder<PlaybackSnapshot>(
-          valueListenable: _playback.snapshot,
-          builder: (context, snap, _) {
-            if (!snap.isActive) return const SizedBox.shrink();
-            return SafeArea(
-              child: AudioMiniPlayer(
-                phase: snap.phase,
-                position: snap.position,
-                duration: snap.duration,
-                onPlayPause: () => unawaited(_playback.togglePlayPause()),
-                onSeek: (d) => unawaited(_playback.seek(d)),
-                onClose: () => unawaited(_playback.close()),
+        bottomNavigationBar: ValueListenableBuilder<PlaybackState>(
+          valueListenable: _playbackState,
+          builder: (context, playback, _) => switch (playback) {
+            PlaybackIdle() => const SizedBox.shrink(),
+            PlaybackActive(
+              :final source,
+              :final phase,
+              :final position,
+              :final duration,
+            ) =>
+              SafeArea(
+                child: AudioMiniPlayer(
+                  phase: phase,
+                  position: position,
+                  duration: duration,
+                  onPlayPause: () => unawaited(_play(_playback.toggle(source))),
+                  onSeek: (d) => unawaited(_play(_playback.seek(d))),
+                  onClose: () => unawaited(_playback.close()),
+                ),
               ),
-            );
           },
         ),
       ),
@@ -223,13 +247,14 @@ class _CollectionMediaPageState extends State<CollectionMediaPage> {
     final date = DateFormat.yMMMd(locale).format(item.capturedAt);
     return switch (item.kind) {
       MediaKind.audio => _AudioRow(
-        cardId: item.cardId,
         title: item.fileName,
         caption: item.caption,
         date: date,
-        playback: _playback.snapshot,
-        onTap: () =>
-            unawaited(_playback.toggle(item.cardId, item.attachmentId!)),
+        playback: switch (item.attachmentId) {
+          final id? => (state: _playbackState, clip: AttachmentClip(id)),
+          null => null,
+        },
+        onPlay: (clip) => unawaited(_play(_playback.toggle(clip))),
         onLongPress: () => _openCard(item),
       ),
       MediaKind.file => _FileRow(
@@ -342,67 +367,73 @@ class _PhotoTile extends StatelessWidget {
 /// file's name (or "Audio" for a recording), and its caption/date.
 class _AudioRow extends StatelessWidget {
   const _AudioRow({
-    required this.cardId,
     required this.title,
     required this.caption,
     required this.date,
     required this.playback,
-    required this.onTap,
+    required this.onPlay,
     required this.onLongPress,
   });
 
-  final String cardId;
   final String? title;
   final String? caption;
   final String date;
-  final ValueListenable<PlaybackSnapshot> playback;
-  final VoidCallback onTap;
+
+  /// The shared player's state and this row's clip; null when the item has
+  /// no attachment to play.
+  final ({ValueListenable<PlaybackState> state, PlaybackSource clip})? playback;
+  final ValueChanged<PlaybackSource> onPlay;
   final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
+    final playback = this.playback;
+    if (playback == null) return _tile(context, null);
+    return ValueListenableBuilder<PlaybackState>(
+      valueListenable: playback.state,
+      builder: (context, state, _) =>
+          _tile(context, state.phaseOf(playback.clip)),
+    );
+  }
+
+  /// The row with this clip's [phase]; null when it isn't the loaded clip.
+  Widget _tile(BuildContext context, PlaybackPhase? phase) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final name = title?.trim();
-    return ValueListenableBuilder<PlaybackSnapshot>(
-      valueListenable: playback,
-      builder: (context, snap, _) {
-        final active = snap.cardId == cardId;
-        final color = active
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurfaceVariant;
-        return ListTile(
-          leading: active && snap.isLoading
-              ? const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Padding(
-                    padding: EdgeInsets.all(8),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : Icon(
-                  active && snap.isPlaying
-                      ? Icons.pause_circle
-                      : Icons.play_circle,
-                  size: 40,
-                  color: color,
-                ),
-          title: Text(
-            active
-                ? l10n.collectionAudioNowPlaying
-                : (name == null || name.isEmpty
-                      ? l10n.collectionCardAudio
-                      : name),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: active ? TextStyle(color: color) : null,
-          ),
-          subtitle: _subtitle(caption, date),
-          onTap: onTap,
-          onLongPress: onLongPress,
-        );
-      },
+    final playback = this.playback;
+    final active = phase != null;
+    final color = active
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+    return ListTile(
+      leading: phase == PlaybackPhase.loading
+          ? const SizedBox(
+              width: 40,
+              height: 40,
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : Icon(
+              phase == PlaybackPhase.playing
+                  ? Icons.pause_circle
+                  : Icons.play_circle,
+              size: 40,
+              color: color,
+            ),
+      title: Text(
+        active
+            ? l10n.collectionAudioNowPlaying
+            : (name == null || name.isEmpty ? l10n.collectionCardAudio : name),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: active ? TextStyle(color: color) : null,
+      ),
+      subtitle: _subtitle(caption, date),
+      onTap: playback == null ? null : () => onPlay(playback.clip),
+      onLongPress: onLongPress,
     );
   }
 }

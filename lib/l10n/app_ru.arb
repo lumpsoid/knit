@@ -202,6 +202,8 @@
   "collectionAudioPaused": "Пауза",
   "collectionAudioPlay": "Воспроизвести",
   "collectionAudioNowPlaying": "Сейчас играет",
+  "audioPlaybackMissing": "Этого аудио больше нет на устройстве.",
+  "audioPlaybackFailed": "Не удалось воспроизвести аудио.",
   "collectionAudioMessage": "Аудиосообщение",
   "collectionAudioPermissionDenied": "Для записи аудио нужен доступ к микрофону.",
   "collectionImageOptimize": "Уменьшить размер",

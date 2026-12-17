@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/presentation/widgets/slide_notes.dart';
 import 'package:knit/features/collection_present/presentation/widgets/slide_photos.dart';
@@ -27,7 +27,7 @@ class CardSlideView extends StatelessWidget {
   final List<SlidePhoto> photos;
   final List<PresentCard> notes;
   final List<PresentLink> photoLinks;
-  final ValueListenable<PlaybackSnapshot> playback;
+  final ValueListenable<PlaybackState> playback;
   final ValueChanged<int> onOpenPhoto;
   final ValueChanged<String> onOpenUrl;
   final ValueChanged<PresentCard> onToggleAudio;

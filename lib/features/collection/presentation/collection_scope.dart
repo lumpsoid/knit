@@ -1,8 +1,9 @@
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_route_args.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/card_reader/card_reader.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
@@ -25,7 +26,8 @@ import 'package:knit/features/search/presentation/search_controller.dart';
 /// links (the link picker) are app-wide singletons.
 abstract final class CollectionScope {
   static CollectionController Function()? _factory;
-  static AudioPlaybackController? _playbackController;
+  static AudioPlayback? _playback;
+  static AudioPlaybackMirror? _playbackState;
   static CollectionRouteArgs? _routeArgs;
   static CollectionRouteArgsWriter? _collectionWriter;
   static ConnectionsRouteArgsWriter? _connectionsWriter;
@@ -45,8 +47,11 @@ abstract final class CollectionScope {
 
   static void setFactory(CollectionController Function() factory) =>
       _factory = factory;
-  static void setPlaybackController(AudioPlaybackController controller) =>
-      _playbackController = controller;
+  static void setPlayback(AudioPlayback playback, AudioPlaybackMirror state) {
+    _playback = playback;
+    _playbackState = state;
+  }
+
   static void setRouteArgs(CollectionRouteArgs args) => _routeArgs = args;
   static void setCollectionRouteArgsWriter(CollectionRouteArgsWriter writer) =>
       _collectionWriter = writer;
@@ -90,18 +95,29 @@ abstract final class CollectionScope {
     return factory();
   }
 
-  /// The app-wide audio player shared by the mini-player bar and the now-playing
-  /// card flip. A singleton (unlike the lazily-rebuilt [controller]) so a clip
-  /// keeps its lifecycle across feed re-syncs; the page stops it on exit.
-  static AudioPlaybackController get playbackController {
-    final controller = _playbackController;
-    if (controller == null) {
+  /// The app-wide audio player: a clip keeps playing across pages; the
+  /// page stops it on exit.
+  static AudioPlayback get playback {
+    final playback = _playback;
+    if (playback == null) {
       throw StateError(
-        'CollectionScope.playbackController is not initialized.\n'
-        'Call CollectionScope.setPlaybackController() during composition.',
+        'CollectionScope.playback is not initialized.\n'
+        'Call CollectionScope.setPlayback() during composition.',
       );
     }
-    return controller;
+    return playback;
+  }
+
+  /// [playback]'s state, read by the mini-player bar and the audio chips.
+  static AudioPlaybackMirror get playbackState {
+    final state = _playbackState;
+    if (state == null) {
+      throw StateError(
+        'CollectionScope.playbackState is not initialized.\n'
+        'Call CollectionScope.setPlayback() during composition.',
+      );
+    }
+    return state;
   }
 
   /// The shared collection headers (read-only here) — the title card's title,

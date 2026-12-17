@@ -3,7 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
+import 'package:knit/shared/audio_playback/playback_failure.dart';
+import 'package:knit/core/result.dart' as core;
 import 'package:knit/features/collection/domain/link_launcher.dart';
 import 'package:knit/features/collection_present/domain/present_follow.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
@@ -34,7 +39,7 @@ class PresentController {
     required PresentProgressReadRepository progressReadRepository,
     required PresentProgressWriteRepository progressWriteRepository,
     required AttachmentImageCache imageCache,
-    required AudioPlaybackController playback,
+    required AudioPlayback playback,
     required LinkLauncher linkLauncher,
     required ScreenAwakePort screenAwake,
     SlidePlanner planner = const SlidePlanner(),
@@ -47,6 +52,7 @@ class PresentController {
        _progressWrite = progressWriteRepository,
        _imageCache = imageCache,
        _playback = playback,
+       _playbackState = AudioPlaybackMirror(playback),
        _linkLauncher = linkLauncher,
        _screenAwake = screenAwake,
        _planner = planner,
@@ -59,7 +65,7 @@ class PresentController {
   final PresentProgressReadRepository _progressRead;
   final PresentProgressWriteRepository _progressWrite;
   final AttachmentImageCache _imageCache;
-  final AudioPlaybackController _playback;
+  final AudioPlayback _playback;
   final LinkLauncher _linkLauncher;
   final ScreenAwakePort _screenAwake;
   final SlidePlanner _planner;
@@ -80,8 +86,10 @@ class PresentController {
   /// The decoded slide images, as they load.
   AttachmentImageCacheState get images => _imageCache.state;
 
-  /// The shared player, so an audio chip shows what's playing.
-  ValueListenable<PlaybackSnapshot> get playback => _playback.snapshot;
+  final AudioPlaybackMirror _playbackState;
+
+  /// The shared player's state, so an audio chip shows what's playing.
+  ValueListenable<PlaybackState> get playback => _playbackState;
 
   /// Read and plan the collection, and offer the slide it was left on — or,
   /// opened by a followed card link, open at that card's slide. Landing there
@@ -166,10 +174,13 @@ class PresentController {
         return false;
       });
 
-  /// Play, pause or replay an audio card.
-  Future<void> toggleAudio(PresentCard card) async {
+  /// Play, pause or replay an audio card; [core.Err] when it didn't play.
+  Future<core.Result<void, PlaybackFailure>> toggleAudio(
+    PresentCard card,
+  ) async {
     final attachmentId = card.attachmentId;
-    if (attachmentId != null) await _playback.toggle(card.id, attachmentId);
+    if (attachmentId == null) return const core.Ok(null);
+    return _playback.toggle(AttachmentClip(attachmentId));
   }
 
   void _showImagesNear(int index) {
@@ -206,6 +217,7 @@ class PresentController {
   void dispose() {
     _imageCache.release(this);
     unawaited(_playback.close());
+    _playbackState.dispose();
     unawaited(_keepScreenOn(false));
     state.dispose();
   }

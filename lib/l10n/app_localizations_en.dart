@@ -532,6 +532,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionAudioNowPlaying => 'Now playing';
 
   @override
+  String get audioPlaybackMissing => 'This audio is no longer on this device.';
+
+  @override
+  String get audioPlaybackFailed => 'This audio couldn\'t be played.';
+
+  @override
   String get collectionAudioMessage => 'Audio message';
 
   @override
