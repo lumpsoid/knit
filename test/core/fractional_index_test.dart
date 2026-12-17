@@ -22,7 +22,7 @@ void main() {
 
   group('FractionalIndex invariants', () {
     test('between is strictly ordered between its neighbours', () {
-      var lo = FractionalIndex.first();
+      final lo = FractionalIndex.first();
       var hi = FractionalIndex.keyAfter(lo);
       // Repeatedly bisect; each key must stay strictly between.
       for (var i = 0; i < 50; i++) {

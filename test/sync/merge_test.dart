@@ -145,7 +145,7 @@ void main() {
         sig: 'move',
       );
 
-      var p = Projection()..apply(base);
+      final p = Projection()..apply(base);
       p.apply(textEdit);
       p.apply(reorder);
       final row = p['card-1']!;
