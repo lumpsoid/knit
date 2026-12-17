@@ -198,6 +198,12 @@ gate-5 persistence check needs it). Current status + next step: **`TASK.md`** (l
 
 ## Presentation architecture (UI layer)
 
+**Reference feature: none yet.** No feature follows `ARCH-VIEW-CONTROLLER.md`
+so far. The code below still uses the FCIS contract and the older lightweight
+controller pattern. The git-task track `vc-arch` (meta `61e7c0`) audits it,
+then refactors it. Its first refactor becomes the reference feature, named here
+when it lands.
+
 ### New features: lightweight controller pattern (preferred)
 
 New features keep the FCIS *ideas* (pure decisions in the domain, side effects
