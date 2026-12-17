@@ -431,7 +431,7 @@ a migrated one opens gets a route too (the Media overview,
   stage `asFile`, sent as `ComposerSubmitted.keepAsFile` → a file card
   whatever the mime. Audio `AttachAudioPanel`
   (timer + waveform over `AudioRecorderPort.levels()`; the staged clip plays
-  through `AudioPlaybackController.toggleBytes`), Connection the
+  through `AudioPlayback.toggle(UnsavedClip(...))`), Connection the
   embedded card_links `LinkPickerView`.
 - Several images on one card (§4.2): a nullable, synced
   `card.more_attachment_ids` (v8 migration) holds an image card's further
@@ -636,6 +636,18 @@ a migrated one opens gets a route too (the Media overview,
   first". The pure `ShareCapturePlanner` makes one card per item, appended
   after the tail: a bare http(s) URL becomes a link card, other text a text
   card, and a file an image, audio or file card by its mime.
+- `lib/shared/audio_playback/` is the app's one audio player, a long-lived
+  process (in `Dependencies`): `AudioPlayback.watch()` streams the sealed
+  `PlaybackState` (`PlaybackIdle | PlaybackActive`), and `toggle(source)` /
+  `seek` return `Result<void, PlaybackFailure>` (`missing | unplayable`);
+  `stop(source)` / `close()` stop. A `PlaybackSource` is an `AttachmentClip`
+  (by attachment id) or an `UnsavedClip` (a staged recording, the same bytes
+  object); `state.phaseOf(source)` is that clip's phase, or null. The
+  boundary is `AudioPlayerPort` (`AudioPlayersAudioPlayer`, which catches
+  and logs). The Collection and Media pages read it through the temporary
+  `AudioPlaybackMirror` (`Dependencies.playbackState`); a `PresentController`
+  holds its own. `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`
+  and `PlaybackFailureText`.
 - `lib/shared/collections/` is the first shared module: `CollectionsRepository`
   (in `Dependencies`) caches every live collection's header (title,
   description, cover) read from the store itself, streams it

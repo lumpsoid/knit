@@ -1,6 +1,7 @@
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_route_args.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_controller.dart';
 
 /// Composition cell for the Collection Media page (fcis.md §4). Holds the lazily
@@ -11,15 +12,19 @@ abstract final class CollectionMediaScope {
   static CollectionMediaController? _controller;
   static CollectionMediaController Function()? _factory;
   static CardEditRouteArgsWriter? _cardEditWriter;
-  static AudioPlaybackController? _playbackController;
+  static AudioPlayback? _playback;
+  static AudioPlaybackMirror? _playbackState;
   static AttachmentImageCacheState? _images;
 
   static void setFactory(CollectionMediaController Function() factory) =>
       _factory = factory;
   static void setCardEditRouteArgsWriter(CardEditRouteArgsWriter writer) =>
       _cardEditWriter = writer;
-  static void setPlaybackController(AudioPlaybackController controller) =>
-      _playbackController = controller;
+  static void setPlayback(AudioPlayback playback, AudioPlaybackMirror state) {
+    _playback = playback;
+    _playbackState = state;
+  }
+
   static void setImages(AttachmentImageCacheState images) => _images = images;
   static void reset() => _controller = null;
 
@@ -58,14 +63,28 @@ abstract final class CollectionMediaScope {
     return writer;
   }
 
-  static AudioPlaybackController get playbackController {
-    final controller = _playbackController;
-    if (controller == null) {
+  /// The app-wide audio player: a clip started here keeps playing in the
+  /// Collection's bar.
+  static AudioPlayback get playback {
+    final playback = _playback;
+    if (playback == null) {
       throw StateError(
-        'CollectionMediaScope.playbackController is not initialized.\n'
-        'Call CollectionMediaScope.setPlaybackController() during composition.',
+        'CollectionMediaScope.playback is not initialized.\n'
+        'Call CollectionMediaScope.setPlayback() during composition.',
       );
     }
-    return controller;
+    return playback;
+  }
+
+  /// [playback]'s state, read by the mini-player bar and the audio chips.
+  static AudioPlaybackMirror get playbackState {
+    final state = _playbackState;
+    if (state == null) {
+      throw StateError(
+        'CollectionMediaScope.playbackState is not initialized.\n'
+        'Call CollectionMediaScope.setPlayback() during composition.',
+      );
+    }
+    return state;
   }
 }

@@ -540,6 +540,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionAudioNowPlaying => 'Сейчас играет';
 
   @override
+  String get audioPlaybackMissing => 'Этого аудио больше нет на устройстве.';
+
+  @override
+  String get audioPlaybackFailed => 'Не удалось воспроизвести аудио.';
+
+  @override
   String get collectionAudioMessage => 'Аудиосообщение';
 
   @override

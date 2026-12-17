@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection_present/domain/present_failure.dart';
 import 'package:knit/features/collection_present/domain/present_follow.dart';
@@ -11,9 +10,13 @@ import 'package:knit/features/collection_present/infra/shared_screen_awake.dart'
 import 'package:knit/features/collection_present/presentation/present_controller.dart';
 import 'package:knit/features/collection_present/presentation/present_route_args.dart';
 import 'package:knit/features/collection_present/presentation/present_state.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 
+import '../../fakes/fake_audio_player.dart';
 import 'present_fakes.dart';
 
 PresentCard _card(
@@ -100,7 +103,7 @@ const _toM2 = PresentLink(
 void main() {
   late InMemoryPresentProgressRepository progress;
   late FakeAttachments attachments;
-  late SilentPlayer player;
+  late FakeAudioPlayer player;
   late FakeLauncher launcher;
   late FakeAwake awake;
   late InMemoryPresentRouteArgsStore carrier;
@@ -114,10 +117,7 @@ void main() {
         progressReadRepository: progress,
         progressWriteRepository: progress,
         imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
-        playback: AudioPlaybackController(
-          player: player,
-          attachmentRead: attachments,
-        ),
+        playback: AudioPlayback(player: player, attachments: attachments),
         linkLauncher: launcher,
         screenAwake: awake,
         logger: Logger('test.present'),
@@ -141,7 +141,7 @@ void main() {
   setUp(() {
     progress = InMemoryPresentProgressRepository();
     attachments = FakeAttachments();
-    player = SilentPlayer();
+    player = FakeAudioPlayer();
     launcher = FakeLauncher();
     awake = FakeAwake();
     carrier = InMemoryPresentRouteArgsStore();
@@ -301,10 +301,7 @@ void main() {
         progressReadRepository: progress,
         progressWriteRepository: progress,
         imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
-        playback: AudioPlaybackController(
-          player: player,
-          attachmentRead: attachments,
-        ),
+        playback: AudioPlayback(player: player, attachments: attachments),
         linkLauncher: launcher,
         screenAwake: shared,
       );
@@ -335,8 +332,17 @@ void main() {
     final c = controllerWith(Ok(_source));
     await c.load();
     final audio = (c.state.deck!.slides[2] as CardSlide).notes.single;
+    final attachmentId = audio.attachmentId;
+    expect(attachmentId, isNotNull);
     await c.toggleAudio(audio);
-    expect(c.playback.value.cardId, 'market');
+    expect(
+      c.playback.value,
+      isA<PlaybackActive>().having(
+        (s) => s.source,
+        'source',
+        AttachmentClip(attachmentId ?? ''),
+      ),
+    );
     expect(player.calls, ['play']);
   });
 

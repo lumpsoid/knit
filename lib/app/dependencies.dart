@@ -9,6 +9,9 @@ import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
+import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
 
@@ -28,6 +31,8 @@ final class Dependencies {
     required this.attachments,
     required this.imagePicker,
     required this.collectionMedia,
+    required this.playback,
+    required this.playbackState,
   });
 
   /// The production graph. Which store backs it (in-memory or sqflite) is the
@@ -42,19 +47,22 @@ final class Dependencies {
       graph: graph,
       attachments: attachments,
     );
+    final attachmentReads = SyncStoreAttachmentReadRepository(graph: graph);
+    final playback = AudioPlayback(
+      player: AudioPlayersAudioPlayer(),
+      attachments: attachmentReads,
+    );
     return Dependencies(
       graph: graph,
       profiles: ProfileRepository(graph: graph),
       collections: collections,
       collectionHeaders: CollectionHeadersMirror(collections),
-      images: AttachmentImageCache(
-        attachmentReadRepository: SyncStoreAttachmentReadRepository(
-          graph: graph,
-        ),
-      ),
+      images: AttachmentImageCache(attachmentReadRepository: attachmentReads),
       attachments: attachments,
       imagePicker: ImagePickerAdapter(),
       collectionMedia: SyncStoreCollectionMediaReadRepository(graph: graph),
+      playback: playback,
+      playbackState: AudioPlaybackMirror(playback),
     );
   }
 
@@ -81,4 +89,10 @@ final class Dependencies {
 
   /// A collection's media cards (the Media overview and its summary row).
   final CollectionMediaReadRepository collectionMedia;
+
+  /// The app's one audio player.
+  final AudioPlayback playback;
+
+  /// [playback] for the Collection, Media and Present pages, not migrated yet.
+  final AudioPlaybackMirror playbackState;
 }

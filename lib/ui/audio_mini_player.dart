@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:knit/core/attachments/domain/audio_player_port.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/audio_playback/models/playback_phase.dart';
 
 /// The persistent audio player pinned above the composer (§4.2) — the playback
 /// twin of the recording bar, sharing its container (surfaceContainerHighest,
@@ -9,9 +9,8 @@ import 'package:knit/l10n/app_localizations.dart';
 /// play/pause button, the elapsed time, a seekable progress bar showing where we
 /// are now, the total length, and a ✕ to dismiss.
 ///
-/// Primitives only (widgets.md §1): it's handed the current phase/position/
-/// duration and three callbacks; the [AudioPlaybackController] owns the state and
-/// the player.
+/// Plain values in, callbacks out: the page hands it the loaded clip's phase,
+/// position and duration, and runs the player.
 class AudioMiniPlayer extends StatelessWidget {
   const AudioMiniPlayer({
     super.key,

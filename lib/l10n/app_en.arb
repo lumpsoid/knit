@@ -231,6 +231,8 @@
   "collectionAudioPaused": "Paused",
   "collectionAudioPlay": "Play",
   "collectionAudioNowPlaying": "Now playing",
+  "audioPlaybackMissing": "This audio is no longer on this device.",
+  "audioPlaybackFailed": "This audio couldn't be played.",
   "collectionAudioMessage": "Audio message",
   "collectionAudioPermissionDenied": "Microphone access is needed to record audio.",
   "collectionImageOptimize": "Optimize size",

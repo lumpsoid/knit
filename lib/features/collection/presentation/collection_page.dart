@@ -4,7 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+import 'package:knit/core/result.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/audio_playback/models/playback_phase.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
+import 'package:knit/shared/audio_playback/playback_failure.dart';
+import 'package:knit/ui/audio_mini_player.dart';
+import 'package:knit/ui/playback_failure_text.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
@@ -17,8 +25,6 @@ import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
 import 'package:knit/features/collection_edit/collection_edit_route.dart';
-import 'package:knit/features/audio_playback/presentation/audio_mini_player.dart';
-import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
@@ -86,7 +92,9 @@ class _CollectionPageState extends State<CollectionPage> {
   // an app-wide singleton.
   late final CollectionController _controller;
   CollectionComposerController get _composerInput => _controller.composer;
-  AudioPlaybackController get _playback => CollectionScope.playbackController;
+  AudioPlayback get _playback => CollectionScope.playback;
+  ValueListenable<PlaybackState> get _playbackState =>
+      CollectionScope.playbackState;
   final TextEditingController _composer = TextEditingController();
   final FocusNode _composerFocus = FocusNode();
 
@@ -264,13 +272,29 @@ class _CollectionPageState extends State<CollectionPage> {
     if (discarded == true && mounted) _composerFocus.requestFocus();
   }
 
-  /// The playback key the staged recording plays under, in place of a card id.
-  static const String _stagedClipKey = 'composer:staged-clip';
+  /// The staged recording last previewed, so closing the sheet or
+  /// discarding it can stop it.
+  UnsavedClip? _stagedClip;
+
+  void _playStagedClip(UnsavedClip clip) {
+    _stagedClip = clip;
+    unawaited(_play(_playback.toggle(clip)));
+  }
 
   /// Stop the staged recording's preview, if that is what plays.
   void _stopStagedClip() {
-    if (_playback.snapshot.value.cardId == _stagedClipKey) {
-      unawaited(_playback.close());
+    final clip = _stagedClip;
+    if (clip != null) unawaited(_playback.stop(clip));
+  }
+
+  /// Runs a player call and tells the user when the clip didn't play.
+  Future<void> _play(Future<Result<void, PlaybackFailure>> call) async {
+    final played = await call;
+    if (!mounted) return;
+    if (played case Err(:final failure)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failure.text(context))));
     }
   }
 
@@ -329,7 +353,7 @@ class _CollectionPageState extends State<CollectionPage> {
       },
       body: switch (composer.attachMode) {
         AttachMode.audio => ValueListenableBuilder(
-          valueListenable: _playback.snapshot,
+          valueListenable: _playbackState,
           builder: (context, playing, _) => AttachAudioPanel(
             phase: composer.recordingPhase,
             hasClip: composer.pendingAudio != null,
@@ -343,16 +367,17 @@ class _CollectionPageState extends State<CollectionPage> {
               input.clearAudio();
             },
             onPlayClip: switch (composer.pendingAudio) {
-              final clip? => () => unawaited(
-                _playback.toggleBytes(
-                  _stagedClipKey,
-                  clip.bytes,
-                  mime: clip.mime,
-                ),
+              final clip? => () => _playStagedClip(
+                UnsavedClip(clip.bytes, mime: clip.mime),
               ),
               null => null,
             },
-            clipPlaying: playing.cardId == _stagedClipKey && playing.isPlaying,
+            clipPlaying: switch (composer.pendingAudio) {
+              final clip? =>
+                playing.phaseOf(UnsavedClip(clip.bytes, mime: clip.mime)) ==
+                    PlaybackPhase.playing,
+              null => false,
+            },
           ),
         ),
         AttachMode.connection => LinkPickerView(
@@ -1158,18 +1183,24 @@ class _CollectionPageState extends State<CollectionPage> {
         // The persistent player sits between the feed and the composer so
         // it stays on screen as the feed scrolls — shown in reorder mode
         // too, so the user never loses what's playing.
-        ValueListenableBuilder<PlaybackSnapshot>(
-          valueListenable: _playback.snapshot,
-          builder: (context, snap, _) {
-            if (!snap.isActive) return const SizedBox.shrink();
-            return AudioMiniPlayer(
-              phase: snap.phase,
-              position: snap.position,
-              duration: snap.duration,
-              onPlayPause: () => unawaited(_playback.togglePlayPause()),
-              onSeek: (d) => unawaited(_playback.seek(d)),
-              onClose: () => unawaited(_playback.close()),
-            );
+        ValueListenableBuilder<PlaybackState>(
+          valueListenable: _playbackState,
+          builder: (context, playback, _) => switch (playback) {
+            PlaybackIdle() => const SizedBox.shrink(),
+            PlaybackActive(
+              :final source,
+              :final phase,
+              :final position,
+              :final duration,
+            ) =>
+              AudioMiniPlayer(
+                phase: phase,
+                position: position,
+                duration: duration,
+                onPlayPause: () => unawaited(_play(_playback.toggle(source))),
+                onSeek: (d) => unawaited(_play(_playback.seek(d))),
+                onClose: () => unawaited(_playback.close()),
+              ),
           },
         ),
         // Selection swaps the composer for its actions at the same
@@ -1591,10 +1622,14 @@ class _CollectionPageState extends State<CollectionPage> {
       },
       // A playable audio card gets the shared player snapshot (to flip when
       // it's the one playing) and a tap-to-toggle on its play button.
-      playback: audioId == null ? null : _playback.snapshot,
+      playback: audioId == null
+          ? null
+          : (state: _playbackState, clip: AttachmentClip(audioId)),
       onToggleAudio: audioId == null
           ? null
-          : _admitted(() => unawaited(_playback.toggle(card.id, audioId))),
+          : _admitted(
+              () => unawaited(_play(_playback.toggle(AttachmentClip(audioId)))),
+            ),
       linkTile: _linkTile(card),
     );
     // Under the bubble (§4.2): a chip per link out (the tile stands for a

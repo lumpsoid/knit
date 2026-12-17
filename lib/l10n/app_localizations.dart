@@ -974,6 +974,18 @@ abstract class AppLocalizations {
   /// **'Now playing'**
   String get collectionAudioNowPlaying;
 
+  /// No description provided for @audioPlaybackMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This audio is no longer on this device.'**
+  String get audioPlaybackMissing;
+
+  /// No description provided for @audioPlaybackFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This audio couldn\'t be played.'**
+  String get audioPlaybackFailed;
+
   /// No description provided for @collectionAudioMessage.
   ///
   /// In en, this message translates to:

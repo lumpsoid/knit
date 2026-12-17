@@ -2,7 +2,12 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:knit/core/attachments/domain/audio_player_port.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/shared/audio_playback/audio_player_port.dart';
+import 'package:knit/shared/audio_playback/models/playback_phase.dart';
+import 'package:knit/shared/audio_playback/models/playback_progress.dart';
+import 'package:knit/shared/audio_playback/playback_failure.dart';
+import 'package:logging/logging.dart';
 
 /// [AudioPlayerPort] over `package:audioplayers`. Plays the in-memory clip bytes
 /// directly via [BytesSource] — the playback twin of [RecordAudioRecorder],
@@ -13,9 +18,12 @@ import 'package:knit/core/attachments/domain/audio_player_port.dart';
 /// streams; this adapter folds position+duration into one [PlaybackProgress]
 /// stream (caching the last value of each) and maps player states onto
 /// [PlaybackPhase], emitting [PlaybackPhase.completed] when the clip ends.
-class AudioPlayersAudioPlayer implements AudioPlayerPort {
-  AudioPlayersAudioPlayer({AudioPlayer? player})
-    : _player = player ?? AudioPlayer() {
+/// A platform error is logged here and returned as
+/// [PlaybackFailure.unplayable].
+final class AudioPlayersAudioPlayer implements AudioPlayerPort {
+  AudioPlayersAudioPlayer({AudioPlayer? player, Logger? logger})
+    : _player = player ?? AudioPlayer(),
+      _log = logger ?? Logger('knit.audio_playback') {
     _subs = [
       _player.onPositionChanged.listen((pos) {
         _position = pos;
@@ -47,6 +55,7 @@ class AudioPlayersAudioPlayer implements AudioPlayerPort {
   }
 
   final AudioPlayer _player;
+  final Logger _log;
   final StreamController<PlaybackProgress> _progress =
       StreamController<PlaybackProgress>.broadcast();
   final StreamController<PlaybackPhase> _phases =
@@ -66,23 +75,45 @@ class AudioPlayersAudioPlayer implements AudioPlayerPort {
   Stream<PlaybackPhase> get phases => _phases.stream;
 
   @override
-  Future<void> play(Uint8List bytes, {required String mime}) async {
+  Future<Result<void, PlaybackFailure>> play(
+    Uint8List bytes, {
+    required String mime,
+  }) {
     _position = Duration.zero;
     _duration = Duration.zero;
-    await _player.play(BytesSource(bytes, mimeType: mime));
+    return _guard(
+      'play',
+      () => _player.play(BytesSource(bytes, mimeType: mime)),
+    );
   }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<Result<void, PlaybackFailure>> pause() =>
+      _guard('pause', _player.pause);
 
   @override
-  Future<void> resume() => _player.resume();
+  Future<Result<void, PlaybackFailure>> resume() =>
+      _guard('resume', _player.resume);
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<Result<void, PlaybackFailure>> seek(Duration position) =>
+      _guard('seek', () => _player.seek(position));
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<Result<void, PlaybackFailure>> stop() => _guard('stop', _player.stop);
+
+  Future<Result<void, PlaybackFailure>> _guard(
+    String call,
+    Future<void> Function() run,
+  ) async {
+    try {
+      await run();
+      return const Ok(null);
+    } catch (e, s) {
+      _log.severe('Audio $call failed', e, s);
+      return const Err(PlaybackFailure.unplayable);
+    }
+  }
 
   @override
   Future<void> dispose() async {
