@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/backup/domain/backup_models.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_import_sheet.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_scope.dart';
-import 'package:knit/features/onboard/presentation/onboard_page.dart';
+import 'package:knit/features/onboard/presentation/onboard_route.dart';
 import 'package:knit/features/settings/presentation/settings_action.dart';
 import 'package:knit/features/settings/presentation/settings_controller.dart';
 import 'package:knit/features/settings/presentation/settings_scope.dart';
@@ -84,9 +85,7 @@ class _SettingsDataPageState extends State<SettingsDataPage> {
         _confirmReset(confirmation.word, confirmation.accepts);
       case SettingsIdentityResetUiEffect():
         // No identity is left — start over from the onboarding ceremony.
-        Navigator.of(
-          context,
-        ).pushAndRemoveUntil(OnboardPage.route(), (_) => false);
+        context.go(OnboardRoute.path);
       default:
         break;
     }

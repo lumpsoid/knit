@@ -29,9 +29,6 @@ import 'package:knit/sync/sync.dart';
 class TimelinePage extends StatefulWidget {
   const TimelinePage({super.key});
 
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const TimelinePage());
-
   @override
   State<TimelinePage> createState() => _TimelinePageState();
 }

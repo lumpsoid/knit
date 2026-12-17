@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_gate.dart';
@@ -10,7 +11,7 @@ import 'package:knit/features/onboard/presentation/onboard_scope.dart';
 import 'package:knit/features/onboard/presentation/onboard_state.dart';
 import 'package:knit/features/onboard/presentation/onboard_ui_effect.dart';
 import 'package:knit/features/share_capture/presentation/incoming_share_gate.dart';
-import 'package:knit/features/timeline/presentation/timeline_page.dart';
+import 'package:knit/features/timeline/presentation/timeline_route.dart';
 
 /// The first-run identity ceremony (spec §5): welcome → nickname → explain →
 /// generate (with a visible "minting" moment) → reveal → into the timeline.
@@ -18,9 +19,6 @@ import 'package:knit/features/timeline/presentation/timeline_page.dart';
 /// the same reveal, as a "welcome back".
 class OnboardPage extends StatefulWidget {
   const OnboardPage({super.key});
-
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const OnboardPage());
 
   @override
   State<OnboardPage> createState() => _OnboardPageState();
@@ -53,7 +51,7 @@ class _OnboardPageState extends State<OnboardPage> {
     if (!mounted) return;
     switch (effect) {
       case OnboardEnterAppUiEffect():
-        Navigator.of(context).pushReplacement(TimelinePage.route());
+        context.go(TimelineRoute.path);
     }
   }
 

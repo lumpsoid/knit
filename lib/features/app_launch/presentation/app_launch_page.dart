@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/app_launch/domain/app_destination.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_action.dart';
@@ -6,11 +7,11 @@ import 'package:knit/features/app_launch/presentation/app_launch_controller.dart
 import 'package:knit/features/app_launch/presentation/app_launch_scope.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_state.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_ui_effect.dart';
-import 'package:knit/features/onboard/presentation/onboard_page.dart';
-import 'package:knit/features/timeline/presentation/timeline_page.dart';
+import 'package:knit/features/onboard/presentation/onboard_route.dart';
+import 'package:knit/features/timeline/presentation/timeline_route.dart';
 
 /// The splash / entry point (composition.md §3). Drives initialization, then
-/// `pushReplacement`s the resolved destination.
+/// goes to the resolved destination, which replaces it.
 class AppLaunchPage extends StatefulWidget {
   const AppLaunchPage({super.key});
 
@@ -44,11 +45,10 @@ class _AppLaunchPageState extends State<AppLaunchPage> {
     if (!mounted) return;
     switch (effect) {
       case AppLaunchNavigateUiEffect(:final destination):
-        final route = switch (destination) {
-          AppLaunchDestination.onboarding => OnboardPage.route(),
-          AppLaunchDestination.timeline => TimelinePage.route(),
-        };
-        Navigator.of(context).pushReplacement(route);
+        context.go(switch (destination) {
+          AppLaunchDestination.onboarding => OnboardRoute.path,
+          AppLaunchDestination.timeline => TimelineRoute.path,
+        });
     }
   }
 
