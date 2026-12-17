@@ -20,7 +20,7 @@ import 'package:knit/features/collection/domain/collection_read_repository.dart'
 import 'package:knit/features/collection/domain/collection_write_repository.dart';
 import 'package:knit/features/collection/domain/link_launcher.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_controller.dart';
 import 'package:knit/features/collection/presentation/collection_effect.dart';
@@ -58,7 +58,7 @@ class CollectionController {
     required RecentFilesReadRepository recentFilesReadRepository,
     required CardShareRepository shareRepository,
     required LinkLauncher linkLauncher,
-    required CollectionDetailsController collectionDetails,
+    required CollectionsRepository collections,
     required CardLinksController cardLinks,
     required TimelineChannelEmitter timelineChannel,
     Logger? logger,
@@ -80,7 +80,7 @@ class CollectionController {
       imageCache: imageCache,
       shareRepository: shareRepository,
       linkLauncher: linkLauncher,
-      collectionDetails: collectionDetails,
+      collections: collections,
       cardLinks: cardLinks,
       effectEmitter: effectEmitter,
       timelineChannel: timelineChannel,

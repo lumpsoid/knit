@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
@@ -15,7 +16,7 @@ import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/collection_edit/presentation/collection_edit_page.dart';
+import 'package:knit/features/collection_edit/collection_edit_route.dart';
 import 'package:knit/features/audio_playback/presentation/audio_mini_player.dart';
 import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
@@ -1088,15 +1089,11 @@ class _CollectionPageState extends State<CollectionPage> {
     }
   }
 
-  /// Hand the collection to the Collection Edit carrier (cross_feature.md §2),
-  /// then navigate to the dedicated edit page (§4.2) — title, description, cover.
-  /// The title card follows the shared collection details as they change; on
+  /// Open the dedicated edit page (§4.2) — title, description, cover. The
+  /// title card follows the shared collection details as they change; on
   /// return, resync from the projection so a new cover's bytes load.
   Future<void> _openCollectionEdit(String collectionId) async {
-    CollectionScope.collectionEditRouteArgsWriter.open(
-      collectionId: collectionId,
-    );
-    await Navigator.of(context).push(CollectionEditPage.route());
+    await context.push(CollectionEditRoute.path(collectionId));
     if (mounted) _controller.dispatch(const ReloadRequested());
   }
 

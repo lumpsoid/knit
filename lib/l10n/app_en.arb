@@ -312,6 +312,9 @@
   "collectionEditRemoveCover": "Remove cover",
   "collectionEditMedia": "Media",
   "collectionEditMediaEmpty": "No media yet",
+  "collectionEditLoadFailed": "Couldn't load this collection.",
+  "collectionEditGone": "This collection was deleted.",
+  "collectionEditSaveFailed": "That didn't save. Please try again.",
 
   "collectionMediaTitle": "Media",
   "collectionMediaTabPhotos": "Photos",

@@ -1,7 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
+import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/collection_widget/domain/domain.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_controller.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/sync/sync.dart';
 
 import 'fakes.dart';
 
@@ -9,19 +13,36 @@ void main() {
   late FakeRequestSource source;
   late FakeHost host;
   late FakeRead read;
-  late ChangeNotifier headers;
+  late CollectionsRepository collections;
   late CollectionWidgetController controller;
 
-  setUp(() {
+  /// Renames the store's collection: a header change the controller follows.
+  var renames = 0;
+  Future<void> renameHeader() async {
+    renames++;
+    await collections.saveDetails('h', title: 'Header $renames');
+  }
+
+  setUp(() async {
     source = FakeRequestSource();
     host = FakeHost();
     read = FakeRead();
-    headers = ChangeNotifier();
+    final store = SyncStore.inMemory();
+    await store.open();
+    await store.create(EntityType.collection, 'h', {'title': 'Header'});
+    final graph = AppGraph()..bindStore(store);
+    collections = CollectionsRepository(
+      graph: graph,
+      attachments: SyncStoreAttachmentWriteRepository(
+        graph: graph,
+        ids: const UuidIdGenerator(),
+      ),
+    );
     controller = CollectionWidgetController(
       source: source,
       host: host,
       readRepository: read,
-      headerChanges: headers,
+      collections: collections,
     );
   });
 
@@ -72,9 +93,9 @@ void main() {
       controller.attach();
       await pumpEventQueue();
       read.live['a'] = 'Espresso';
-      headers.notifyListeners();
+      await renameHeader();
       await pumpEventQueue();
-      headers.notifyListeners();
+      await renameHeader();
       await pumpEventQueue();
       expect(host.published, hasLength(2));
       expect(
@@ -114,7 +135,7 @@ void main() {
       await pumpEventQueue();
       controller.detach();
       read.live['a'] = 'Espresso';
-      headers.notifyListeners();
+      await renameHeader();
       await pumpEventQueue();
       expect(host.published, hasLength(1));
     });

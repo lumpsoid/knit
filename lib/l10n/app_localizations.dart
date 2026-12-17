@@ -1322,6 +1322,24 @@ abstract class AppLocalizations {
   /// **'No media yet'**
   String get collectionEditMediaEmpty;
 
+  /// No description provided for @collectionEditLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this collection.'**
+  String get collectionEditLoadFailed;
+
+  /// No description provided for @collectionEditGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This collection was deleted.'**
+  String get collectionEditGone;
+
+  /// No description provided for @collectionEditSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t save. Please try again.'**
+  String get collectionEditSaveFailed;
+
   /// No description provided for @collectionMediaTitle.
   ///
   /// In en, this message translates to:

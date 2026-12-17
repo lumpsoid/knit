@@ -9,7 +9,9 @@ import 'package:go_router/go_router.dart';
 ///   root replaced by `Navigator.pushReplacement` is lost and `/` rebuilt;
 /// - a path page pushed over a path root pops back to it;
 /// - `Navigator.pushAndRemoveUntil` may remove a path page (widget taps);
-/// - `context.go` from a `Navigator` page above a path root drops that page.
+/// - `context.go` from a `Navigator` page above a path root drops that page;
+/// - a path pushed from a `Navigator` page above a path root lands on top and
+///   pops back to that page, with its result.
 void main() {
   late int launches;
   late GoRouter router;
@@ -102,6 +104,29 @@ void main() {
     expect(find.text('start'), findsOneWidget);
     expect(find.text('home', skipOffstage: false), findsNothing);
     expect(find.text('imperative', skipOffstage: false), findsNothing);
+    expect(launches, 1);
+  });
+
+  testWidgets('a path pushed from a Navigator page pops back to that page', (
+    tester,
+  ) async {
+    await boot(tester);
+    await tester.tap(find.text('open imperative'));
+    await tester.pumpAndSettle();
+
+    final imperative = tester.element(find.text('imperative'));
+    final popped = imperative.push<String>('/leaf');
+    await tester.pumpAndSettle();
+    expect(find.text('leaf'), findsOneWidget);
+
+    navigator(tester).pop('done');
+    await tester.pumpAndSettle();
+    expect(await popped, 'done');
+    expect(find.text('imperative'), findsOneWidget);
+
+    navigator(tester).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
     expect(launches, 1);
   });
 }

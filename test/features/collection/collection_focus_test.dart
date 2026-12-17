@@ -30,8 +30,8 @@ import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection_details/infra/sync_store_collection_details_write_repository.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
+import 'package:knit/shared/collections/collection_headers_mirror.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/l10n/app_localizations.dart';
@@ -179,14 +179,11 @@ void main() {
 
     CollectionScope.setRouteArgs(routeArgs);
     CollectionScope.setCollectionRouteArgsWriter(routeArgs);
-    final details = CollectionDetailsController(
-      writeRepository: SyncStoreCollectionDetailsWriteRepository(graph: graph),
-      attachmentWriteRepository: SyncStoreAttachmentWriteRepository(
-        graph: graph,
-        ids: ids,
-      ),
+    final collections = CollectionsRepository(
+      graph: graph,
+      attachments: SyncStoreAttachmentWriteRepository(graph: graph, ids: ids),
     );
-    CollectionScope.setCollectionDetails(details.state);
+    CollectionScope.setCollectionDetails(CollectionHeadersMirror(collections));
     final images = AttachmentImageCache(
       attachmentReadRepository: SyncStoreAttachmentReadRepository(graph: graph),
     );
@@ -228,7 +225,7 @@ void main() {
         filePicker: _UnusedFilePicker(),
         shareRepository: _UnusedShare(),
         linkLauncher: linkLauncher,
-        collectionDetails: details,
+        collections: collections,
         cardLinks: CardLinksController(
           readRepository: SyncStoreLinkTargetsReadRepository(graph: graph),
           writeRepository: SyncStoreCardLinksWriteRepository(

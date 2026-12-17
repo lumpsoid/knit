@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
+import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection_widget/domain/domain.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_controller.dart';
@@ -7,6 +10,8 @@ import 'package:knit/features/collection_widget/presentation/collection_widget_g
 import 'package:knit/features/collection_widget/presentation/collection_widget_picker_controller.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_scope.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/sync/sync.dart';
 
 import 'fakes.dart';
 
@@ -24,11 +29,18 @@ void main() {
     host = FakeHost()..placed = const [CollectionWidgetBinding(widgetId: 3)];
     read = FakeRead()..live = {'a': 'Coffee'};
     routeArgs = InMemoryCollectionRouteArgsStore();
+    final graph = AppGraph()..bindStore(SyncStore.inMemory());
     controller = CollectionWidgetController(
       source: source,
       host: host,
       readRepository: read,
-      headerChanges: ChangeNotifier(),
+      collections: CollectionsRepository(
+        graph: graph,
+        attachments: SyncStoreAttachmentWriteRepository(
+          graph: graph,
+          ids: const UuidIdGenerator(),
+        ),
+      ),
     );
     await controller.start();
     CollectionWidgetScope.setController(controller);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
@@ -22,8 +24,7 @@ import 'package:knit/features/collection/domain/link_launcher.dart';
 import 'package:knit/features/card_links/domain/card_links_failure.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection_details/domain/collection_details.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
@@ -49,7 +50,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     required AttachmentImageCache imageCache,
     required CardShareRepository shareRepository,
     required LinkLauncher linkLauncher,
-    required CollectionDetailsController collectionDetails,
+    required CollectionsRepository collections,
     required CardLinksController cardLinks,
     required EffectEmitter<CollectionUiEffect> effectEmitter,
     required TimelineChannelEmitter timelineChannel,
@@ -65,7 +66,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
        _images = imageCache,
        _share = shareRepository,
        _links = linkLauncher,
-       _details = collectionDetails,
+       _collections = collections,
        _cardLinks = cardLinks,
        _effectEmitter = effectEmitter,
        _timelineChannel = timelineChannel,
@@ -82,7 +83,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
   final AttachmentImageCache _images;
   final CardShareRepository _share;
   final LinkLauncher _links;
-  final CollectionDetailsController _details;
+  final CollectionsRepository _collections;
   final CardLinksController _cardLinks;
   final EffectEmitter<CollectionUiEffect> _effectEmitter;
   final TimelineChannelEmitter _timelineChannel;
@@ -103,15 +104,8 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
         final result = await _read.loadCollection(collectionId, window: window);
         result.onTap(
           (data) {
-            // The header is shared app-wide state: refresh it from this read.
-            _details.remember(
-              CollectionDetails(
-                collectionId: data.collectionId,
-                title: data.title,
-                description: data.description,
-                coverAttachmentId: data.coverAttachmentId,
-              ),
-            );
+            // A collection just made or imported may be new to the headers.
+            unawaited(_collections.refreshCollection(data.collectionId));
             dispatch(CollectionLoaded(data));
           },
           (failure) {
