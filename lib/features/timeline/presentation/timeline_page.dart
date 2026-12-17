@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_gate.dart';
 import 'package:knit/features/new_collection/new_collection.dart';
-import 'package:knit/features/profile/presentation/profile_page.dart';
+import 'package:knit/features/profile/profile_route.dart';
 import 'package:knit/features/search/presentation/search_page.dart';
 import 'package:knit/features/settings/presentation/settings_page.dart';
 import 'package:knit/features/share_capture/presentation/incoming_share_gate.dart';
@@ -28,9 +29,6 @@ import 'package:knit/sync/sync.dart';
 /// Archive row that opens them.
 class TimelinePage extends StatefulWidget {
   const TimelinePage({super.key});
-
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const TimelinePage());
 
   @override
   State<TimelinePage> createState() => _TimelinePageState();
@@ -186,8 +184,7 @@ class _TimelinePageState extends State<TimelinePage> {
                           IconButton(
                             tooltip: l10n.profileOpen,
                             icon: const Icon(Icons.account_circle_outlined),
-                            onPressed: () =>
-                                Navigator.of(context).push(ProfilePage.route()),
+                            onPressed: () => context.push(ProfileRoute.path),
                           ),
                           IconButton(
                             tooltip: l10n.settingsOpen,

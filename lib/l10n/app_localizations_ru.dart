@@ -1032,6 +1032,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось обновить никнейм. Попробуйте ещё раз.';
 
   @override
+  String get profileNicknameBlank => 'Никнейм не может быть пустым.';
+
+  @override
   String get profilePublicKeyLabel => 'Публичный ключ';
 
   @override

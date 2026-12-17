@@ -1778,6 +1778,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t update your nickname. Please try again.'**
   String get profileRenameFailed;
 
+  /// No description provided for @profileNicknameBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'A nickname can\'t be blank.'**
+  String get profileNicknameBlank;
+
   /// No description provided for @profilePublicKeyLabel.
   ///
   /// In en, this message translates to:

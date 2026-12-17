@@ -14,6 +14,7 @@ import 'package:knit/features/onboard/infra/sync_store_onboard_identity_read_rep
 import 'package:knit/features/onboard/infra/sync_store_onboard_repository.dart';
 import 'package:knit/features/onboard/presentation/onboard_module.dart';
 import 'package:knit/features/onboard/presentation/onboard_scope.dart';
+import 'package:knit/features/profile/profile_repository.dart';
 import 'package:knit/core/attachments/infra/sync_store_attachment_read_repository.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
@@ -125,7 +126,10 @@ void main() {
         timelineChannel: TimelineChannelNotifier(),
       ).controller,
     );
-    return Dependencies(graph: graph);
+    return Dependencies(
+      graph: graph,
+      profiles: ProfileRepository(graph: graph),
+    );
   }
 
   tearDown(() {
