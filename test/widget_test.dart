@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knit/app/app_config.dart';
-import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_module.dart';
@@ -14,14 +13,8 @@ import 'package:knit/features/onboard/infra/sync_store_onboard_identity_read_rep
 import 'package:knit/features/onboard/infra/sync_store_onboard_repository.dart';
 import 'package:knit/features/onboard/presentation/onboard_module.dart';
 import 'package:knit/features/onboard/presentation/onboard_scope.dart';
-import 'package:knit/features/profile/profile_repository.dart';
-import 'package:knit/core/attachments/infra/sync_store_attachment_read_repository.dart';
-import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
-import 'package:knit/features/collection_details/infra/sync_store_collection_details_write_repository.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
 import 'package:knit/features/settings/infra/shared_preferences_settings_repository.dart';
 import 'package:knit/features/settings/infra/sync_store_settings_identity_repository.dart';
 import 'package:knit/features/settings/infra/sync_store_settings_wipe_repository.dart';
@@ -42,7 +35,8 @@ import 'package:knit/main.dart';
 void main() {
   /// Wire the global Scopes against a fresh in-memory graph, mirroring main().
   Dependencies wire() {
-    final graph = AppGraph();
+    final dependencies = Dependencies.production();
+    final graph = dependencies.graph;
     AppLaunchScope.setController(
       AppLaunchModule(
         initialization: resolveInitializationRepository(AppConfig.dev, graph),
@@ -66,14 +60,7 @@ void main() {
       ).controller,
     );
     TimelineScope.setRouteArgsWriter(InMemoryCollectionRouteArgsStore());
-    final collectionDetails = CollectionDetailsController(
-      writeRepository: SyncStoreCollectionDetailsWriteRepository(graph: graph),
-      attachmentWriteRepository: SyncStoreAttachmentWriteRepository(
-        graph: graph,
-        ids: const UuidIdGenerator(),
-      ),
-    );
-    TimelineScope.setCollectionDetails(collectionDetails.state);
+    TimelineScope.setCollectionDetails(dependencies.collectionHeaders);
     TimelineScope.setFactory(
       () => TimelineModule(
         readRepository: SyncStoreTimelineRepository(graph: graph),
@@ -89,12 +76,8 @@ void main() {
         hubReadRepository: SyncStoreTimelineHubRepository(graph: graph),
         localArchiveReadRepository: InMemoryLocalArchiveRepository(),
         localArchiveWriteRepository: InMemoryLocalArchiveRepository(),
-        imageCache: AttachmentImageCache(
-          attachmentReadRepository: SyncStoreAttachmentReadRepository(
-            graph: graph,
-          ),
-        ),
-        collectionDetails: collectionDetails,
+        imageCache: dependencies.images,
+        collections: dependencies.collections,
         channelReader: TimelineChannelNotifier(),
       ).controller,
     );
@@ -126,10 +109,7 @@ void main() {
         timelineChannel: TimelineChannelNotifier(),
       ).controller,
     );
-    return Dependencies(
-      graph: graph,
-      profiles: ProfileRepository(graph: graph),
-    );
+    return dependencies;
   }
 
   tearDown(() {

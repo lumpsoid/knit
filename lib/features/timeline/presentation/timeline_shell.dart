@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/collection_details/domain/collection_details.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/collection_share/domain/local_archive_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_hub_read_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_order.dart';
@@ -35,7 +36,7 @@ class TimelineShell extends Shell<TimelineEffect, TimelineAction> {
     required LocalArchiveReadRepository localArchiveReadRepository,
     required LocalArchiveWriteRepository localArchiveWriteRepository,
     required AttachmentImageCache imageCache,
-    required CollectionDetailsController collectionDetails,
+    required CollectionsRepository collections,
     required EffectEmitter<TimelineUiEffect> effectEmitter,
     required Logger logger,
   }) : _read = readRepository,
@@ -49,7 +50,7 @@ class TimelineShell extends Shell<TimelineEffect, TimelineAction> {
        _localArchiveRead = localArchiveReadRepository,
        _localArchiveWrite = localArchiveWriteRepository,
        _images = imageCache,
-       _details = collectionDetails,
+       _collections = collections,
        _effectEmitter = effectEmitter,
        _log = logger;
 
@@ -64,7 +65,7 @@ class TimelineShell extends Shell<TimelineEffect, TimelineAction> {
   final LocalArchiveReadRepository _localArchiveRead;
   final LocalArchiveWriteRepository _localArchiveWrite;
   final AttachmentImageCache _images;
-  final CollectionDetailsController _details;
+  final CollectionsRepository _collections;
   final EffectEmitter<TimelineUiEffect> _effectEmitter;
   final Logger _log;
 
@@ -122,15 +123,9 @@ class TimelineShell extends Shell<TimelineEffect, TimelineAction> {
         };
         result.onTap(
           (collections) {
-            _details.rememberAll([
-              for (final c in collections)
-                CollectionDetails(
-                  collectionId: c.collectionId,
-                  title: c.title,
-                  description: c.description,
-                  coverAttachmentId: c.coverAttachmentId,
-                ),
-            ]);
+            // Collections may have been made, imported or restored since the
+            // headers were read.
+            unawaited(_collections.refresh());
             dispatch(
               CollectionsLoaded(
                 collections,

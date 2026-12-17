@@ -204,6 +204,8 @@ feature is named the reference yet, not even a migrated one, until the code
 is up to the principles. `profile` moved first (`lib/features/profile/`:
 flat files, `models/`, a concrete `ProfileRepository` over the `AppGraph`,
 controller tests over `SyncStore.inMemory()`); later migrations build on it.
+`collection_edit` followed, with the first shared module, `lib/shared/collections/`
+(`CollectionsRepository`, below).
 
 The scaffolding migrated features use: `lib/core/result.dart` (the plain
 sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
@@ -213,9 +215,12 @@ sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
 Launch, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
 page; unmigrated pages keep `Navigator.push` on top until their turn. Every
 root swap goes through `context.go`: a path pushed over a root that
-`Navigator.pushReplacement` swapped is lost and `/` is rebuilt
+`Navigator.pushReplacement` swapped is lost and `/` is rebuilt; a path
+pushed from a `Navigator` page lands above it and pops back to it
 (`test/app/router_mixed_navigation_test.dart`). Another feature reaches a
-migrated page through its `<Feature>Route.path` file only.
+migrated page through its `<Feature>Route.path` file only. An unmigrated page
+a migrated one opens gets a route too (the Media overview,
+`CollectionMediaRoute`), taking its id from the path.
 
 ## Conventions
 
@@ -631,12 +636,20 @@ migrated page through its `<Feature>Route.path` file only.
   first". The pure `ShareCapturePlanner` makes one card per item, appended
   after the tail: a bare http(s) URL becomes a link card, other text a text
   card, and a file an image, audio or file card by its mime.
-- `collection_details` is the first **shared controller** (lightweight, app-wide,
-  no page): `CollectionDetailsController` + `CollectionDetailsState` own every
-  collection's header (title, description, cover). The Timeline, Collection and
-  Collection Edit read it via their scopes; their shells `remember` what they
-  read from the projection and route every header write through it (cover
-  writes also GC the replaced attachment).
+- `lib/shared/collections/` is the first shared module: `CollectionsRepository`
+  (in `Dependencies`) caches every live collection's header (title,
+  description, cover) read from the store itself, streams it
+  (`watchAll`/`watch(id)`: cached first, then each change) and owns every
+  header write (`saveDetails`/`setCover`/`removeCover`; a cover change deletes
+  the replaced attachment). Collections are still created, imported and
+  deleted elsewhere, so the Timeline shell calls `refresh()` on each load and
+  the Collection shell `refreshCollection(id)`. The unmigrated Timeline and
+  Collection pages read headers through `CollectionHeadersMirror` (a
+  `Listenable` over `watchAll`, delete once both migrate). `collection_edit`
+  (`/collections/:id/edit`, opened from the Collection page) is two
+  controllers over it: `CollectionEditController` (details, guarded save and
+  cover pick/remove, returned outcomes) and `MediaSummaryController` (the
+  Media row, still over collection_media's read port).
 - Decoded attachment images go through one shared `AttachmentImageCache`
   (`lib/core/attachments/presentation/`): shells `show(owner, ids)` /
   `release(owner)`, pages read `AttachmentImageCacheState` via their scope.
@@ -732,8 +745,8 @@ migrated page through its `<Feature>Route.path` file only.
   `CollectionWidgetGate` handles it. The Timeline's gate opens the collection,
   or the `CollectionWidgetPickerPage` for a widget being set up; the Onboard
   gate refuses setup. While attached, the controller republishes tiles through
-  the pure `CollectionWidgetTilePlanner` on every `CollectionDetailsState`
-  change and whenever the app is hidden. A deleted collection's widget shows
+  the pure `CollectionWidgetTilePlanner` on every
+  `CollectionsRepository.watchAll` event and whenever the app is hidden. A deleted collection's widget shows
   "removed" and taps through to the picker.
   A live tile also has a ✎ quick-input button (`QuickInputRequest`): the gate
   opens the collection with `CollectionRouteArgs.quickInput`, so the composer

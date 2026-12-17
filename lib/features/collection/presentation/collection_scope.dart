@@ -5,12 +5,11 @@ import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/audio_playback/presentation/audio_playback_controller.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_state.dart';
+import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/features/collection_present/presentation/present_controller.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
 import 'package:knit/features/collection_share/presentation/imported_collection_controller.dart';
 import 'package:knit/features/collection_present/presentation/present_route_args.dart';
-import 'package:knit/features/collection_edit/presentation/collection_edit_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
@@ -31,8 +30,7 @@ abstract final class CollectionScope {
   static CollectionRouteArgsWriter? _collectionWriter;
   static ConnectionsRouteArgsWriter? _connectionsWriter;
   static CardEditRouteArgsWriter? _cardEditWriter;
-  static CollectionEditRouteArgsWriter? _collectionEditWriter;
-  static CollectionDetailsState? _collectionDetails;
+  static CollectionHeadersMirror? _collectionDetails;
   static AttachmentImageCacheState? _images;
   static CardLinksController? _cardLinks;
   static PresentController Function()? _presentFactory;
@@ -52,7 +50,7 @@ abstract final class CollectionScope {
   static void setRouteArgs(CollectionRouteArgs args) => _routeArgs = args;
   static void setCollectionRouteArgsWriter(CollectionRouteArgsWriter writer) =>
       _collectionWriter = writer;
-  static void setCollectionDetails(CollectionDetailsState details) =>
+  static void setCollectionDetails(CollectionHeadersMirror details) =>
       _collectionDetails = details;
   static void setImages(AttachmentImageCacheState images) => _images = images;
   static void setCardLinks(CardLinksController links) => _cardLinks = links;
@@ -78,9 +76,6 @@ abstract final class CollectionScope {
   ) => _connectionsWriter = writer;
   static void setCardEditRouteArgsWriter(CardEditRouteArgsWriter writer) =>
       _cardEditWriter = writer;
-  static void setCollectionEditRouteArgsWriter(
-    CollectionEditRouteArgsWriter writer,
-  ) => _collectionEditWriter = writer;
 
   /// Build a controller for one page instance. Not cached — the page owns the
   /// returned controller and calls `dispose()` on exit (fcis.md §4).
@@ -111,7 +106,7 @@ abstract final class CollectionScope {
 
   /// The shared collection headers (read-only here) — the title card's title,
   /// description and cover.
-  static CollectionDetailsState get collectionDetails {
+  static CollectionHeadersMirror get collectionDetails {
     final details = _collectionDetails;
     if (details == null) {
       throw StateError(
@@ -189,18 +184,6 @@ abstract final class CollectionScope {
       throw StateError(
         'CollectionScope.cardEditRouteArgsWriter is not initialized.\n'
         'Call CollectionScope.setCardEditRouteArgsWriter() during '
-        'composition.',
-      );
-    }
-    return writer;
-  }
-
-  static CollectionEditRouteArgsWriter get collectionEditRouteArgsWriter {
-    final writer = _collectionEditWriter;
-    if (writer == null) {
-      throw StateError(
-        'CollectionScope.collectionEditRouteArgsWriter is not initialized.\n'
-        'Call CollectionScope.setCollectionEditRouteArgsWriter() during '
         'composition.',
       );
     }

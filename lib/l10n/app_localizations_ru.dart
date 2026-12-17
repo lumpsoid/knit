@@ -735,6 +735,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionEditMediaEmpty => 'Пока нет медиа';
 
   @override
+  String get collectionEditLoadFailed => 'Не удалось загрузить эту коллекцию.';
+
+  @override
+  String get collectionEditGone => 'Эта коллекция удалена.';
+
+  @override
+  String get collectionEditSaveFailed =>
+      'Не удалось сохранить. Попробуйте ещё раз.';
+
+  @override
   String get collectionMediaTitle => 'Медиа';
 
   @override

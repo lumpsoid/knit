@@ -19,13 +19,11 @@ import 'package:knit/l10n/app_localizations.dart';
 /// media cards, one tab per kind (photos · audio · files · links), newest first
 /// under month headers. Tapping opens the item (photo → zoom gallery, audio →
 /// the shared player, file → share sheet, link → browser); a long-press opens
-/// the item's card in the Card Edit page. The target arrives via the route-args
-/// carrier (cross_feature.md §2).
+/// the item's card in the Card Edit page. Reached through `CollectionMediaRoute`.
 class CollectionMediaPage extends StatefulWidget {
-  const CollectionMediaPage({super.key});
+  const CollectionMediaPage({super.key, required this.collectionId});
 
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const CollectionMediaPage());
+  final String collectionId;
 
   @override
   State<CollectionMediaPage> createState() => _CollectionMediaPageState();
@@ -41,9 +39,7 @@ class _CollectionMediaPageState extends State<CollectionMediaPage> {
     super.initState();
     _controller
       ..onAttach(_onUiEffect)
-      ..dispatch(
-        ViewAttached(collectionId: CollectionMediaScope.routeArgs.collectionId),
-      );
+      ..dispatch(ViewAttached(collectionId: widget.collectionId));
   }
 
   @override
@@ -75,7 +71,7 @@ class _CollectionMediaPageState extends State<CollectionMediaPage> {
   Future<void> _openCard(MediaItem item) async {
     CollectionMediaScope.cardEditRouteArgsWriter.open(
       cardId: item.cardId,
-      collectionId: CollectionMediaScope.routeArgs.collectionId,
+      collectionId: widget.collectionId,
       initialText: item.text ?? '',
       initialKind: item.kind.cardKind,
       initialAttachmentId: item.attachmentId,

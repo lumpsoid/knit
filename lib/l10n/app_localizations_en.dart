@@ -724,6 +724,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionEditMediaEmpty => 'No media yet';
 
   @override
+  String get collectionEditLoadFailed => 'Couldn\'t load this collection.';
+
+  @override
+  String get collectionEditGone => 'This collection was deleted.';
+
+  @override
+  String get collectionEditSaveFailed => 'That didn\'t save. Please try again.';
+
+  @override
   String get collectionMediaTitle => 'Media';
 
   @override

@@ -44,11 +44,6 @@ import 'package:knit/features/audio_playback/presentation/audio_playback_control
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
-import 'package:knit/features/collection_details/infra/sync_store_collection_details_write_repository.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
-import 'package:knit/features/collection_edit/presentation/collection_edit_module.dart';
-import 'package:knit/features/collection_edit/presentation/collection_edit_route_args.dart';
-import 'package:knit/features/collection_edit/presentation/collection_edit_scope.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/collection_present/infra/shared_preferences_present_progress_repository.dart';
 import 'package:knit/features/collection_present/infra/shared_screen_awake.dart';
@@ -66,7 +61,6 @@ import 'package:knit/features/collection_share/infra/sync_store_collection_copy_
 import 'package:knit/features/collection_share/presentation/collection_share_scope.dart';
 import 'package:knit/features/collection_share/presentation/imported_collection_controller.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_module.dart';
-import 'package:knit/features/collection_media/presentation/collection_media_route_args.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_scope.dart';
 import 'package:knit/features/collection_widget/infra/infra.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_controller.dart';
@@ -283,18 +277,8 @@ void bootstrap(AppConfig config) {
   CollectionScope.setCardEditRouteArgsWriter(cardEditRouteArgs);
   CardEditScope.setRouteArgs(cardEditRouteArgs);
 
-  // A fourth carrier for the Collection Edit page (§4.2): the Collection page
-  // writes the collection to edit, the Collection Edit page reads it on entry.
-  final collectionEditRouteArgs = InMemoryCollectionEditRouteArgsStore();
-  CollectionScope.setCollectionEditRouteArgsWriter(collectionEditRouteArgs);
-  CollectionEditScope.setRouteArgs(collectionEditRouteArgs);
-
-  // A fifth carrier for the Collection Media overview (§4.2): the Collection
-  // Edit page writes the collection, the Media page reads it on entry. A
-  // long-press there opens the item's card through the Card Edit carrier.
-  final collectionMediaRouteArgs = InMemoryCollectionMediaRouteArgsStore();
-  CollectionEditScope.setMediaRouteArgsWriter(collectionMediaRouteArgs);
-  CollectionMediaScope.setRouteArgs(collectionMediaRouteArgs);
+  // The Collection Media overview (§4.2): a long-press there opens the item's
+  // card through the Card Edit carrier.
   CollectionMediaScope.setCardEditRouteArgsWriter(cardEditRouteArgs);
 
   // Id minting behind the IdGenerator port (spec §6.1).
@@ -302,29 +286,19 @@ void bootstrap(AppConfig config) {
 
   // The shared decoded-image cache: one bounded copy of each attachment image
   // for every page that renders one (covers, card thumbnails, media grid).
-  final imageCache = AttachmentImageCache(
-    attachmentReadRepository: SyncStoreAttachmentReadRepository(graph: graph),
-  );
+  final imageCache = dependencies.images;
   TimelineScope.setImages(imageCache.state);
   CollectionScope.setImages(imageCache.state);
-  CollectionEditScope.setImages(imageCache.state);
   CollectionMediaScope.setImages(imageCache.state);
   CardEditScope.setImages(imageCache.state);
   ConnectionsScope.setImages(imageCache.state);
 
-  // The shared collection headers (title, description, cover — §3.1): one
-  // app-wide controller the Timeline, the Collection screen and the Collection
-  // Edit page all read, and every header edit goes through.
-  final collectionDetails = CollectionDetailsController(
-    writeRepository: SyncStoreCollectionDetailsWriteRepository(graph: graph),
-    attachmentWriteRepository: SyncStoreAttachmentWriteRepository(
-      graph: graph,
-      ids: ids,
-    ),
-  );
-  TimelineScope.setCollectionDetails(collectionDetails.state);
-  CollectionScope.setCollectionDetails(collectionDetails.state);
-  CollectionEditScope.setCollectionDetails(collectionDetails.state);
+  // The shared collection headers (title, description, cover — §3.1): the
+  // Timeline and the Collection screen read them through the mirror until
+  // they migrate; every header edit goes through the repository.
+  final collections = dependencies.collections;
+  TimelineScope.setCollectionDetails(dependencies.collectionHeaders);
+  CollectionScope.setCollectionDetails(dependencies.collectionHeaders);
 
   // The pickers' "Recent" rows (§4.2/§4.4): the collections last moved into
   // and linked to — device-local view state like pins, never synced.
@@ -379,7 +353,7 @@ void bootstrap(AppConfig config) {
       localArchiveReadRepository: localArchive,
       localArchiveWriteRepository: localArchive,
       imageCache: imageCache,
-      collectionDetails: collectionDetails,
+      collections: collections,
       channelReader: timelineChannel,
     ).controller,
   );
@@ -412,7 +386,7 @@ void bootstrap(AppConfig config) {
       ),
       shareRepository: const SharePlusCardShareRepository(),
       linkLauncher: const UrlLauncherLinkLauncher(),
-      collectionDetails: collectionDetails,
+      collections: collections,
       cardLinks: cardLinks,
       timelineChannel: timelineChannel,
     ),
@@ -518,18 +492,6 @@ void bootstrap(AppConfig config) {
       filePicker: const FilePickerAdapter(),
     ).controller,
   );
-  CollectionEditScope.setFactory(
-    () => CollectionEditModule(
-      collectionDetails: collectionDetails,
-      imageCache: imageCache,
-      attachmentWriteRepository: SyncStoreAttachmentWriteRepository(
-        graph: graph,
-        ids: ids,
-      ),
-      imagePicker: ImagePickerAdapter(),
-      mediaReadRepository: SyncStoreCollectionMediaReadRepository(graph: graph),
-    ).controller,
-  );
   CollectionMediaScope.setFactory(
     () => CollectionMediaModule(
       readRepository: SyncStoreCollectionMediaReadRepository(graph: graph),
@@ -589,7 +551,7 @@ void bootstrap(AppConfig config) {
       source: widgetHost,
       host: widgetHost,
       readRepository: widgetRead,
-      headerChanges: collectionDetails.state,
+      collections: collections,
     )..start();
     CollectionWidgetScope.setController(collectionWidgets);
     CollectionWidgetScope.setCollectionRouteArgsWriter(routeArgs);

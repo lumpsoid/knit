@@ -1,6 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_page.dart';
+import 'package:knit/features/collection_edit/collection_edit_page.dart';
+import 'package:knit/features/collection_edit/collection_edit_route.dart';
+import 'package:knit/features/collection_media/presentation/collection_media_page.dart';
+import 'package:knit/features/collection_media/presentation/collection_media_route.dart';
 import 'package:knit/features/onboard/presentation/onboard_page.dart';
 import 'package:knit/features/onboard/presentation/onboard_route.dart';
 import 'package:knit/features/profile/profile_page.dart';
@@ -14,7 +18,8 @@ import 'package:knit/features/timeline/presentation/timeline_route.dart';
 ///
 /// Every root swap (launch → Onboard or Timeline, Onboard → Timeline, an
 /// identity reset → Onboard) goes through `context.go`: a path pushed over a
-/// root that `Navigator.pushReplacement` swapped is lost, and `/` rebuilt
+/// root that `Navigator.pushReplacement` swapped is lost, and `/` rebuilt. A
+/// path pushed from a `Navigator` page lands above it and pops back to it
 /// (`test/app/router_mixed_navigation_test.dart`).
 GoRouter buildRouter(Dependencies dependencies) => GoRouter(
   routes: [
@@ -30,6 +35,22 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
     GoRoute(
       path: ProfileRoute.path,
       builder: (context, state) => ProfilePage(profiles: dependencies.profiles),
+    ),
+    GoRoute(
+      path: CollectionEditRoute.pattern,
+      builder: (context, state) => CollectionEditPage(
+        collectionId: state.pathParameters['id'] ?? '',
+        collections: dependencies.collections,
+        attachments: dependencies.attachments,
+        picker: dependencies.imagePicker,
+        images: dependencies.images,
+        media: dependencies.collectionMedia,
+      ),
+    ),
+    GoRoute(
+      path: CollectionMediaRoute.pattern,
+      builder: (context, state) =>
+          CollectionMediaPage(collectionId: state.pathParameters['id'] ?? ''),
     ),
   ],
 );

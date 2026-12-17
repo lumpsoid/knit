@@ -27,8 +27,7 @@ import 'package:knit/features/card_links/domain/card_links_write_repository.dart
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection_details/infra/sync_store_collection_details_write_repository.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/sync/sync.dart';
@@ -137,11 +136,9 @@ void main() {
       ),
       shareRepository: _UnusedShare(),
       linkLauncher: _UnusedLinkLauncher(),
-      collectionDetails: CollectionDetailsController(
-        writeRepository: SyncStoreCollectionDetailsWriteRepository(
-          graph: graph,
-        ),
-        attachmentWriteRepository: attachmentWrite,
+      collections: CollectionsRepository(
+        graph: graph,
+        attachments: attachmentWrite,
       ),
       cardLinks: CardLinksController(
         readRepository: SyncStoreLinkTargetsReadRepository(graph: graph),

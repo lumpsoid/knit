@@ -276,6 +276,9 @@
   "collectionEditRemoveCover": "Удалить обложку",
   "collectionEditMedia": "Медиа",
   "collectionEditMediaEmpty": "Пока нет медиа",
+  "collectionEditLoadFailed": "Не удалось загрузить эту коллекцию.",
+  "collectionEditGone": "Эта коллекция удалена.",
+  "collectionEditSaveFailed": "Не удалось сохранить. Попробуйте ещё раз.",
 
   "collectionMediaTitle": "Медиа",
   "collectionMediaTabPhotos": "Фото",

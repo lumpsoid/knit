@@ -3,7 +3,7 @@ import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/fcis_flutter/fcis_flutter.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_controller.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/collection_share/domain/local_archive_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_hub_read_repository.dart';
@@ -36,7 +36,7 @@ class TimelineModule {
     required LocalArchiveReadRepository localArchiveReadRepository,
     required LocalArchiveWriteRepository localArchiveWriteRepository,
     required AttachmentImageCache imageCache,
-    required CollectionDetailsController collectionDetails,
+    required CollectionsRepository collections,
     required TimelineChannelReader channelReader,
     Logger? logger,
   }) {
@@ -56,7 +56,7 @@ class TimelineModule {
       localArchiveReadRepository: localArchiveReadRepository,
       localArchiveWriteRepository: localArchiveWriteRepository,
       imageCache: imageCache,
-      collectionDetails: collectionDetails,
+      collections: collections,
       effectEmitter: effectEmitter,
       logger: logger ?? Logger('knit.timeline'),
     );

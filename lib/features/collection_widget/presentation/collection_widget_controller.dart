@@ -9,6 +9,8 @@ import 'package:knit/features/collection_widget/domain/collection_widget_request
 import 'package:knit/features/collection_widget/domain/collection_widget_request_source.dart';
 import 'package:knit/features/collection_widget/domain/collection_widget_tile_planner.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_state.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/shared/collections/models/collection_details.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 
@@ -17,7 +19,7 @@ import 'package:result_dart/result_dart.dart';
 /// Collects widget taps into [state], where the [CollectionWidgetGate] of the
 /// current page picks them up with [take]. Once [attach]ed (the graph is up
 /// and an identity exists) it keeps every placed widget's tile current: it
-/// re-publishes whenever [headerChanges] fires (a rename) and whenever the
+/// re-publishes whenever a collection header changes (a rename) and whenever the
 /// gate calls [refreshTiles] (the app leaves the foreground — which catches
 /// deletes, restores and wipes too).
 class CollectionWidgetController {
@@ -25,26 +27,27 @@ class CollectionWidgetController {
     required CollectionWidgetRequestSource source,
     required CollectionWidgetHost host,
     required CollectionWidgetReadRepository readRepository,
-    required Listenable headerChanges,
+    required CollectionsRepository collections,
     CollectionWidgetTilePlanner planner = const CollectionWidgetTilePlanner(),
     Logger? logger,
   }) : _source = source,
        _host = host,
        _read = readRepository,
-       _headerChanges = headerChanges,
+       _collections = collections,
        _planner = planner,
        _log = logger ?? Logger('knit.collection_widget');
 
   final CollectionWidgetRequestSource _source;
   final CollectionWidgetHost _host;
   final CollectionWidgetReadRepository _read;
-  final Listenable _headerChanges;
+  final CollectionsRepository _collections;
   final CollectionWidgetTilePlanner _planner;
   final Logger _log;
 
   final CollectionWidgetState state = CollectionWidgetState();
 
   StreamSubscription<CollectionWidgetRequest>? _subscription;
+  StreamSubscription<Map<String, CollectionDetails>>? _headers;
   bool _attached = false;
 
   /// The tiles last handed to the host — an unchanged plan isn't re-sent.
@@ -74,17 +77,19 @@ class CollectionWidgetController {
   void attach() {
     if (_attached) return;
     _attached = true;
-    _headerChanges.addListener(_onHeaderChange);
-    unawaited(refreshTiles());
+    // The first event is the current set: it publishes the tiles once now.
+    _headers = _collections.watchAll().listen(
+      (_) => unawaited(refreshTiles()),
+      onError: (Object _) => unawaited(refreshTiles()),
+    );
   }
 
   void detach() {
     if (!_attached) return;
     _attached = false;
-    _headerChanges.removeListener(_onHeaderChange);
+    unawaited(_headers?.cancel());
+    _headers = null;
   }
-
-  void _onHeaderChange() => unawaited(refreshTiles());
 
   /// Re-read every bound collection and redraw the widgets whose tile changed.
   /// Calls made while one runs fold into a single follow-up run.

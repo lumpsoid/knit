@@ -1,6 +1,6 @@
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/features/collection_details/presentation/collection_details_state.dart';
+import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
 import 'package:knit/features/timeline/presentation/timeline_controller.dart';
 
@@ -14,7 +14,7 @@ abstract class TimelineScope {
   static TimelineController Function()? _factory;
   static CollectionRouteArgsWriter? _routeArgsWriter;
   static SearchController Function()? _searchFactory;
-  static CollectionDetailsState? _collectionDetails;
+  static CollectionHeadersMirror? _collectionDetails;
   static AttachmentImageCacheState? _images;
 
   static void setController(TimelineController c) => _controller = c;
@@ -24,7 +24,7 @@ abstract class TimelineScope {
       _routeArgsWriter = writer;
   static void setSearchFactory(SearchController Function() factory) =>
       _searchFactory = factory;
-  static void setCollectionDetails(CollectionDetailsState details) =>
+  static void setCollectionDetails(CollectionHeadersMirror details) =>
       _collectionDetails = details;
   static void setImages(AttachmentImageCacheState images) => _images = images;
   static void reset() => _controller = null;
@@ -42,7 +42,7 @@ abstract class TimelineScope {
   }
 
   /// The shared collection headers (read-only here): a row's title and cover.
-  static CollectionDetailsState get collectionDetails {
+  static CollectionHeadersMirror get collectionDetails {
     final details = _collectionDetails;
     if (details == null) {
       throw StateError(
