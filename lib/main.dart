@@ -4,13 +4,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
-import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
+import 'package:knit/app/dependencies.dart';
+import 'package:knit/app/router.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
@@ -20,7 +22,6 @@ import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_module.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_page.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_scope.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_links_read_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_write_repository.dart';
@@ -149,7 +150,8 @@ void bootstrap(AppConfig config) {
   // composition.md §2 — [config] is the immutable graph selector handed in by
   // the flavor entry point: dev runs the in-memory graph (any platform, no
   // SQLite), staging/prod the persistent sqflite graph (one DB file per device).
-  final graph = AppGraph();
+  final dependencies = Dependencies.production();
+  final graph = dependencies.graph;
 
   // App Launch hosts the only eagerly-built controller: it drives init, then
   // resolves where to go (composition.md §3).
@@ -613,14 +615,17 @@ void bootstrap(AppConfig config) {
     );
   }
 
-  runApp(KnitApp(config: config));
+  runApp(KnitApp(config: config, dependencies: dependencies));
 }
 
 class KnitApp extends StatefulWidget {
-  const KnitApp({super.key, required this.config});
+  const KnitApp({super.key, required this.config, required this.dependencies});
 
   /// The active build flavor's config — drives the non-prod flavor banner.
   final AppConfig config;
+
+  /// The app-scope shared modules the router hands to migrated pages.
+  final Dependencies dependencies;
 
   @override
   State<KnitApp> createState() => _KnitAppState();
@@ -629,13 +634,24 @@ class KnitApp extends StatefulWidget {
 class _KnitAppState extends State<KnitApp> {
   static const _seedColor = Color(0xFF5B6CFF);
 
+  /// Built once: rebuilding it on a theme or locale change would reset the
+  /// navigation stack.
+  late final GoRouter _router;
+
   @override
   void initState() {
     super.initState();
+    _router = buildRouter(widget.dependencies);
     // Load the persisted theme/language on launch; the ValueListenableBuilder
     // below then rebuilds MaterialApp once they land (the first frame uses the
     // system defaults, which is also the likely persisted value).
     SettingsScope.controller.dispatch(const ViewAttached());
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
   }
 
   @override
@@ -644,7 +660,8 @@ class _KnitAppState extends State<KnitApp> {
       valueListenable: SettingsScope.controller.stateHolder,
       builder: (context, state, _) {
         final prefs = state.preferences;
-        return MaterialApp(
+        return MaterialApp.router(
+          routerConfig: _router,
           onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -667,7 +684,6 @@ class _KnitAppState extends State<KnitApp> {
             useMaterial3: true,
           ),
           builder: _flavorBanner,
-          home: const AppLaunchPage(),
         );
       },
     );

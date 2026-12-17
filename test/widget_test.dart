@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
+import 'package:knit/app/dependencies.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_module.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_scope.dart';
 import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
@@ -39,7 +40,7 @@ import 'package:knit/main.dart';
 
 void main() {
   /// Wire the global Scopes against a fresh in-memory graph, mirroring main().
-  void wire() {
+  Dependencies wire() {
     final graph = AppGraph();
     AppLaunchScope.setController(
       AppLaunchModule(
@@ -124,6 +125,7 @@ void main() {
         timelineChannel: TimelineChannelNotifier(),
       ).controller,
     );
+    return Dependencies(graph: graph);
   }
 
   tearDown(() {
@@ -137,8 +139,10 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(const <String, Object>{});
-    wire();
-    await tester.pumpWidget(const KnitApp(config: AppConfig.dev));
+    final dependencies = wire();
+    await tester.pumpWidget(
+      KnitApp(config: AppConfig.dev, dependencies: dependencies),
+    );
 
     // The splash shows first.
     expect(find.text('Knit'), findsOneWidget);
