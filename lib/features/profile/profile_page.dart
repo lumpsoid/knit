@@ -1,105 +1,116 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/features/profile/models/nickname.dart';
+import 'package:knit/features/profile/models/profile.dart';
+import 'package:knit/features/profile/profile_controller.dart';
+import 'package:knit/features/profile/profile_message.dart';
+import 'package:knit/features/profile/profile_message_text.dart';
+import 'package:knit/features/profile/profile_outcomes.dart';
+import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/features/profile/profile_state.dart';
 import 'package:knit/l10n/app_localizations.dart';
-import 'package:knit/features/profile/domain/profile_view.dart';
-import 'package:knit/features/profile/presentation/profile_action.dart';
-import 'package:knit/features/profile/presentation/profile_controller.dart';
-import 'package:knit/features/profile/presentation/profile_scope.dart';
-import 'package:knit/features/profile/presentation/profile_state.dart';
-import 'package:knit/features/profile/presentation/profile_ui_effect.dart';
 
 /// The Profile / identity screen (spec §5/§7.4.7): the device's handle, an
-/// editable nickname ("you can change it anytime"), and the full public key —
-/// the real identity — with copy. Reached from the Timeline app bar.
-class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+/// editable nickname ("you can change it anytime"), and the full public key,
+/// the real identity, with copy. Reached from the Timeline app bar.
+final class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key, required this.profiles});
 
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const ProfilePage());
+  final ProfileRepository profiles;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage> {
-  ProfileController get _controller => ProfileScope.controller;
+final class _ProfilePageState extends State<ProfilePage> {
+  late final ProfileController _profile;
 
   @override
   void initState() {
     super.initState();
-    _controller
-      ..onAttach(_onUiEffect)
-      ..dispatch(const ViewAttached());
+    _profile = ProfileController(profiles: widget.profiles);
+    unawaited(_profile.load());
   }
 
   @override
   void dispose() {
-    _controller
-      ..dispatch(const DeactivateFeature())
-      ..onDetach();
+    _profile.dispose();
     super.dispose();
   }
 
-  void _onUiEffect(ProfileUiEffect effect) {
-    if (!mounted) return;
-    switch (effect) {
-      case ProfileShowMessageUiEffect(:final message):
-        final l10n = AppLocalizations.of(context);
-        final text = switch (message) {
-          ProfileMessage.renameFailed => l10n.profileRenameFailed,
-        };
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(text)));
-    }
-  }
-
-  Future<void> _editNickname(ProfileView profile) async {
-    final nickname = await showDialog<String>(
+  Future<void> _editNickname(Profile profile) async {
+    final typed = await showDialog<String>(
       context: context,
       builder: (_) => _RenameDialog(initial: profile.nickname),
     );
-    if (nickname == null || nickname.trim().isEmpty || !mounted) return;
-    if (nickname.trim() == profile.nickname) return;
-    _controller.dispatch(RenameRequested(nickname.trim()));
+    if (typed == null || !mounted) return;
+    final outcome = await _profile.rename(typed);
+    if (!mounted) return;
+    switch (outcome) {
+      case Renamed() || RenameUnchanged() || RenameRefused():
+        break;
+      case RenameInvalid(:final message) || RenameFailed(:final message):
+        _show(message);
+    }
   }
+
+  void _show(ProfileMessage message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message.text(context))));
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileTitle)),
-      body: ValueListenableBuilder<ProfileState>(
-        valueListenable: _controller.stateHolder,
-        builder: (context, state, _) {
-          final profile = state.profile;
-          switch (state.phase) {
-            case ProfilePhase.loading:
-              if (profile == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return _body(state, profile);
-            case ProfilePhase.failed:
-              return _ErrorView(
-                message: l10n.profileLoadError,
-                onRetry: () => _controller.dispatch(const RefreshRequested()),
-              );
-            case ProfilePhase.ready:
-              if (profile == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return _body(state, profile);
-          }
+      body: ListenableBuilder(
+        listenable: _profile,
+        builder: (context, _) => switch (_profile.state) {
+          ProfileLoading() => const Center(child: CircularProgressIndicator()),
+          ProfileFailed(:final message) => _ErrorView(
+            message: message.text(context),
+            onRetry: _profile.load,
+          ),
+          ProfileLoaded(:final profile, :final renaming) => _ProfileBody(
+            profile: profile,
+            renaming: renaming,
+            onRefresh: _profile.load,
+            onEditNickname: () => _editNickname(profile),
+          ),
         },
       ),
     );
   }
+}
 
-  Widget _body(ProfileState state, ProfileView profile) {
+final class _ProfileBody extends StatelessWidget {
+  const _ProfileBody({
+    required this.profile,
+    required this.renaming,
+    required this.onRefresh,
+    required this.onEditNickname,
+  });
+
+  final Profile profile;
+  final bool renaming;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onEditNickname;
+
+  /// Deterministic avatar hue from the fingerprint (§5): same key, same color.
+  Color get _avatarColor {
+    final v = int.tryParse(profile.fingerprint, radix: 16) ?? 0;
+    return HSLColor.fromAHSL(1, (v % 360).toDouble(), 0.55, 0.5).toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     return RefreshIndicator(
-      onRefresh: () async => _controller.dispatch(const RefreshRequested()),
+      onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
@@ -109,7 +120,7 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 CircleAvatar(
                   radius: 44,
-                  backgroundColor: _avatarColor(profile.fingerprint),
+                  backgroundColor: _avatarColor,
                   child: Text(
                     profile.nickname.isEmpty
                         ? '?'
@@ -144,7 +155,7 @@ class _ProfilePageState extends State<ProfilePage> {
               profile.nickname.isEmpty ? l10n.labelUntitled : profile.nickname,
               style: theme.textTheme.bodyLarge,
             ),
-            trailing: state.isSaving
+            trailing: renaming
                 ? const SizedBox(
                     width: 20,
                     height: 20,
@@ -153,7 +164,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 : IconButton(
                     tooltip: l10n.profileEditNickname,
                     icon: const Icon(Icons.edit_outlined),
-                    onPressed: () => _editNickname(profile),
+                    onPressed: onEditNickname,
                   ),
           ),
           const Divider(height: 32),
@@ -179,18 +190,13 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
-
-  /// Deterministic avatar hue from the fingerprint (§5) — same key, same color.
-  Color _avatarColor(String fingerprint) {
-    final v = int.tryParse(fingerprint, radix: 16) ?? 0;
-    return HSLColor.fromAHSL(1, (v % 360).toDouble(), 0.55, 0.5).toColor();
-  }
 }
 
-/// The "edit nickname" prompt. Owns its [TextEditingController] so it's disposed
-/// only when the dialog route is removed (disposing on `showDialog` return races
-/// the exit animation, which still rebuilds the `TextField`).
-class _RenameDialog extends StatefulWidget {
+/// The "edit nickname" prompt; pops the typed text. Save is off while the
+/// text is not a [Nickname]. Owns its [TextEditingController] so it's disposed
+/// only when the dialog route is removed (disposing on `showDialog` return
+/// races the exit animation, which still rebuilds the `TextField`).
+final class _RenameDialog extends StatefulWidget {
   const _RenameDialog({required this.initial});
   final String initial;
 
@@ -198,10 +204,16 @@ class _RenameDialog extends StatefulWidget {
   State<_RenameDialog> createState() => _RenameDialogState();
 }
 
-class _RenameDialogState extends State<_RenameDialog> {
+final class _RenameDialogState extends State<_RenameDialog> {
   late final TextEditingController _field = TextEditingController(
     text: widget.initial,
   );
+
+  bool get _isNickname => Nickname.parse(_field.text) is Ok;
+
+  void _save() {
+    if (_isNickname) Navigator.of(context).pop(_field.text);
+  }
 
   @override
   void dispose() {
@@ -218,23 +230,26 @@ class _RenameDialogState extends State<_RenameDialog> {
         controller: _field,
         autofocus: true,
         decoration: InputDecoration(hintText: l10n.profileRenameHint),
-        onSubmitted: (v) => Navigator.of(context).pop(v),
+        onSubmitted: (_) => _save(),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.actionCancel),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_field.text),
-          child: Text(l10n.actionSave),
+        ListenableBuilder(
+          listenable: _field,
+          builder: (context, _) => FilledButton(
+            onPressed: _isNickname ? _save : null,
+            child: Text(l10n.actionSave),
+          ),
         ),
       ],
     );
   }
 }
 
-class _PubkeyBox extends StatelessWidget {
+final class _PubkeyBox extends StatelessWidget {
   const _PubkeyBox({required this.publicKeyHex});
   final String publicKeyHex;
 
@@ -265,7 +280,7 @@ class _PubkeyBox extends StatelessWidget {
             tooltip: l10n.profileCopyKey,
             icon: const Icon(Icons.copy, size: 18),
             onPressed: () {
-              Clipboard.setData(ClipboardData(text: publicKeyHex));
+              unawaited(Clipboard.setData(ClipboardData(text: publicKeyHex)));
               ScaffoldMessenger.of(
                 context,
               ).showSnackBar(SnackBar(content: Text(l10n.profileKeyCopied)));
@@ -277,7 +292,7 @@ class _PubkeyBox extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
+final class _ErrorView extends StatelessWidget {
   const _ErrorView({required this.message, required this.onRetry});
   final String message;
   final VoidCallback onRetry;

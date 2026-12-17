@@ -448,6 +448,7 @@
   "profileRenameTitle": "Edit nickname",
   "profileRenameHint": "e.g. mira",
   "profileRenameFailed": "Couldn't update your nickname. Please try again.",
+  "profileNicknameBlank": "A nickname can't be blank.",
   "profilePublicKeyLabel": "Public key",
   "profileCopyKey": "Copy public key",
   "profileKeyCopied": "Public key copied",

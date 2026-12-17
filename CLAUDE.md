@@ -201,16 +201,21 @@ described in `docs/architecture/*.md`), and the rest use an earlier lightweight
 controller + `ChangeNotifier` pattern. Neither is a model for new code. The
 git-task track `vc-arch` (meta `61e7c0`) migrates them feature by feature. No
 feature is named the reference yet, not even a migrated one, until the code
-is up to the principles. `profile` moves first and later migrations build on
-it.
+is up to the principles. `profile` moved first (`lib/features/profile/`:
+flat files, `models/`, a concrete `ProfileRepository` over the `AppGraph`,
+controller tests over `SyncStore.inMemory()`); later migrations build on it.
 
 The scaffolding migrated features use: `lib/core/result.dart` (the plain
 sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
 `lib/app/dependencies.dart` (`Dependencies`, built once in `main.dart`),
 `lib/app/router.dart` (go_router, behind `MaterialApp.router`) and
 `test/fakes/`. go_router is adopted gradually: the router maps `/` to App
-Launch and each migrated page; unmigrated pages keep `Navigator.push`, which
-works on top of it, until their turn.
+Launch, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
+page; unmigrated pages keep `Navigator.push` on top until their turn. Every
+root swap goes through `context.go`: a path pushed over a root that
+`Navigator.pushReplacement` swapped is lost and `/` is rebuilt
+(`test/app/router_mixed_navigation_test.dart`). Another feature reaches a
+migrated page through its `<Feature>Route.path` file only.
 
 ## Conventions
 
@@ -293,7 +298,7 @@ works on top of it, until their turn.
   prod/dev, §2). `app_graph.dart` — the `AppGraph` cell the init seam populates.
   `composition.dart` — pure `resolve*` functions of `AppConfig`.
   `dependencies.dart` — `Dependencies`, the app-scope modules migrated
-  features get (today the `AppGraph`). `router.dart` — `buildRouter`, the
+  features get (the `AppGraph`, `ProfileRepository`). `router.dart` — `buildRouter`, the
   go_router config; `KnitApp` builds it once.
   `schema/knit_migrations.dart` — the `package:sql_migrator` v1 baseline for the
   prod sqflite graph.

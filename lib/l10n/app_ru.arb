@@ -386,6 +386,7 @@
   "profileRenameTitle": "Изменить никнейм",
   "profileRenameHint": "напр. mira",
   "profileRenameFailed": "Не удалось обновить никнейм. Попробуйте ещё раз.",
+  "profileNicknameBlank": "Никнейм не может быть пустым.",
   "profilePublicKeyLabel": "Публичный ключ",
   "profileCopyKey": "Скопировать публичный ключ",
   "profileKeyCopied": "Публичный ключ скопирован",

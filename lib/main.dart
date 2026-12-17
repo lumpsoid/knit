@@ -81,13 +81,9 @@ import 'package:knit/features/onboard/infra/sync_store_onboard_identity_read_rep
 import 'package:knit/features/onboard/infra/sync_store_onboard_repository.dart';
 import 'package:knit/features/onboard/presentation/onboard_module.dart';
 import 'package:knit/features/onboard/presentation/onboard_scope.dart';
-import 'package:knit/features/profile/infra/sync_store_profile_read_repository.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/infra/sync_store_search_read_repository.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
-import 'package:knit/features/profile/infra/sync_store_profile_write_repository.dart';
-import 'package:knit/features/profile/presentation/profile_module.dart';
-import 'package:knit/features/profile/presentation/profile_scope.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 import 'package:knit/features/share_capture/infra/infra.dart';
 import 'package:knit/features/share_capture/presentation/incoming_share_controller.dart';
@@ -209,15 +205,6 @@ void bootstrap(AppConfig config) {
   SyncStatusScope.setFactory(
     () => SyncStatusModule(
       readRepository: SyncStoreSyncStatusReadRepository(graph: graph),
-    ).controller,
-  );
-
-  // The Profile screen (§5/§7.4.7): reads the device identity and edits the
-  // nickname through a signed `profile` edit. Reached from the Timeline app bar.
-  ProfileScope.setFactory(
-    () => ProfileModule(
-      readRepository: SyncStoreProfileReadRepository(graph: graph),
-      writeRepository: SyncStoreProfileWriteRepository(graph: graph),
     ).controller,
   );
 

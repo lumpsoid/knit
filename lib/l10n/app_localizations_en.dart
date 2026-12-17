@@ -1010,6 +1010,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t update your nickname. Please try again.';
 
   @override
+  String get profileNicknameBlank => 'A nickname can\'t be blank.';
+
+  @override
   String get profilePublicKeyLabel => 'Public key';
 
   @override

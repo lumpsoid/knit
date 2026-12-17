@@ -3,6 +3,8 @@ import 'package:knit/app/dependencies.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_page.dart';
 import 'package:knit/features/onboard/presentation/onboard_page.dart';
 import 'package:knit/features/onboard/presentation/onboard_route.dart';
+import 'package:knit/features/profile/profile_page.dart';
+import 'package:knit/features/profile/profile_route.dart';
 import 'package:knit/features/timeline/presentation/timeline_page.dart';
 import 'package:knit/features/timeline/presentation/timeline_route.dart';
 
@@ -24,6 +26,10 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
     GoRoute(
       path: TimelineRoute.path,
       builder: (context, state) => const TimelinePage(),
+    ),
+    GoRoute(
+      path: ProfileRoute.path,
+      builder: (context, state) => ProfilePage(profiles: dependencies.profiles),
     ),
   ],
 );
