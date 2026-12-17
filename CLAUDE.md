@@ -6,12 +6,6 @@ The source of truth is a local SQLite DB per device; a Go relay (out of scope
 here) is an optional dumb router for sync/sharing. Full product + protocol spec:
 **`docs/app_spec.md`** — it is the single source of truth; cite its `§` sections.
 
-## Repo overrides
-
-- Current status and the next step live in `TASK.md` at the repo root
-  (local, gitignored); this replaces the kit rule "Tasks live in `git task`
-  ... Never put a plan, task list or handoff in the repo" for that status file.
-
 <!-- agent-kit:rules begin. Written by /repo-rules from agent-kit/conventions/agent-rules.md; edit it there, not here. Put repo-specific exceptions under "## Repo overrides" outside this block. -->
 ## Agent rules
 
@@ -165,8 +159,7 @@ the storages, the §7.1 canonical serializer + Ed25519 signing,
 `SyncStore.create/edit/delete/reorder`, verify-on-apply, and the broken-link /
 links-out / home-timeline derivations.
 
-The **application is built** on the FCIS contract below (new features use the
-lighter controller + `ChangeNotifier` pattern instead) — seven features wired
+The **application is built** (on legacy patterns, see Architecture below) — seven features wired
 through abstractions (252 tests total): **App Launch** (init seam + destination
 resolver), the **Onboard** identity ceremony (welcome → nickname → explain +
 Generate → generating → reveal `nickname#fingerprint`, writing the signed
@@ -194,118 +187,26 @@ push-on-change refresh for the sync indicator is also deferred to the relay
 (cross_feature §1 `ExternalSignalListener`). The app runs on the **in-memory
 graph by default**; flip
 `main.dart` to `AppConfig.prod` for the persistent sqflite graph (the §9.1
-gate-5 persistence check needs it). Current status + next step: **`TASK.md`** (local, untracked).
+gate-5 persistence check needs it). Current work and next steps live in `git task`.
 
-## Presentation architecture (UI layer)
+## Architecture
 
-**Reference feature: none yet.** No feature follows `ARCH-VIEW-CONTROLLER.md`
-so far. The code below still uses the FCIS contract and the older lightweight
-controller pattern. The git-task track `vc-arch` (meta `61e7c0`) audits it,
-then refactors it. Its first refactor becomes the reference feature, named here
-when it lands.
+New UI code follows the architecture the rules block imports
+(`CODE-PRINCIPLES.md`, `ARCH-VIEW-CONTROLLER.md` + its Flutter binding).
 
-### New features: lightweight controller pattern (preferred)
-
-New features keep the FCIS *ideas* (pure decisions in the domain, side effects
-at the edge, narrow `Result`-returning ports) but **drop the FCIS boilerplate**
-(no action / effect / ui_effect / updater / shell / loop / module / scope
-files). The goal is testability and ease of writing:
-
-- **Controller = the page's input object.** The page takes its controller via
-  its constructor and calls plain methods on it (`submit(query)`, `open(hit)`).
-- **State is a separate `ChangeNotifier`** (`<Feature>State`) owned and exposed
-  by the controller; the page listens to it. The controller mutates it.
-- **Dependencies are injected via the controller's constructor**: narrow ports
-  (business_logic.md §5), route-args writers, an injected `Logger`
-  (defaulting to `Logger('knit.<feature>')`).
-- **Business decisions stay in the domain** (pure functions or classes, for example a
-  ranker or policy). The controller orchestrates and doesn't decide.
-- **Shared, long-lived application state** gets its own controller with its
-  own `ChangeNotifier` state. Other UI controllers take that shared controller
-  as a constructor dependency to read its state or call it. This is for meaningful,
-  lasting app state only, **not navigation**.
-- **Navigation data stays in route-args carriers** (cross_feature §2, for example
-  `CollectionRouteArgs`): extend the carrier (add a field) instead of
-  modelling navigation as shared state.
-- **Tests** drive the controller directly with fake ports and assert on the
-  state notifier. No widget pumping is needed for logic. Domain logic gets plain unit
-  tests.
-
-`AudioPlaybackController` (`lib/features/audio_playback/presentation/`) is the
-closest existing example. The features built so far (listed below) use the full
-FCIS shape. Leave them as they are unless asked to migrate them.
-
-### Existing features: FCIS contract
-
-The features built so far follow a generalized, app-agnostic **FCIS** (Functional Core /
-Imperative Shell) contract built on `package:fcis_core` + `package:result_dart`
-(both git deps): `app_launch`, `onboard`, `timeline`, `collection`,
-`connections`, `card_edit`, `sync_status`. Follow it when changing those
-features. New features use the lightweight pattern above. These
-docs are the source of truth for the FCIS presentation layer. Cite their `§`
-sections like `app_spec.md`:
-
-- **`docs/architecture/fcis.md`** — the `<Feature>Scope` rule (§4), the
-  Controller (§5), and Functional Core / Imperative Shell (§6) incl. the
-  canonical `package:fcis_core` realization (§6.8: updater / shell / loop /
-  controller / module files).
-- **`docs/architecture/result.md`** — the `Result<S, F>` pattern (§9):
-  every fallible op returns a `Result`; the shell unwraps it, the updater
-  never sees it; per-area sealed failure types.
-- **`docs/architecture/composition.md`** — `InitializationRepository` (the
-  init seam), the immutable `AppConfig` graph selector, and App Launch:
-  `AppLaunchController` drives init, then the post-init
-  `AppDestinationResolver` decides navigation.
-- **`docs/architecture/cross_feature.md`** — the four cross-feature seams:
-  external signals (`ExternalSignalListener`/`Registrar`/`CancellationToken`),
-  the route-args carrier (data between pages, decoupled from navigation),
-  feature input channels, `EffectEmitter` (the UI side-effect seam,
-  renamed from `SideEffector`), and the feature-to-feature access facade
-  (§5: outside consumers may only observe a feature's state read-only and
-  pass intent via its `ActionSink` — nothing else crosses the boundary).
-  **The feature input channel (§3) is the default/main pattern for
-  cross-feature concerns here** — when one feature must nudge another to
-  act, prefer a feature-owned channel (sealed event family + Emitter /
-  Reader / Observer halves, folded into the consumer's Actions by a binder)
-  over reaching across boundaries. The Timeline realizes it: `TimelineChannel`
-  / `RefreshChannelEvent` (`lib/features/timeline/{domain,infra}/`) lets the
-  Collection (and future features) request a home-feed refresh after a write.
-  Reach for the access facade (§5) only when a feature must *observe another's
-  state*, not merely receive fire-and-forget intent.
-- **`docs/architecture/widgets.md`** — widget inputs: shared widgets take
-  primitives (or a widget-owned view-model), never a feature's domain
-  type (§1); every widget/function takes only the data it uses, not whole
-  aggregates (§2).
-- **`docs/architecture/business_logic.md`** — where business decisions
-  live: shells orchestrate, the domain decides. The placement ladder
-  (value → entity → policy → use case), make-invalid-states-unrepresentable,
-  tell-don't-ask, and the self-check. A business `if` never belongs in a
-  shell/controller/repository. Also §5: inject **narrow, single-purpose
-  ports** named for what they do (`<Feature>ReadRepository`, …), never one
-  fat catch-all `<Feature>Repository` — keeps variants cheap and composable.
-
-These describe a *reusable* contract (generic `<Feature>` / `<app>`
-placeholders), so they read the same across apps; they govern UI code, not
-the `lib/sync/` core below.
+**Reference feature: none yet.** The existing features predate the
+architecture: `app_launch`, `onboard`, `timeline`, `collection`, `connections`,
+`card_edit` and `sync_status` use an FCIS contract (`package:fcis_core`,
+described in `docs/architecture/*.md`), and the rest use an earlier lightweight
+controller + `ChangeNotifier` pattern. Neither is a model for new code. The
+git-task track `vc-arch` (meta `61e7c0`) audits them, then refactors them; its
+first refactor becomes the reference feature, named here when it lands.
 
 ## Conventions
 
-- **Layout:** every feature/module splits into `domain/` (abstractions, models,
-  schemas) and `infra/` (implementations), with barrel files (`domain.dart`,
-  `infra.dart`, `<name>.dart`) re-exporting each level. Import the barrel.
-- **Storage is abstracted:** a storage is an abstract interface in `domain/`
-  with **two** impls in `infra/` — a sqflite one for production and an
-  **in-memory** one for dev mode and tests (no SQLite, no platform channel).
-  Tests assert the same contract against both.
-- **Dart style** (see also memory `dart-helper-fn-placement`): tag→enum
-  resolvers are `static` methods on the enum (`EntityType.fromTag`); constant
-  lookup sets are named `static const` class fields, not inline literals.
 - **DB package is `sqflite`** (not Drift). `sqflite_common_ffi` is a dev dep so
   the few real-DB tests run on desktop/CI. Most tests use the in-memory impls.
-- **Tests** live under `test/sync/...`; run `flutter test test/sync/`. Keep
-  `flutter analyze lib test` clean. `scripts/check.sh` runs every CI gate
-  (version, format, analyze, all tests incl. `packages/`); run it before a
-  push. Releases: `scripts/version.sh bump X.Y.Z` → `scripts/release.sh`
+- **Releases:** `scripts/version.sh bump X.Y.Z` → `scripts/release.sh`
   (`docs/maintaining.md`).
 - **HLC is integers compared by a comparator, never string-sorted.** The only
   intentional string ordering is `position` (fractional index) in card feeds.
@@ -427,7 +328,7 @@ the `lib/sync/` core below.
 
 ### `lib/features/<feature>/` — features
 - `domain/` (ports + models + failures) + `infra/` (impls over `AppGraph.store`)
-  + `presentation/`. In new (lightweight) features, `presentation/` holds just
+  + `presentation/`. In the lightweight features, `presentation/` holds just
   `<feature>_controller.dart` · `<feature>_state.dart` (ChangeNotifier) ·
   `<feature>_page.dart`. In FCIS features (fcis.md §4–6.8), it holds state · action · effect ·
   ui_effect · updater · shell · loop · controller · module · scope · page.
