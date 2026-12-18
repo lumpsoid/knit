@@ -10,19 +10,17 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
-import 'package:knit/app/composition.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/app/router.dart';
+import 'package:knit/app/device_eraser.dart';
+import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/backup/backup_export_repository.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
-import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_module.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_scope.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_links_read_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_write_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_timeline_preview_read_repository.dart';
@@ -32,7 +30,6 @@ import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/card_reader/card_reader.dart';
 import 'package:knit/features/collection/infra/share_plus_card_share_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_card_move_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_outline_read_repository.dart';
@@ -89,9 +86,6 @@ import 'package:knit/features/settings/presentation/settings_action.dart';
 import 'package:knit/features/settings/presentation/settings_module.dart';
 import 'package:knit/features/settings/presentation/settings_scope.dart';
 import 'package:knit/features/settings/presentation/settings_state.dart';
-import 'package:knit/features/sync_status/infra/sync_store_sync_status_read_repository.dart';
-import 'package:knit/features/sync_status/presentation/sync_status_module.dart';
-import 'package:knit/features/sync_status/presentation/sync_status_scope.dart';
 import 'package:knit/features/timeline/infra/shared_preferences_timeline_order_repository.dart';
 import 'package:knit/features/timeline/infra/shared_preferences_timeline_pin_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_hub_repository.dart';
@@ -139,21 +133,12 @@ void bootstrap(AppConfig config) {
   // composition.md §2 — [config] is the immutable graph selector handed in by
   // the flavor entry point: dev runs the in-memory graph (any platform, no
   // SQLite), staging/prod the persistent sqflite graph (one DB file per device).
-  final dependencies = Dependencies.production();
+  final dependencies = Dependencies.production(config);
   final graph = dependencies.graph;
 
-  // App Launch hosts the only eagerly-built controller: it drives init, then
-  // resolves where to go (composition.md §3).
-  AppLaunchScope.setController(
-    AppLaunchModule(
-      initialization: resolveInitializationRepository(config, graph),
-      destinationResolver: resolveAppDestinationResolver(config, graph),
-    ).controller,
-  );
-
   // Downstream features (fcis.md §6.8 wiring): the Scope factories capture the
-  // graph and read its store lazily — only ever after init completes, which the
-  // destination resolver guarantees.
+  // graph and read its store lazily — only ever after startup binds it, which
+  // the router's redirect guarantees.
   // The temp files the backup and collection-share exports write before they
   // are shared or saved: one scratch space for both.
   final scratch = DirectoryScratchSpace(getTemporaryDirectory);
@@ -174,8 +159,9 @@ void bootstrap(AppConfig config) {
   // A backup bundle carries the keypair sealed under a passphrase (§5): one
   // cipher for the export (Settings) and both restores (Settings, onboarding).
   final identityCipher = Argon2IdentityKeyCipher();
-  final backupImportRepository = SyncStoreBackupImportRepository(
+  final backupImportRepository = BackupImportRepository(
     graph: graph,
+    eraser: DeviceEraser(graph: graph),
     cipher: identityCipher,
     scratch: scratch,
   );
@@ -190,14 +176,6 @@ void bootstrap(AppConfig config) {
       // keypair with the passphrase, replay it.
       backupSourcePort: const FilePickerFileSourcePort(),
       backupImportRepository: backupImportRepository,
-    ).controller,
-  );
-
-  // The app-wide sync marker (§4.8/§6.6): a single lazy controller every
-  // content page's app bar shares via SyncStatusScope.
-  SyncStatusScope.setFactory(
-    () => SyncStatusModule(
-      readRepository: SyncStoreSyncStatusReadRepository(graph: graph),
     ).controller,
   );
 
@@ -229,7 +207,7 @@ void bootstrap(AppConfig config) {
       // The Data subpage export/import (§4): bundle the signed log + blobs +
       // sealed keypair to a .zip and share it; pick a .zip and merge it, or
       // replace this device when it belongs to another identity.
-      backupExportRepository: SyncStoreBackupExportRepository(
+      backupExportRepository: BackupExportRepository(
         graph: graph,
         cipher: identityCipher,
         scratch: scratch,
@@ -297,6 +275,7 @@ void bootstrap(AppConfig config) {
   // they migrate; every header edit goes through the repository.
   final collections = dependencies.collections;
   TimelineScope.setCollectionDetails(dependencies.collectionHeaders);
+  TimelineScope.setSyncStatus(dependencies.syncStatusState);
   CollectionScope.setCollectionDetails(dependencies.collectionHeaders);
 
   // The pickers' "Recent" rows (§4.2/§4.4): the collections last moved into
@@ -384,7 +363,7 @@ void bootstrap(AppConfig config) {
         graph: graph,
       ),
       shareRepository: const SharePlusCardShareRepository(),
-      linkLauncher: const UrlLauncherLinkLauncher(),
+      linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
       collections: collections,
       cardLinks: cardLinks,
       timelineChannel: timelineChannel,
@@ -415,21 +394,11 @@ void bootstrap(AppConfig config) {
     progressWriteRepository: presentProgress,
     imageCache: imageCache,
     playback: playback,
-    linkLauncher: const UrlLauncherLinkLauncher(),
+    linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
     screenAwake: presentAwake,
   );
   CollectionScope.setPresentRouteArgsWriter(presentRouteArgs);
   CollectionScope.setPresentFactory(createPresent);
-  // The full-screen card reader (§4.10), from a card's actions sheet: the
-  // carrier names the card, and a fresh controller per page loads it.
-  final readerRouteArgs = InMemoryCardReaderRouteArgsStore();
-  CardReaderController createReader() => CardReaderController(
-    readRepository: SyncStoreCardReaderReadRepository(graph: graph),
-    routeArgs: readerRouteArgs,
-    links: const UrlLauncherLinkLauncher(),
-  );
-  CollectionScope.setReaderRouteArgsWriter(readerRouteArgs);
-  CollectionScope.setReaderFactory(createReader);
   // Collection share by file (docs/collection_share.md), from the same ⋮
   // sheet: the collection's signed ops (and media) as a .knitc, or as Markdown,
   // to send or save.
@@ -493,7 +462,7 @@ void bootstrap(AppConfig config) {
       attachmentReadRepository: SyncStoreAttachmentReadRepository(graph: graph),
       imageCache: imageCache,
       shareRepository: const SharePlusCardShareRepository(),
-      linkLauncher: const UrlLauncherLinkLauncher(),
+      linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
     ).controller,
   );
 

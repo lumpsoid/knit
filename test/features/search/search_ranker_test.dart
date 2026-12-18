@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/search/domain/search_models.dart';
 import 'package:knit/features/search/domain/search_ranker.dart';
+import 'package:knit/shared/text/text_folding.dart';
 
 SearchDocument card(
   String id,
@@ -40,10 +41,10 @@ void main() {
   List<String> ids(String q, List<SearchDocument> docs) =>
       ranker.rank(q, docs).map((h) => h.id).toList();
 
-  group('SearchNormalizer', () {
+  group('TextFolding', () {
     test('folds case, Latin accents and ё, keeping length', () {
       const input = 'Café ÉLAN Ёлка';
-      final out = SearchNormalizer.normalize(input);
+      final out = TextFolding.fold(input);
       expect(out, 'cafe elan елка');
       expect(out.length, input.length);
     });

@@ -57,21 +57,24 @@ class SettingsUpdater
         // Every data action touches the store; the spinner holds until the
         // shell reports DataActionFinished.
         return (state.copyWith(busy: true), [RunDataActionEffect(action)]);
-      case RestoreAwaitingPassphrase(:final bundle):
-        return (state.copyWith(pendingRestore: bundle), null);
+      case RestoreAwaitingPassphrase(:final staged):
+        return (state.copyWith(pendingRestore: staged), null);
       case ReplaceDeviceConfirmed(:final passphrase):
-        final bundle = state.pendingRestore;
-        if (bundle == null) return (state, null);
+        final staged = state.pendingRestore;
+        if (staged == null) return (state, null);
         return (
           state.copyWith(busy: true),
-          [RunReplaceDeviceEffect(bundle, passphrase)],
+          [RunReplaceDeviceEffect(staged, passphrase)],
         );
       case ReplaceDeviceCancelled():
       case RestoreSettled():
         // A held bundle dropped here abandons its staged files.
         return (
           state.copyWith(clearPendingRestore: true),
-          state.pendingRestore == null ? null : const [DiscardRestoreEffect()],
+          switch (state.pendingRestore) {
+            null => null,
+            final staged => [DiscardRestoreEffect(staged)],
+          },
         );
       case ResetIdentityConfirmed():
         return (state.copyWith(busy: true), const [RunResetIdentityEffect()]);

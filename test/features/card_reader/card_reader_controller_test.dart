@@ -1,169 +1,219 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/card_reader/card_reader.dart';
-import 'package:knit/features/collection/domain/collection_failure.dart';
-import 'package:knit/features/collection/domain/link_launcher.dart';
-import 'package:result_dart/result_dart.dart';
+import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/ownership/collection_ownership.dart';
+import 'package:knit/features/card_reader/card_reader_controller.dart';
+import 'package:knit/features/card_reader/card_reader_message.dart';
+import 'package:knit/features/card_reader/card_reader_outcomes.dart';
+import 'package:knit/features/card_reader/card_reader_repository.dart';
+import 'package:knit/features/card_reader/card_reader_state.dart';
+import 'package:knit/features/card_reader/models/reader_note.dart';
+import 'package:knit/shared/url_opener/url_open_failure.dart';
+import 'package:knit/sync/sync.dart';
+import 'package:logging/logging.dart';
 
-/// A read port that answers with one canned result and records the card id
-/// it was asked for.
-class _FakeRead implements CardReaderReadRepository {
-  _FakeRead(this.answer);
+import '../../fakes/fake_url_opener.dart';
 
-  final Result<ReaderNote, CardReaderFailure> answer;
-  String? readCardId;
-
-  @override
-  Future<Result<ReaderNote, CardReaderFailure>> read(String cardId) async {
-    readCardId = cardId;
-    return answer;
-  }
-}
-
-/// A launcher that records every url it was asked to open, and succeeds.
-class _FakeLauncher implements LinkLauncher {
-  final List<String> opened = [];
-
-  @override
-  Future<Result<void, CollectionFailure>> open(String url) async {
-    opened.add(url);
-    return const Ok<void, CollectionFailure>(null);
-  }
-}
-
-const _note = ReaderNote(
-  cardId: 'card-1',
-  text: 'one two three',
-  plainText: true,
-  settled: false,
-  emphasized: false,
-);
-
-CardReaderController _controller({
-  required CardReaderReadRepository read,
-  String cardId = 'card-1',
-  bool canEdit = true,
-  LinkLauncher? links,
-}) {
-  final routeArgs = InMemoryCardReaderRouteArgsStore()
-    ..open(cardId: cardId, canEdit: canEdit);
-  return CardReaderController(
-    readRepository: read,
-    routeArgs: routeArgs,
-    links: links ?? _FakeLauncher(),
-  );
-}
-
-/// Whether the reader offers Split once [note] is loaded.
-Future<bool> _splitOffered(ReaderNote note, {bool canEdit = true}) async {
-  final controller = _controller(read: _FakeRead(Ok(note)), canEdit: canEdit);
-  await controller.load();
-  final offered = controller.canSplit;
-  controller.dispose();
-  return offered;
-}
-
+/// The reader over the real [CardReaderRepository] over an in-memory
+/// [SyncStore]: one card's text and marks, and whose its collection is.
 void main() {
-  test('load shows the card with its word count', () async {
-    final read = _FakeRead(const Ok(_note));
-    final controller = _controller(read: read);
+  late SyncStore store;
+  late FakeUrlOpener urls;
+  final controllers = <CardReaderController>[];
 
+  Future<SyncStore> device(String seed) async {
+    final device = SyncStore.inMemory(signer: FakeSigner(identitySeed: seed));
+    await device.open();
+    return device;
+  }
+
+  Future<void> addCard(
+    SyncStore on,
+    String id,
+    String text, {
+    String kind = 'text',
+    String? attachmentId,
+  }) => on.create(
+    EntityType.card,
+    id,
+    {
+      'collection_id': 'col',
+      'kind': kind,
+      'text': text,
+      'attachment_id': attachmentId,
+    },
+    position: 'a$id',
+    physicalNowMs: 1000,
+  );
+
+  CardReaderController reader(String cardId, {SyncStore? on}) {
+    final controller = CardReaderController(
+      cardId: cardId,
+      cards: CardReaderRepository(
+        graph: AppGraph()..bindStore(on ?? store),
+        logger: Logger('test'),
+      ),
+      urls: urls,
+    );
+    controllers.add(controller);
+    return controller;
+  }
+
+  Future<ReaderNote> loaded(String cardId, {SyncStore? on}) async {
+    final controller = reader(cardId, on: on);
     await controller.load();
+    return switch (controller.state) {
+      CardReaderLoaded(:final note) => note,
+      final other => fail('expected CardReaderLoaded, got $other'),
+    };
+  }
 
-    expect(read.readCardId, 'card-1');
-    expect(controller.state.status, CardReaderStatus.ready);
-    expect(controller.state.note?.text, 'one two three');
-    expect(controller.wordCount, 3);
-    controller.dispose();
+  setUp(() async {
+    urls = FakeUrlOpener();
+    store = await device('mira');
+    await store.create(EntityType.collection, 'col', {
+      'title': 'C',
+    }, physicalNowMs: 1000);
+    await addCard(store, '1', 'one two three');
   });
 
-  test('a missing card loads as gone', () async {
-    final controller = _controller(
-      read: _FakeRead(const Failure(CardReaderNotFound())),
-    );
-
-    await controller.load();
-
-    expect(controller.state.status, CardReaderStatus.gone);
-    expect(controller.state.note, isNull);
-    controller.dispose();
+  tearDown(() {
+    for (final controller in controllers) {
+      controller.dispose();
+    }
+    controllers.clear();
   });
 
-  test('a read failure loads as failed', () async {
-    final controller = _controller(
-      read: _FakeRead(Failure(CardReaderReadFailure(StateError('boom')))),
-    );
+  group('load', () {
+    test('shows an own card with its word count, editable', () async {
+      final note = await loaded('1');
 
-    await controller.load();
+      expect(note.text, 'one two three');
+      expect(note.wordCount, 3);
+      expect(note.ownership, CollectionOwnership.own);
+      expect(note.canEdit, isTrue);
+      expect(note.settled, isFalse);
+      expect(note.emphasized, isFalse);
+    });
 
-    expect(controller.state.status, CardReaderStatus.failed);
-    expect(controller.state.note, isNull);
-    controller.dispose();
+    test('a settled card reads settled and not emphasized', () async {
+      await store.setCardsSettled(['1'], settled: true, physicalNowMs: 2000);
+
+      final note = await loaded('1');
+
+      expect(note.settled, isTrue);
+      expect(note.emphasized, isFalse);
+    });
+
+    test('an emphasized card reads emphasized', () async {
+      await store.setCardsEmphasized(
+        ['1'],
+        emphasized: true,
+        physicalNowMs: 2000,
+      );
+
+      expect((await loaded('1')).emphasized, isTrue);
+    });
+
+    test('an unknown card is gone', () async {
+      final controller = reader('nope');
+
+      await controller.load();
+
+      expect(controller.state, isA<CardReaderGone>());
+    });
+
+    test('a deleted card is gone', () async {
+      await store.deleteCards(['1'], physicalNowMs: 2000);
+      final controller = reader('1');
+
+      await controller.load();
+
+      expect(controller.state, isA<CardReaderGone>());
+    });
+
+    test('a card in an imported collection is read-only', () async {
+      final recipient = await device('kai');
+      for (final op in (await store.shareSet('col')).ops) {
+        await recipient.applyRemote(op, 5000);
+      }
+
+      final note = await loaded('1', on: recipient);
+
+      expect(note.ownership, CollectionOwnership.imported);
+      expect(note.canEdit, isFalse);
+    });
+
+    test('an unbound store fails', () async {
+      final controller = CardReaderController(
+        cardId: '1',
+        cards: CardReaderRepository(graph: AppGraph(), logger: Logger('test')),
+        urls: urls,
+      );
+      controllers.add(controller);
+
+      await controller.load();
+
+      expect(controller.state, isA<CardReaderFailed>());
+    });
   });
 
-  test('canEdit comes from the route args', () {
-    final read = _FakeRead(const Ok(_note));
-    final own = _controller(read: read, canEdit: true);
-    final imported = _controller(read: read, canEdit: false);
+  group('canSplit', () {
+    test('an own plain card of two paragraphs splits', () async {
+      await addCard(store, '2', 'one\n\ntwo');
 
-    expect(own.canEdit, isTrue);
-    expect(imported.canEdit, isFalse);
-    own.dispose();
-    imported.dispose();
+      expect((await loaded('2')).canSplit, isTrue);
+    });
+
+    test('one paragraph does not split', () async {
+      await addCard(store, '2', 'one\ntwo');
+
+      expect((await loaded('2')).canSplit, isFalse);
+    });
+
+    test('a card with an attachment does not split', () async {
+      await addCard(
+        store,
+        '2',
+        'one\n\ntwo',
+        kind: 'image',
+        attachmentId: 'blob',
+      );
+
+      expect((await loaded('2')).canSplit, isFalse);
+    });
+
+    test('an imported card does not split', () async {
+      await addCard(store, '2', 'one\n\ntwo');
+      final recipient = await device('kai');
+      for (final op in (await store.shareSet('col')).ops) {
+        await recipient.applyRemote(op, 5000);
+      }
+
+      expect((await loaded('2', on: recipient)).canSplit, isFalse);
+    });
   });
 
-  test('canSplit: own, plain, two or more paragraphs', () async {
-    const twoParagraphs = ReaderNote(
-      cardId: 'card-1',
-      text: 'one\n\ntwo',
-      plainText: true,
-      settled: false,
-      emphasized: false,
-    );
-    expect(await _splitOffered(twoParagraphs), isTrue);
-  });
+  group('openUrl', () {
+    test('hands the url to the opener', () async {
+      final outcome = await reader('1').openUrl('https://example.com');
 
-  test('canSplit is false when read-only', () async {
-    const twoParagraphs = ReaderNote(
-      cardId: 'card-1',
-      text: 'one\n\ntwo',
-      plainText: true,
-      settled: false,
-      emphasized: false,
-    );
-    expect(await _splitOffered(twoParagraphs, canEdit: false), isFalse);
-  });
+      expect(outcome, isA<UrlOpened>());
+      expect(urls.opened, ['https://example.com']);
+    });
 
-  test('canSplit is false when the card is not plain text', () async {
-    const withAttachment = ReaderNote(
-      cardId: 'card-1',
-      text: 'one\n\ntwo',
-      plainText: false,
-      settled: false,
-      emphasized: false,
-    );
-    expect(await _splitOffered(withAttachment), isFalse);
-  });
+    test('a failed open is a message to show', () async {
+      urls.failure = UrlOpenFailure.declined;
 
-  test('canSplit is false for one paragraph', () async {
-    const oneParagraph = ReaderNote(
-      cardId: 'card-1',
-      text: 'one\ntwo',
-      plainText: true,
-      settled: false,
-      emphasized: false,
-    );
-    expect(await _splitOffered(oneParagraph), isFalse);
-  });
+      final outcome = await reader('1').openUrl('https://example.com');
 
-  test('openUrl hands the url to the launcher', () async {
-    final links = _FakeLauncher();
-    final controller = _controller(
-      read: _FakeRead(const Ok(_note)),
-      links: links,
-    );
-
-    expect(await controller.openUrl('https://example.com'), isTrue);
-    expect(links.opened, ['https://example.com']);
-    controller.dispose();
+      expect(
+        outcome,
+        isA<UrlOpenFailed>().having(
+          (o) => o.message,
+          'message',
+          CardReaderMessage.linkOpenFailed,
+        ),
+      );
+    });
   });
 }

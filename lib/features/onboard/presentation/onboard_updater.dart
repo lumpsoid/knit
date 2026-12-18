@@ -41,9 +41,12 @@ class OnboardUpdater
         // Backing out of the passphrase step abandons the held bundle.
         return (
           _back(state),
-          state.step == OnboardStep.restorePassphrase
-              ? const [DiscardRestoreEffect()]
-              : null,
+          switch (state.restoreBackup) {
+            final staged? when state.step == OnboardStep.restorePassphrase => [
+              DiscardRestoreEffect(staged),
+            ],
+            _ => null,
+          },
         );
 
       case GenerateIdentityTapped():
@@ -75,11 +78,11 @@ class OnboardUpdater
       case RestorePickCancelled():
         return (state, null);
 
-      case RestorePicked(:final bundle):
+      case RestorePicked(:final staged):
         return (
           OnboardState(
             step: OnboardStep.restorePassphrase,
-            restoreBundle: bundle,
+            restoreBackup: staged,
           ),
           null,
         );
@@ -88,18 +91,18 @@ class OnboardUpdater
         return (OnboardState(restoreError: error), null);
 
       case RestorePassphraseSubmitted(:final passphrase):
-        final bundle = state.restoreBundle;
-        if (bundle == null || passphrase.isEmpty) return (state, null);
+        final staged = state.restoreBackup;
+        if (staged == null || passphrase.isEmpty) return (state, null);
         return (
-          OnboardState(step: OnboardStep.restoring, restoreBundle: bundle),
-          [RestoreBackupEffect(bundle, passphrase)],
+          OnboardState(step: OnboardStep.restoring, restoreBackup: staged),
+          [RestoreBackupEffect(staged, passphrase)],
         );
 
       case RestorePassphraseRejected():
         return (
           OnboardState(
             step: OnboardStep.restorePassphrase,
-            restoreBundle: state.restoreBundle,
+            restoreBackup: state.restoreBackup,
             restoreError: OnboardRestoreError.wrongPassphrase,
           ),
           null,

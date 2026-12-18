@@ -1,7 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 import 'package:knit/features/share_capture/domain/share_capture_models.dart';
 import 'package:knit/features/share_capture/domain/shared_item.dart';
 import 'package:knit/features/share_capture/presentation/share_capture_controller.dart';
@@ -53,15 +56,16 @@ class _ShareCapturePageState extends State<ShareCapturePage> {
   Future<void> _saveToNew() async {
     final box = _newRowKey.currentContext?.findRenderObject() as RenderBox?;
     final targets = _controller.state.targets;
+    final existing = [
+      for (final t in targets)
+        CollectionTitle(collectionId: t.collectionId, title: t.title),
+    ];
     final choice = await showNewCollectionBar(
       context,
       origin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
       originColor: Theme.of(context).colorScheme.surface,
       originRadius: 0,
-      existing: [
-        for (final t in targets)
-          CollectionTitle(collectionId: t.collectionId, title: t.title),
-      ],
+      similarTo: (typed) => SimilarCollectionFinder.find(typed, existing),
       existingActionLabel: AppLocalizations.of(context).newCollectionSaveThere,
     );
     if (!mounted) return;

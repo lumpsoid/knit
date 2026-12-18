@@ -2,10 +2,12 @@ import 'package:effect_emitter/effect_emitter.dart';
 import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
-import 'package:knit/features/backup/domain/backup_failure.dart';
-import 'package:knit/features/backup/domain/backup_import_repository.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
 import 'package:knit/core/files/domain/domain.dart';
+import 'package:knit/core/result.dart' as core;
+import 'package:knit/shared/backup/backup_failure.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
+import 'package:knit/shared/backup/models/restore_kind.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/onboard/domain/onboard_identity_read_repository.dart';
 import 'package:knit/features/onboard/domain/onboard_repository.dart';
 import 'package:knit/features/onboard/presentation/onboard_action.dart';
@@ -60,10 +62,10 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
         _effectEmitter.push(const OnboardEnterAppUiEffect());
       case PickBackupEffect():
         await _pickBackup(dispatch);
-      case RestoreBackupEffect(:final bundle, :final passphrase):
-        await _restore(bundle, passphrase, dispatch);
-      case DiscardRestoreEffect():
-        await _import.discard();
+      case RestoreBackupEffect(:final staged, :final passphrase):
+        await _restore(staged, passphrase, dispatch);
+      case DiscardRestoreEffect(:final staged):
+        await _import.discard(staged);
     }
   }
 
@@ -82,33 +84,32 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
         return;
     }
 
-    final planned = await _import.plan(path);
-    switch (planned) {
-      case Ok(value: RestorePlan(:final bundle, :final kind)):
-        switch (kind) {
+    switch (await _import.stage(path)) {
+      case core.Ok(value: final staged):
+        switch (staged.kind) {
           case RestoreKind.replaceDevice:
-            dispatch(RestorePicked(bundle));
+            dispatch(RestorePicked(staged));
           // No identity here and none in the bundle — nothing to restore.
           case RestoreKind.merge || RestoreKind.missingIdentity:
-            await _import.discard();
+            await _import.discard(staged);
             dispatch(const RestoreRejected(OnboardRestoreError.noIdentity));
         }
-      case Failure(error: BackupCorruptArchiveFailure()):
+      case core.Err(failure: BackupFailure.corrupt):
         dispatch(const RestoreRejected(OnboardRestoreError.unreadable));
-      case Failure(:final error):
-        _log.severe('Backup read failed', error.error, error.stackTrace);
+      case core.Err():
+        // The repository logged the cause.
         dispatch(const RestoreRejected(OnboardRestoreError.failed));
     }
   }
 
   Future<void> _restore(
-    BackupBundle bundle,
+    StagedBackup staged,
     String passphrase,
     void Function(OnboardAction) dispatch,
   ) async {
-    final restored = await _import.replaceDevice(bundle, passphrase);
+    final restored = await _import.replaceDevice(staged, passphrase);
     switch (restored) {
-      case Ok():
+      case core.Ok():
         final card = await _identityRead.current();
         card.onTap((card) => dispatch(IdentityRestored(card)), (failure) {
           _log.severe(
@@ -118,14 +119,13 @@ class OnboardShell extends Shell<OnboardEffect, OnboardAction> {
           );
           dispatch(const RestoreRejected(OnboardRestoreError.failed));
         });
-      case Failure(error: BackupWrongPassphraseFailure()):
+      case core.Err(failure: BackupFailure.wrongPassphrase):
         dispatch(const RestorePassphraseRejected());
-      case Failure(error: BackupMissingIdentityFailure()):
-        await _import.discard();
+      case core.Err(failure: BackupFailure.missingIdentity):
+        await _import.discard(staged);
         dispatch(const RestoreRejected(OnboardRestoreError.noIdentity));
-      case Failure(:final error):
-        _log.severe('Backup restore failed', error.error, error.stackTrace);
-        await _import.discard();
+      case core.Err():
+        // The repository logged the cause and dropped the staged files.
         dispatch(const RestoreRejected(OnboardRestoreError.failed));
     }
   }

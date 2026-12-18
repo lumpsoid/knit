@@ -78,9 +78,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appLaunchError => 'Не удалось запустить Knit';
 
   @override
-  String get appLaunchUnknownError => 'Неизвестная ошибка';
-
-  @override
   String get onboardWelcomeTitle => 'Добро пожаловать в Knit';
 
   @override
@@ -201,7 +198,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get newCollectionCreateTooltip => 'Создать коллекцию';
 
   @override
-  String get newCollectionExistingLead => 'У вас уже есть';
+  String newCollectionExisting(String title) {
+    return 'У вас уже есть $title';
+  }
 
   @override
   String get newCollectionOpenExisting => 'Открыть';
@@ -1897,6 +1896,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cardReaderFailed => 'Не удалось открыть эту карточку';
+
+  @override
+  String get cardReaderLinkOpenFailed => 'Не удалось открыть ссылку';
 
   @override
   String get collectionActionRead => 'Читать';

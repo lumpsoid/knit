@@ -20,7 +20,7 @@ import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
-import 'package:knit/features/card_reader/card_reader.dart';
+import 'package:knit/features/card_reader/card_reader_route.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
@@ -67,7 +67,10 @@ import 'package:knit/features/collection_share/presentation/collection_share_exp
 import 'package:knit/features/collection_share/presentation/collection_share_export_sheet.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/presentation/connections_page.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 
 /// The Collection screen (§4.2) — a chat-style card feed (oldest at top), a
 /// bottom composer, a "+" add-block sheet, per-card actions, and drag-to-reorder
@@ -890,15 +893,16 @@ class _CollectionPageState extends State<CollectionPage> {
   /// title that reads like one of the targets offers to move there instead.
   Future<void> _moveToNewCollection(Rect? origin) async {
     final targets = _controller.stateHolder.value.moveTargets;
+    final existing = [
+      for (final t in targets)
+        CollectionTitle(collectionId: t.collectionId, title: t.title),
+    ];
     final choice = await showNewCollectionBar(
       context,
       origin: origin,
       originColor: Theme.of(context).colorScheme.surfaceContainerLow,
       originRadius: 0,
-      existing: [
-        for (final t in targets)
-          CollectionTitle(collectionId: t.collectionId, title: t.title),
-      ],
+      similarTo: (typed) => SimilarCollectionFinder.find(typed, existing),
       existingActionLabel: AppLocalizations.of(context).collectionMoveThere,
     );
     if (!mounted) return;
@@ -937,17 +941,13 @@ class _CollectionPageState extends State<CollectionPage> {
     if (mounted) _controller.dispatch(const ReloadRequested());
   }
 
-  /// Open the card in the full-screen reader (§4.10) over the reader carrier
-  /// (cross_feature.md §2). Edit from the reader comes back here and opens Card
-  /// Edit on the same card; Split opens the split sheet on it.
+  /// Open the card in the full-screen reader (§4.10). Edit from the reader
+  /// comes back here and opens Card Edit on the same card; Split opens the
+  /// split sheet on it.
   Future<void> _openReader(FeedCard card) async {
-    CollectionScope.readerRouteArgsWriter.open(
-      cardId: card.id,
-      canEdit: _controller.stateHolder.value.canEdit,
+    final exit = await context.push<CardReaderExit>(
+      CardReaderRoute.path(card.id),
     );
-    final exit = await Navigator.of(
-      context,
-    ).push(CardReaderPage.route(CollectionScope.createReader()));
     if (!mounted) return;
     switch (exit) {
       case CardReaderExit.edit:

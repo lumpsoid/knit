@@ -1,38 +1,31 @@
-import 'package:result_dart/result_dart.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:knit/core/result.dart' as core;
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/link_launcher.dart';
+import 'package:knit/shared/url_opener/url_open_failure.dart';
+import 'package:knit/shared/url_opener/url_opener.dart';
+import 'package:result_dart/result_dart.dart';
 
-/// [LinkLauncher] over `package:url_launcher` — the one place the url-launching
-/// dependency lives. A scheme-less value (e.g. `example.com`) is treated as
-/// `https://` so it still resolves; a value that can't be parsed as a URI, or a
-/// launch the platform declines, is a [CollectionLinkOpenFailure].
+/// [LinkLauncher] over the shared [UrlOpener], for the features that still
+/// speak `result_dart`. Delete it once collection, collection_media and
+/// collection_present take the [UrlOpener] themselves.
 class UrlLauncherLinkLauncher implements LinkLauncher {
-  const UrlLauncherLinkLauncher();
+  const UrlLauncherLinkLauncher(this._urls);
+
+  final UrlOpener _urls;
 
   @override
   Future<Result<void, CollectionFailure>> open(String url) async {
-    final uri = _resolve(url);
-    if (uri == null) {
-      return Failure(CollectionLinkOpenFailure('unparseable link: $url'));
-    }
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened) {
-        return Failure(CollectionLinkOpenFailure('no handler for $uri'));
-      }
-      return const Ok<void, CollectionFailure>(null);
-    } catch (e, st) {
-      return Failure(CollectionLinkOpenFailure(e, st));
+    switch (await _urls.open(url)) {
+      case core.Ok():
+        return const Ok<void, CollectionFailure>(null);
+      case core.Err(:final failure):
+        return Failure(CollectionLinkOpenFailure(_reason(failure, url)));
     }
   }
 
-  /// Parse [raw] into a launchable URI, defaulting a scheme-less value to
-  /// `https://`. Returns null when it can't be parsed as a URI at all.
-  static Uri? _resolve(String raw) {
-    final parsed = Uri.tryParse(raw);
-    if (parsed == null) return null;
-    if (parsed.hasScheme) return parsed;
-    return Uri.tryParse('https://$raw');
-  }
+  static String _reason(UrlOpenFailure failure, String url) =>
+      switch (failure) {
+        UrlOpenFailure.unparseable => 'unparseable link: $url',
+        UrlOpenFailure.declined => 'could not open $url',
+      };
 }

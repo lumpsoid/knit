@@ -116,7 +116,7 @@ class _OnboardPageState extends State<OnboardPage> {
       case OnboardStep.restorePassphrase:
         return _RestorePassphraseView(
           field: _passphraseField,
-          createdAtMs: state.restoreBundle?.createdAtMs ?? 0,
+          createdAtMs: state.restoreBackup?.createdAtMs ?? 0,
           wrongPassphrase:
               state.restoreError == OnboardRestoreError.wrongPassphrase,
           onRestore: () => _controller.dispatch(

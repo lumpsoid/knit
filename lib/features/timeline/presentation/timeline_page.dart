@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_gate.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 import 'package:knit/features/profile/profile_route.dart';
 import 'package:knit/features/search/presentation/search_page.dart';
 import 'package:knit/features/settings/presentation/settings_page.dart';
 import 'package:knit/features/share_capture/presentation/incoming_share_gate.dart';
-import 'package:knit/features/sync_status/presentation/sync_status_indicator.dart';
 import 'package:knit/features/timeline/presentation/timeline_action.dart';
 import 'package:knit/features/timeline/presentation/timeline_archive_page.dart';
 import 'package:knit/features/timeline/presentation/timeline_controller.dart';
@@ -21,6 +25,8 @@ import 'package:knit/features/timeline/presentation/widgets/timeline_collection_
 import 'package:knit/features/timeline/presentation/widgets/timeline_reorder_row.dart';
 import 'package:knit/features/timeline/presentation/widgets/pull_reveal_list.dart';
 import 'package:knit/sync/sync.dart';
+import 'package:knit/shared/sync_status/models/sync_status.dart';
+import 'package:knit/ui/sync_status_marker.dart';
 
 /// The Home / collections timeline (§4.1) — newest-updated first, not
 /// reorderable. Rows show title · last-card preview · count · last-updated.
@@ -46,6 +52,7 @@ class _TimelinePageState extends State<TimelinePage> {
     _controller
       ..onAttach(_onUiEffect)
       ..dispatch(const ViewAttached());
+    unawaited(TimelineScope.syncStatus.refresh());
   }
 
   @override
@@ -103,20 +110,19 @@ class _TimelinePageState extends State<TimelinePage> {
   /// → create → open. A title that reads like an existing collection offers
   /// to open that one instead.
   Future<void> _createCollection() async {
+    final existing = [
+      for (final summary in _controller.stateHolder.value.collections)
+        CollectionTitle(
+          collectionId: summary.collectionId,
+          title:
+              TimelineScope.collectionDetails.of(summary.collectionId)?.title ??
+              summary.title,
+        ),
+    ];
     final choice = await showNewCollectionBar(
       context,
       origin: _globalRect(_fabKey),
-      existing: [
-        for (final summary in _controller.stateHolder.value.collections)
-          CollectionTitle(
-            collectionId: summary.collectionId,
-            title:
-                TimelineScope.collectionDetails
-                    .of(summary.collectionId)
-                    ?.title ??
-                summary.title,
-          ),
-      ],
+      similarTo: (typed) => SimilarCollectionFinder.find(typed, existing),
       existingActionLabel: AppLocalizations.of(
         context,
       ).newCollectionOpenExisting,
@@ -193,7 +199,14 @@ class _TimelinePageState extends State<TimelinePage> {
                               context,
                             ).push(SettingsPage.route()),
                           ),
-                          const SyncStatusIndicator(),
+                          ValueListenableBuilder<SyncStatus>(
+                            valueListenable: TimelineScope.syncStatus,
+                            builder: (context, status, _) => SyncStatusMarker(
+                              status: status,
+                              onRefresh: () =>
+                                  unawaited(TimelineScope.syncStatus.refresh()),
+                            ),
+                          ),
                         ],
                 );
               },

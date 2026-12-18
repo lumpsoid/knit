@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/onboard/domain/identity_card.dart';
 
 /// The onboarding ceremony's steps: a welcome, then a nickname, then the
@@ -26,7 +26,7 @@ class OnboardState {
     this.nickname = '',
     this.identity,
     this.hasError = false,
-    this.restoreBundle,
+    this.restoreBackup,
     this.restoreError,
     this.restored = false,
   });
@@ -42,7 +42,7 @@ class OnboardState {
   final bool hasError;
 
   /// The picked backup, held while the user enters its passphrase.
-  final BackupBundle? restoreBundle;
+  final StagedBackup? restoreBackup;
 
   /// Why the last restore attempt failed (shown on the welcome or passphrase
   /// step); null when there's nothing to report.
@@ -63,7 +63,7 @@ class OnboardState {
     nickname: nickname ?? this.nickname,
     identity: identity ?? this.identity,
     hasError: hasError ?? this.hasError,
-    restoreBundle: restoreBundle,
+    restoreBackup: restoreBackup,
     restoreError: restoreError,
     restored: restored,
   );

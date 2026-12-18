@@ -160,8 +160,8 @@ the storages, the §7.1 canonical serializer + Ed25519 signing,
 links-out / home-timeline derivations.
 
 The **application is built** (on legacy patterns, see Architecture below) — seven features wired
-through abstractions (252 tests total): **App Launch** (init seam + destination
-resolver), the **Onboard** identity ceremony (welcome → nickname → explain +
+through abstractions (252 tests total): **App Launch** (now `lib/app/startup/`: bring
+the store up, then the first page), the **Onboard** identity ceremony (welcome → nickname → explain +
 Generate → generating → reveal `nickname#fingerprint`, writing the signed
 `profile` record), the **Timeline** (§4.1 home over `homeTimeline()`, with
 inline collection create + open), the **Collection** screen (§4.2 —
@@ -195,8 +195,8 @@ New UI code follows the architecture the rules block imports
 (`CODE-PRINCIPLES.md`, `ARCH-VIEW-CONTROLLER.md` + its Flutter binding).
 
 **Reference feature: none yet.** The existing features predate the
-architecture: `app_launch`, `onboard`, `timeline`, `collection`, `connections`,
-`card_edit` and `sync_status` use an FCIS contract (`package:fcis_core`,
+architecture: `onboard`, `timeline`, `collection`, `connections` and
+`card_edit` use an FCIS contract (`package:fcis_core`,
 described in `docs/architecture/*.md`), and the rest use an earlier lightweight
 controller + `ChangeNotifier` pattern. Neither is a model for new code. The
 git-task track `vc-arch` (meta `61e7c0`) migrates them feature by feature. No
@@ -211,9 +211,11 @@ The scaffolding migrated features use: `lib/core/result.dart` (the plain
 sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
 `lib/app/dependencies.dart` (`Dependencies`, built once in `main.dart`),
 `lib/app/router.dart` (go_router, behind `MaterialApp.router`) and
-`test/fakes/`. go_router is adopted gradually: the router maps `/` to App
-Launch, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
-page; unmigrated pages keep `Navigator.push` on top until their turn. Every
+`test/fakes/`. go_router is adopted gradually: the router maps `/` to the
+launch page, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
+page; unmigrated pages keep `Navigator.push` on top until their turn. Until
+`AppStartup` is ready the router redirects every path to `/`, then `/` to the
+first page; nothing goes back to `/` after launch. Every other
 root swap goes through `context.go`: a path pushed over a root that
 `Navigator.pushReplacement` swapped is lost and `/` is rebuilt; a path
 pushed from a `Navigator` page lands above it and pops back to it
@@ -300,10 +302,16 @@ a migrated one opens gets a route too (the Media overview,
 
 ### `lib/app/` — composition root (composition.md)
 - `app_config.dart` — immutable `AppConfig` graph selector (`AppEnvironment`
-  prod/dev, §2). `app_graph.dart` — the `AppGraph` cell the init seam populates.
-  `composition.dart` — pure `resolve*` functions of `AppConfig`.
-  `dependencies.dart` — `Dependencies`, the app-scope modules migrated
-  features get (the `AppGraph`, `ProfileRepository`). `router.dart` — `buildRouter`, the
+  prod/dev, §2). `app_graph.dart` — the `AppGraph` cell startup populates.
+  `composition.dart` — `resolveGraphInitializer(config, graph)`.
+  `dependencies.dart` — `Dependencies.production(config)`, the app-scope modules migrated
+  features get (the `AppGraph`, `AppStartup`, `ProfileRepository`, …).
+  `startup/` — `AppStartup` (a `ChangeNotifier`, sealed `StartupRunning | StartupFailed |
+  StartupReady(destination)`, guarded `start()`) owns the launch order: the
+  `GraphInitializer` boundary (`SqfliteGraphInitializer` / `InMemoryGraphInitializer`,
+  `Result`, binding store and blobs together), then the pure `LaunchDestination.of`
+  (identity + profile → timeline, else onboarding). `LaunchPage` is the splash with Retry;
+  the router's `refreshListenable` + `redirect` wait on it. `router.dart` — `buildRouter`, the
   go_router config; `KnitApp` builds it once.
   `schema/knit_migrations.dart` — the `package:sql_migrator` v1 baseline for the
   prod sqflite graph.
@@ -355,8 +363,7 @@ a migrated one opens gets a route too (the Media overview,
   `<feature>_controller.dart` · `<feature>_state.dart` (ChangeNotifier) ·
   `<feature>_page.dart`. In FCIS features (fcis.md §4–6.8), it holds state · action · effect ·
   ui_effect · updater · shell · loop · controller · module · scope · page.
-  FCIS-built: `app_launch`, `onboard`,
-  `timeline`, `collection`, `connections`, `card_edit`, `sync_status`.
+  FCIS-built: `onboard`, `timeline`, `collection`, `connections`, `card_edit`.
   Per-feature **narrow** ports return
   `Result` (result.md §9). `collection` adds a `*_route_args.dart` carrier
   (cross_feature §2) the Timeline writes and the Collection page reads;
@@ -388,11 +395,12 @@ a migrated one opens gets a route too (the Media overview,
   `ConnectionsBreadcrumb` (chips, back steps one back); each new focus shows
   `ConnectionsSkeletonRow`s, and no links and no mentions `ConnectionsEmptyView`
   (a card focus offers Make a link → the card_links picker, `MakeLinkEffect`).
-  `sync_status` (§4.8/§6.6) is a read-only feature with **no page**:
-  its view is `SyncStatusIndicator`, an app-bar marker over one app-wide
-  `SyncStatusScope` controller reading `pendingCount()`. Only the Timeline app
-  bar embeds it today, and it reads the count when it mounts — writes do not
-  refresh it. It carries no UiEffect/EffectEmitter (no one-shot effects).
+  The sync marker (§4.8/§6.6) is no feature: `lib/shared/sync_status/`'s
+  `SyncStatusRepository` caches the sealed `SyncStatus` (`Unknown | Known(pending) |
+  Unavailable`) over `pendingCount()`, streams it (`watch()`) and re-reads on `refresh()`
+  (deduped). `lib/ui/sync_status_marker.dart` draws it. Only the Timeline app bar shows it,
+  through the temporary `SyncStatusMirror`; the page refreshes it when it mounts and on a
+  tap — writes do not refresh it.
 - `collection` page widgets live in `presentation/widgets/` (one concern per
   file, each taking only the fields it renders). `CollectionFeed` owns the
   feed's view state: the animated-list mirror, scroll, older-page paging and
@@ -585,19 +593,26 @@ a migrated one opens gets a route too (the Media overview,
   The chip opens the card_links `LinkPickerSheet` with a `LinkFilterPick`
   (chosen targets ✓, a tap toggles). The Collection ⋮ sheet's "Find linked
   cards" opens search pre-filtered to that collection (`createSearch(filter:)`).
-- `new_collection` (§4.1) is the shared inline-create line, not a page.
+- The new-collection line (§4.1) is a shared view piece, `lib/ui/new_collection_bar.dart`:
   `showNewCollectionBar` grows the tapped button (the Timeline FAB, or share
   capture's "New collection" row) into a composer-style title line docked
-  above the keyboard, over a solid scrim. Sending creates, and back, a tap
-  outside or an empty title shrink it back. The pure `SimilarCollectionFinder`
-  (search's folding) flags a title like an existing collection, and the line
-  then offers that one instead ("Open" / "Save there").
-- `card_reader` (§4.10, lightweight): `CardReaderController` + `CardReaderState` + page over
-  the narrow `CardReaderReadRepository` (one card by id) and the `CardReaderRouteArgs`
-  carrier (`cardId`, `canEdit`). Actions sheet **Read** opens it
-  (`CollectionScope.createReader`). It is a leaf: Edit and Split pop a `CardReaderExit` and
-  the Collection page runs its own flows. A long card's feed "Read more"
-  (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
+  above the keyboard, over a solid scrim, and pops a `NewCollectionChoice`. Sending
+  creates, and back, a tap outside or an empty title shrink it back. The caller passes
+  `similarTo`, the pure `SimilarCollectionFinder` (`lib/shared/collections/`) over its own
+  `CollectionTitle`s; while it matches, the line offers that one instead ("Open" /
+  "Save there").
+- `lib/shared/text/` is matching text: `TextFolding.fold` (case, accents, `ё`; one
+  unit per unit, so indexes carry over) and `FoldedPhrase.parse` (folded phrase +
+  distinct terms). Search, card_links, connections' mentions and the finder use it.
+- `card_reader` (§4.10, migrated; `/cards/:id/read`, `CardReaderRoute`): `CardReaderController`
+  (sealed `CardReaderState`) over the concrete `CardReaderRepository` (one card by id, with
+  its collection's `CollectionOwnership`) and the shared `UrlOpener`. The `ReaderNote` decides
+  `canEdit` / `canSplit` itself. Actions sheet **Read** pushes the path. It is a leaf: Edit and
+  Split pop a `CardReaderExit` (in the route file) and the Collection page runs its own flows.
+  A long card's feed "Read more" (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
+- `lib/shared/url_opener/` is the one browser boundary: `UrlOpener.open(url)` →
+  `Result<void, UrlOpenFailure>`, realized by `UrlLauncherUrlOpener` (`package:url_launcher`).
+  The unmigrated features' `LinkLauncher` is a `result_dart` adapter over it.
 - `collection_share` (lightweight; design `docs/collection_share.md`, spec
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →
@@ -667,16 +682,23 @@ a migrated one opens gets a route too (the Media overview,
   `release(owner)`, pages read `AttachmentImageCacheState` via their scope.
   Shown images are held; released ones stay idle up to a byte budget (LRU).
   Seed just-stored picks with `put` instead of re-reading them.
-- `backup` + `settings` Data page (§4.5/§5) — identity and data go together.
-  A bundle (`BackupArchiveCodec`, format v2) is the signed log, the blobs, and
-  `identity.json`: the keypair sealed under the user's passphrase by
-  `IdentityKeyCipher` (`Argon2IdentityKeyCipher`: Argon2id on an isolate, then
-  XChaCha20-Poly1305). `BackupImportRepository.plan` asks the pure
+- `lib/shared/backup/` + the `settings` Data page (§4.5/§5) — identity and data
+  go together. A bundle (`BackupArchiveCodec`, format v2) is the signed log, the
+  blobs, and `identity.json`: the keypair sealed under the user's passphrase by
+  the `IdentityKeyCipher` boundary (`Argon2IdentityKeyCipher`: Argon2id on an
+  isolate, then XChaCha20-Poly1305). Two concrete repositories return core
+  `Result`s with the `BackupFailure` enum (`corrupt | wrongPassphrase |
+  missingIdentity | storage`) and log the cause where they catch it.
+  `BackupExportRepository.exportAll` writes the zip; `BackupImportRepository.stage`
+  reads a picked file into a `StagedBackup`, a handle that owns its staging dir
+  and knows the device's author, so `StagedBackup.kind` asks the pure
   `RestorePolicy`: this identity's own bundle → `merge`, another identity's →
   `replaceDevice` (erase, `SyncStore.adoptIdentity`, replay), and a v1 bundle on
-  a fresh device → `missingIdentity`. Settings "Reset identity" (the user types
-  their nickname to confirm) and replace both go through `DeviceEraser`
-  (`lib/app/`), which runs `SyncStore.resetDevice` and deletes the blobs.
+  a fresh device → `missingIdentity`. `merge(staged)` / `replaceDevice(staged, …)`
+  / `discard(staged)` take the handle (a wrong passphrase keeps it for a retry).
+  Settings "Reset identity" (the user types their nickname to confirm) and
+  replace both go through `DeviceEraser` (`lib/app/`, injected), which runs
+  `SyncStore.resetDevice` and deletes the blobs.
   Onboarding offers "Restore from backup" on its welcome step.
 - Archived collections (§3.4): a nullable, synced `collection.archived_at` (v6
   migration), written by `SyncStore.setCollectionArchived` on the content
@@ -699,8 +721,8 @@ a migrated one opens gets a route too (the Media overview,
   + `CardLinksState` + the one `LinkPickerSheet` (lazy two-level picker).
   Its search field (`LinkPickerView.onSearch` → `CardLinksController.search`)
   reads every card once per session (`loadAllCards`) and matches through the
-  pure `LinkTargetSearch` (every typed word starts a label word, search's
-  folding); the sheet and the "+" Connection mode both show it.
+  pure `LinkTargetSearch` (every typed word starts a label word, folded
+  by `shared/text`); the sheet and the "+" Connection mode both show it.
   Collection and Card Edit open the picker and add links through it; Card Edit
   and Connections remove links through it. The `LinkSource` rule (no self-link,
   no link to the card's own collection) lives in its domain. The picker marks

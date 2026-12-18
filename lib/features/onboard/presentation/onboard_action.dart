@@ -1,4 +1,4 @@
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/onboard/domain/identity_card.dart';
 import 'package:knit/features/onboard/presentation/onboard_state.dart';
 
@@ -61,8 +61,8 @@ class RestorePickCancelled extends OnboardAction {
 
 /// A backup with a keypair was picked — ask for its passphrase.
 class RestorePicked extends OnboardAction {
-  const RestorePicked(this.bundle);
-  final BackupBundle bundle;
+  const RestorePicked(this.staged);
+  final StagedBackup staged;
 }
 
 /// The restore can't go on (unreadable file, no keypair, or it failed).

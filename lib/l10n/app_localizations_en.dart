@@ -78,9 +78,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLaunchError => 'Couldn\'t start Knit';
 
   @override
-  String get appLaunchUnknownError => 'Unknown error';
-
-  @override
   String get onboardWelcomeTitle => 'Welcome to Knit';
 
   @override
@@ -201,7 +198,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newCollectionCreateTooltip => 'Create collection';
 
   @override
-  String get newCollectionExistingLead => 'You already have';
+  String newCollectionExisting(String title) {
+    return 'You already have $title';
+  }
 
   @override
   String get newCollectionOpenExisting => 'Open';
@@ -1838,6 +1837,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardReaderFailed => 'Couldn\'t open this card';
+
+  @override
+  String get cardReaderLinkOpenFailed => 'Couldn\'t open this link';
 
   @override
   String get collectionActionRead => 'Read';

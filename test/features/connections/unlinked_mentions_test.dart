@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
-import 'package:knit/features/search/domain/search_ranker.dart';
+import 'package:knit/shared/text/folded_phrase.dart';
 
 /// The §8.6.5 unlinked-mention rule: the folded title as a whole phrase on word
 /// boundaries, only cards a link may come from, newest first, capped.
@@ -135,7 +135,7 @@ void main() {
       expect(m.matchEnd, start + covers.length);
       final span = m.preview.substring(m.matchStart, m.matchEnd);
       expect(span, covers);
-      expect(SearchQuery.parse(span).phrase, SearchQuery.parse(title).phrase);
+      expect(FoldedPhrase.parse(span).phrase, FoldedPhrase.parse(title).phrase);
     }
 
     test('covers an accent-folded match as written in the card', () {

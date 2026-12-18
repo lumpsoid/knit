@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/app/app_graph.dart';
+import 'package:knit/app/device_eraser.dart';
+import 'package:knit/core/result.dart' as core;
 import 'package:knit/core/attachments/attachments.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
-import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/backup/models/kdf_params.dart';
+import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
 import 'package:knit/core/files/infra/infra.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
+import 'package:knit/shared/backup/backup_export_repository.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 import 'package:knit/features/settings/domain/settings_failure.dart';
 import 'package:knit/features/settings/domain/settings_read_repository.dart';
@@ -54,11 +56,14 @@ Future<String> _otherIdentityBackup() async {
   await other.store.create(EntityType.collection, 'theirs', const {
     'title': 'Theirs',
   });
-  final archive = await SyncStoreBackupExportRepository(
+  final archive = await BackupExportRepository(
     graph: other,
     cipher: _cipher,
   ).exportAll(_passphrase);
-  return archive.getOrThrow().path;
+  return switch (archive) {
+    core.Ok(:final value) => value.path,
+    core.Err(:final failure) => throw StateError('export failed: $failure'),
+  };
 }
 
 void main() {
@@ -104,12 +109,13 @@ void main() {
       identityResetRepository: SyncStoreSettingsIdentityResetRepository(
         graph: graph,
       ),
-      backupExportRepository: SyncStoreBackupExportRepository(
+      backupExportRepository: BackupExportRepository(
         graph: graph,
         cipher: _cipher,
       ),
-      backupImportRepository: SyncStoreBackupImportRepository(
+      backupImportRepository: BackupImportRepository(
         graph: graph,
+        eraser: DeviceEraser(graph: graph),
         cipher: _cipher,
         scratch: DirectoryScratchSpace(() async => tmp),
       ),
@@ -262,8 +268,12 @@ void main() {
       );
       final staging = Directory('${tmp.path}/knit-backup-import');
       expect(staging.existsSync(), isTrue);
+      final held = dispatched.whereType<RestoreAwaitingPassphrase>().single;
 
-      await shell.run(const DiscardRestoreEffect(), dispatch: dispatched.add);
+      await shell.run(
+        DiscardRestoreEffect(held.staged),
+        dispatch: dispatched.add,
+      );
 
       expect(staging.existsSync(), isFalse);
     });
@@ -274,13 +284,13 @@ void main() {
         const RunDataActionEffect(DataAction.importData),
         dispatch: dispatched.add,
       );
-      final bundle = dispatched.whereType<RestoreAwaitingPassphrase>().single;
+      final held = dispatched.whereType<RestoreAwaitingPassphrase>().single;
       final authorBefore = await graph.store.authorPubkey();
       uiEffects.clear();
       dispatched.clear();
 
       await shell.run(
-        RunReplaceDeviceEffect(bundle.bundle, 'wrong horse'),
+        RunReplaceDeviceEffect(held.staged, 'wrong horse'),
         dispatch: dispatched.add,
       );
 
@@ -301,14 +311,14 @@ void main() {
         const RunDataActionEffect(DataAction.importData),
         dispatch: dispatched.add,
       );
-      final bundle = dispatched.whereType<RestoreAwaitingPassphrase>().single;
+      final held = dispatched.whereType<RestoreAwaitingPassphrase>().single;
 
       await shell.run(
-        RunReplaceDeviceEffect(bundle.bundle, _passphrase),
+        RunReplaceDeviceEffect(held.staged, _passphrase),
         dispatch: dispatched.add,
       );
 
-      expect(await graph.store.authorPubkey(), bundle.bundle.author);
+      expect(await graph.store.authorPubkey(), held.staged.bundle.author);
       final titles = (await graph.store.readAll(
         EntityType.collection,
       )).map((c) => c.content['title']);

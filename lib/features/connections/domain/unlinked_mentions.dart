@@ -1,5 +1,6 @@
 import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/search/domain/search_ranker.dart';
+import 'package:knit/shared/text/folded_phrase.dart';
+import 'package:knit/shared/text/text_folding.dart';
 
 /// One live card the "Mentioned in" section (§4.4, §8.6.5) may list: its text,
 /// the collection that holds it, and whether this identity may write a link
@@ -179,7 +180,7 @@ abstract final class UnlinkedMentionFinder {
     required String title,
     required MentionCorpus corpus,
   }) {
-    final query = SearchQuery.parse(title);
+    final query = FoldedPhrase.parse(title);
     final phrase = query.phrase;
     if (phrase.length < minLength) return UnlinkedMentions.none;
     if (query.terms.length == 1 && commonWords.contains(phrase)) {
@@ -197,7 +198,7 @@ abstract final class UnlinkedMentionFinder {
       if (!source.canLinkToCollection(collectionId)) continue;
       // Same-length folding, so an index into the folded text indexes [flat].
       final flat = card.text.trim().replaceAll(_whitespace, ' ');
-      final at = _mention(SearchNormalizer.normalize(flat), phrase);
+      final at = _mention(TextFolding.fold(flat), phrase);
       if (at != null) found.add((card: card, flat: flat, at: at));
     }
 

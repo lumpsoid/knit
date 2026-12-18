@@ -1,4 +1,4 @@
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 
 /// The data-management actions on the Data subpage (§4 settings). A backup
@@ -78,8 +78,8 @@ class ExportRequested extends SettingsAction {
 /// A picked bundle belongs to another identity: hold it while the user confirms
 /// replacing this device and enters the bundle's passphrase.
 class RestoreAwaitingPassphrase extends SettingsAction {
-  const RestoreAwaitingPassphrase(this.bundle);
-  final BackupBundle bundle;
+  const RestoreAwaitingPassphrase(this.staged);
+  final StagedBackup staged;
 }
 
 /// The user confirmed replacing this device with the held bundle.

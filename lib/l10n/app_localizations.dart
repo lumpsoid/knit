@@ -236,12 +236,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t start Knit'**
   String get appLaunchError;
 
-  /// No description provided for @appLaunchUnknownError.
-  ///
-  /// In en, this message translates to:
-  /// **'Unknown error'**
-  String get appLaunchUnknownError;
-
   /// No description provided for @onboardWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -452,11 +446,11 @@ abstract class AppLocalizations {
   /// **'Create collection'**
   String get newCollectionCreateTooltip;
 
-  /// No description provided for @newCollectionExistingLead.
+  /// Hint over the new-collection line; {title} is an existing collection's title, shown bold.
   ///
   /// In en, this message translates to:
-  /// **'You already have'**
-  String get newCollectionExistingLead;
+  /// **'You already have {title}'**
+  String newCollectionExisting(String title);
 
   /// No description provided for @newCollectionOpenExisting.
   ///
@@ -3067,6 +3061,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open this card'**
   String get cardReaderFailed;
+
+  /// No description provided for @cardReaderLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this link'**
+  String get cardReaderLinkOpenFailed;
 
   /// No description provided for @collectionActionRead.
   ///

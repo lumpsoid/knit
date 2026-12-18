@@ -30,7 +30,6 @@
   "errorGeneric": "Something went wrong",
 
   "appLaunchError": "Couldn't start Knit",
-  "appLaunchUnknownError": "Unknown error",
 
   "onboardWelcomeTitle": "Welcome to Knit",
   "onboardWelcomeBody": "Capture anything as cards, woven together in your own collections. Local-first — your data lives on your device.",
@@ -78,7 +77,15 @@
   "timelineCollectionFab": "Collection",
   "newCollectionHint": "What's this about?",
   "newCollectionCreateTooltip": "Create collection",
-  "newCollectionExistingLead": "You already have",
+  "newCollectionExisting": "You already have {title}",
+  "@newCollectionExisting": {
+    "description": "Hint over the new-collection line; {title} is an existing collection's title, shown bold.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "newCollectionOpenExisting": "Open",
   "newCollectionSaveThere": "Save there",
   "timelineDeleteTitle": "Delete collection?",
@@ -858,6 +865,7 @@
   "cardReaderCopyAll": "Copy all",
   "cardReaderGone": "This card is gone",
   "cardReaderFailed": "Couldn't open this card",
+  "cardReaderLinkOpenFailed": "Couldn't open this link",
   "collectionActionRead": "Read",
   "collectionCardReadMore": "Read more",
   "collectionActionSplit": "Split into cards…",

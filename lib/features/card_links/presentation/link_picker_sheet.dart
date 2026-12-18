@@ -5,7 +5,10 @@ import 'package:knit/core/recents/presentation/recent_targets_row.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/card_links/presentation/card_links_state.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// The one link picker (§4.4) the Collection screen and the Card Edit page both
@@ -74,15 +77,16 @@ class LinkPickerSheet extends StatefulWidget {
       for (final c in state.collections ?? const <LinkTarget>[])
         if (state.canLinkToCollection(c.id)) c,
     ];
+    final existing = [
+      for (final c in offered)
+        CollectionTitle(collectionId: c.id, title: c.label),
+    ];
     final made = await showNewCollectionBar(
       context,
       origin: origin,
       originColor: Theme.of(context).colorScheme.surfaceContainerLow,
       originRadius: 0,
-      existing: [
-        for (final c in offered)
-          CollectionTitle(collectionId: c.id, title: c.label),
-      ],
+      similarTo: (typed) => SimilarCollectionFinder.find(typed, existing),
       existingActionLabel: AppLocalizations.of(context).linkPickerLinkThere,
     );
     return switch (made) {
