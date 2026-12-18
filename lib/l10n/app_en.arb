@@ -77,7 +77,15 @@
   "timelineCollectionFab": "Collection",
   "newCollectionHint": "What's this about?",
   "newCollectionCreateTooltip": "Create collection",
-  "newCollectionExistingLead": "You already have",
+  "newCollectionExisting": "You already have {title}",
+  "@newCollectionExisting": {
+    "description": "Hint over the new-collection line; {title} is an existing collection's title, shown bold.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "newCollectionOpenExisting": "Open",
   "newCollectionSaveThere": "Save there",
   "timelineDeleteTitle": "Delete collection?",

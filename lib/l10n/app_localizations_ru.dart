@@ -198,7 +198,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get newCollectionCreateTooltip => 'Создать коллекцию';
 
   @override
-  String get newCollectionExistingLead => 'У вас уже есть';
+  String newCollectionExisting(String title) {
+    return 'У вас уже есть $title';
+  }
 
   @override
   String get newCollectionOpenExisting => 'Открыть';

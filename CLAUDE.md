@@ -593,13 +593,17 @@ a migrated one opens gets a route too (the Media overview,
   The chip opens the card_links `LinkPickerSheet` with a `LinkFilterPick`
   (chosen targets ✓, a tap toggles). The Collection ⋮ sheet's "Find linked
   cards" opens search pre-filtered to that collection (`createSearch(filter:)`).
-- `new_collection` (§4.1) is the shared inline-create line, not a page.
+- The new-collection line (§4.1) is a shared view piece, `lib/ui/new_collection_bar.dart`:
   `showNewCollectionBar` grows the tapped button (the Timeline FAB, or share
   capture's "New collection" row) into a composer-style title line docked
-  above the keyboard, over a solid scrim. Sending creates, and back, a tap
-  outside or an empty title shrink it back. The pure `SimilarCollectionFinder`
-  (search's folding) flags a title like an existing collection, and the line
-  then offers that one instead ("Open" / "Save there").
+  above the keyboard, over a solid scrim, and pops a `NewCollectionChoice`. Sending
+  creates, and back, a tap outside or an empty title shrink it back. The caller passes
+  `similarTo`, the pure `SimilarCollectionFinder` (`lib/shared/collections/`) over its own
+  `CollectionTitle`s; while it matches, the line offers that one instead ("Open" /
+  "Save there").
+- `lib/shared/text/` is matching text: `TextFolding.fold` (case, accents, `ё`; one
+  unit per unit, so indexes carry over) and `FoldedPhrase.parse` (folded phrase +
+  distinct terms). Search, card_links, connections' mentions and the finder use it.
 - `card_reader` (§4.10, migrated; `/cards/:id/read`, `CardReaderRoute`): `CardReaderController`
   (sealed `CardReaderState`) over the concrete `CardReaderRepository` (one card by id, with
   its collection's `CollectionOwnership`) and the shared `UrlOpener`. The `ReaderNote` decides
@@ -710,8 +714,8 @@ a migrated one opens gets a route too (the Media overview,
   + `CardLinksState` + the one `LinkPickerSheet` (lazy two-level picker).
   Its search field (`LinkPickerView.onSearch` → `CardLinksController.search`)
   reads every card once per session (`loadAllCards`) and matches through the
-  pure `LinkTargetSearch` (every typed word starts a label word, search's
-  folding); the sheet and the "+" Connection mode both show it.
+  pure `LinkTargetSearch` (every typed word starts a label word, folded
+  by `shared/text`); the sheet and the "+" Connection mode both show it.
   Collection and Card Edit open the picker and add links through it; Card Edit
   and Connections remove links through it. The `LinkSource` rule (no self-link,
   no link to the card's own collection) lives in its domain. The picker marks

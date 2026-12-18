@@ -1,39 +1,23 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:knit/features/new_collection/domain/similar_collection.dart';
 import 'package:knit/l10n/app_localizations.dart';
-
-/// What the user chose in the new-collection bar.
-sealed class NewCollectionChoice {
-  const NewCollectionChoice();
-}
-
-/// Create a collection with this (trimmed, non-empty) [title].
-class NewCollectionCreate extends NewCollectionChoice {
-  const NewCollectionCreate(this.title);
-  final String title;
-}
-
-/// Use the existing collection the bar suggested instead.
-class NewCollectionUseExisting extends NewCollectionChoice {
-  const NewCollectionUseExisting(this.collectionId);
-  final String collectionId;
-}
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 
 /// Inline collection creation (§4.1): the button that was tapped grows into a
 /// composer line docked above the keyboard — an icon, the title/theme field
 /// and a send arrow — over a dimmed page. Sending creates; back, a tap outside
 /// or an empty title shrinks the line back into [origin] and creates nothing.
-/// While the title reads like one of [existing], a hint above the line offers
-/// that collection instead ([existingActionLabel]).
+/// While [similarTo] finds an existing collection the title reads like, a
+/// hint above the line offers that one instead ([existingActionLabel]).
 ///
 /// [origin] is the tapped button's global rect, painted from [originColor]
 /// with [originRadius]; null grows the line from the bottom centre.
 Future<NewCollectionChoice?> showNewCollectionBar(
   BuildContext context, {
   required Rect? origin,
-  required List<CollectionTitle> existing,
+  required CollectionTitle? Function(String typed) similarTo,
   required String existingActionLabel,
   Color? originColor,
   double originRadius = 16,
@@ -44,7 +28,7 @@ Future<NewCollectionChoice?> showNewCollectionBar(
       origin: origin,
       originColor: originColor ?? scheme.primaryContainer,
       originRadius: originRadius,
-      existing: existing,
+      similarTo: similarTo,
       existingActionLabel: existingActionLabel,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       scrim: scheme.scrim.withValues(alpha: 0.32),
@@ -52,12 +36,12 @@ Future<NewCollectionChoice?> showNewCollectionBar(
   );
 }
 
-class _NewCollectionRoute extends PopupRoute<NewCollectionChoice> {
+final class _NewCollectionRoute extends PopupRoute<NewCollectionChoice> {
   _NewCollectionRoute({
     required this.origin,
     required this.originColor,
     required this.originRadius,
-    required this.existing,
+    required this.similarTo,
     required this.existingActionLabel,
     required this.barrierLabel,
     required Color scrim,
@@ -66,7 +50,7 @@ class _NewCollectionRoute extends PopupRoute<NewCollectionChoice> {
   final Rect? origin;
   final Color originColor;
   final double originRadius;
-  final List<CollectionTitle> existing;
+  final CollectionTitle? Function(String typed) similarTo;
   final String existingActionLabel;
   final Color _scrim;
 
@@ -105,7 +89,7 @@ class _NewCollectionRoute extends PopupRoute<NewCollectionChoice> {
       origin: origin,
       originColor: originColor,
       originRadius: originRadius,
-      existing: existing,
+      similarTo: similarTo,
       existingActionLabel: existingActionLabel,
     );
   }
@@ -119,14 +103,14 @@ class _NewCollectionRoute extends PopupRoute<NewCollectionChoice> {
 
 /// Positions the line: lerps it between [origin] and its dock above the
 /// keyboard as [animation] runs, and keeps the hint just above it.
-class _NewCollectionLayer extends StatelessWidget {
+final class _NewCollectionLayer extends StatelessWidget {
   const _NewCollectionLayer({
     required this.animation,
     required this.sent,
     required this.origin,
     required this.originColor,
     required this.originRadius,
-    required this.existing,
+    required this.similarTo,
     required this.existingActionLabel,
   });
 
@@ -142,7 +126,7 @@ class _NewCollectionLayer extends StatelessWidget {
   final Rect? origin;
   final Color originColor;
   final double originRadius;
-  final List<CollectionTitle> existing;
+  final CollectionTitle? Function(String typed) similarTo;
   final String existingActionLabel;
 
   @override
@@ -154,7 +138,7 @@ class _NewCollectionLayer extends StatelessWidget {
     // The line's own content builds once; the animation only moves its frame.
     final content = _NewCollectionLine(
       sent: sent,
-      existing: existing,
+      similarTo: similarTo,
       existingActionLabel: existingActionLabel,
     );
     return LayoutBuilder(
@@ -239,22 +223,22 @@ class _NewCollectionLayer extends StatelessWidget {
 
 /// The line's content: the hint (when the title matches an existing
 /// collection) stacked over the icon · field · send row.
-class _NewCollectionLine extends StatefulWidget {
+final class _NewCollectionLine extends StatefulWidget {
   const _NewCollectionLine({
     required this.sent,
-    required this.existing,
+    required this.similarTo,
     required this.existingActionLabel,
   });
 
   final ValueNotifier<bool> sent;
-  final List<CollectionTitle> existing;
+  final CollectionTitle? Function(String typed) similarTo;
   final String existingActionLabel;
 
   @override
   State<_NewCollectionLine> createState() => _NewCollectionLineState();
 }
 
-class _NewCollectionLineState extends State<_NewCollectionLine> {
+final class _NewCollectionLineState extends State<_NewCollectionLine> {
   // Disposed with the route's widget, not when the push future completes — the
   // exit animation still rebuilds the field.
   final TextEditingController _field = TextEditingController();
@@ -289,7 +273,7 @@ class _NewCollectionLineState extends State<_NewCollectionLine> {
       valueListenable: _field,
       builder: (context, value, _) {
         final hasTitle = value.text.trim().isNotEmpty;
-        final match = SimilarCollectionFinder.find(value.text, widget.existing);
+        final match = widget.similarTo(value.text);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -357,7 +341,7 @@ class _NewCollectionLineState extends State<_NewCollectionLine> {
 }
 
 /// "You already have **Title**" with a button that takes that one instead.
-class _ExistingHint extends StatelessWidget {
+final class _ExistingHint extends StatelessWidget {
   const _ExistingHint({
     required this.title,
     required this.actionLabel,
@@ -384,15 +368,7 @@ class _ExistingHint extends StatelessWidget {
           children: [
             Expanded(
               child: Text.rich(
-                TextSpan(
-                  text: '${l10n.newCollectionExistingLead} ',
-                  children: [
-                    TextSpan(
-                      text: title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
+                _bolded(l10n.newCollectionExisting(title), title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -404,6 +380,22 @@ class _ExistingHint extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// [sentence] with the first [part] in it bold; the translation places it.
+  static TextSpan _bolded(String sentence, String part) {
+    final at = sentence.indexOf(part);
+    if (at < 0) return TextSpan(text: sentence);
+    return TextSpan(
+      children: [
+        TextSpan(text: sentence.substring(0, at)),
+        TextSpan(
+          text: part,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        TextSpan(text: sentence.substring(at + part.length)),
+      ],
     );
   }
 }

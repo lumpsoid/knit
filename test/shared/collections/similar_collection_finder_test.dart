@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/new_collection/domain/similar_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
 
 /// The duplicate hint behind the new-collection line: identical (folded) titles
 /// win, otherwise every typed word must start a word of the title, and very

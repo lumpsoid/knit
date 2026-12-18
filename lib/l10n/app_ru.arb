@@ -74,7 +74,7 @@
   "timelineCollectionFab": "Коллекция",
   "newCollectionHint": "О чём эта коллекция?",
   "newCollectionCreateTooltip": "Создать коллекцию",
-  "newCollectionExistingLead": "У вас уже есть",
+  "newCollectionExisting": "У вас уже есть {title}",
   "newCollectionOpenExisting": "Открыть",
   "newCollectionSaveThere": "Сохранить туда",
   "timelineDeleteTitle": "Удалить коллекцию?",

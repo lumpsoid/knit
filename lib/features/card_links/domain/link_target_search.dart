@@ -1,5 +1,5 @@
 import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/search/domain/search_ranker.dart';
+import 'package:knit/shared/text/folded_phrase.dart';
 
 /// The link picker's search (§4.4): a target matches when every typed word
 /// starts a word of its label, with search's folding (case, accents). Kept in
@@ -7,14 +7,14 @@ import 'package:knit/features/search/domain/search_ranker.dart';
 abstract final class LinkTargetSearch {
   static const int maxCards = 30;
 
-  static bool matches(SearchQuery query, String label) {
+  static bool matches(FoldedPhrase query, String label) {
     if (query.isEmpty) return false;
-    final words = SearchQuery.parse(label).terms;
+    final words = FoldedPhrase.parse(label).terms;
     return query.terms.every((t) => words.any((w) => w.startsWith(t)));
   }
 
   static List<LinkTarget> collections(String typed, List<LinkTarget> all) {
-    final query = SearchQuery.parse(typed);
+    final query = FoldedPhrase.parse(typed);
     return [
       for (final c in all)
         if (matches(query, c.label)) c,
@@ -25,7 +25,7 @@ abstract final class LinkTargetSearch {
     String typed,
     List<CardInCollection> all,
   ) {
-    final query = SearchQuery.parse(typed);
+    final query = FoldedPhrase.parse(typed);
     return [
       for (final c in all)
         if (matches(query, c.card.label)) c,

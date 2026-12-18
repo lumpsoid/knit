@@ -67,7 +67,10 @@ import 'package:knit/features/collection_share/presentation/collection_share_exp
 import 'package:knit/features/collection_share/presentation/collection_share_export_sheet.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
 import 'package:knit/features/connections/presentation/connections_page.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 
 /// The Collection screen (§4.2) — a chat-style card feed (oldest at top), a
 /// bottom composer, a "+" add-block sheet, per-card actions, and drag-to-reorder
@@ -890,15 +893,16 @@ class _CollectionPageState extends State<CollectionPage> {
   /// title that reads like one of the targets offers to move there instead.
   Future<void> _moveToNewCollection(Rect? origin) async {
     final targets = _controller.stateHolder.value.moveTargets;
+    final existing = [
+      for (final t in targets)
+        CollectionTitle(collectionId: t.collectionId, title: t.title),
+    ];
     final choice = await showNewCollectionBar(
       context,
       origin: origin,
       originColor: Theme.of(context).colorScheme.surfaceContainerLow,
       originRadius: 0,
-      existing: [
-        for (final t in targets)
-          CollectionTitle(collectionId: t.collectionId, title: t.title),
-      ],
+      similarTo: (typed) => SimilarCollectionFinder.find(typed, existing),
       existingActionLabel: AppLocalizations.of(context).collectionMoveThere,
     );
     if (!mounted) return;

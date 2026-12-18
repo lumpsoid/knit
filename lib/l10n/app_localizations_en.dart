@@ -198,7 +198,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newCollectionCreateTooltip => 'Create collection';
 
   @override
-  String get newCollectionExistingLead => 'You already have';
+  String newCollectionExisting(String title) {
+    return 'You already have $title';
+  }
 
   @override
   String get newCollectionOpenExisting => 'Open';

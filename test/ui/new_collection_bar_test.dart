@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// The inline new-collection line (§4.1): sending a title creates, an empty
@@ -25,7 +28,8 @@ void main() {
                   choice = await showNewCollectionBar(
                     context,
                     origin: const Rect.fromLTWH(300, 500, 80, 56),
-                    existing: existing,
+                    similarTo: (typed) =>
+                        SimilarCollectionFinder.find(typed, existing),
                     existingActionLabel: 'Open',
                   );
                 },

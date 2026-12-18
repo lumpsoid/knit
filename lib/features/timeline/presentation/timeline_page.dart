@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/collection_widget/presentation/collection_widget_gate.dart';
-import 'package:knit/features/new_collection/new_collection.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/collections/similar_collection_finder.dart';
+import 'package:knit/ui/new_collection_bar.dart';
+import 'package:knit/ui/new_collection_choice.dart';
 import 'package:knit/features/profile/profile_route.dart';
 import 'package:knit/features/search/presentation/search_page.dart';
 import 'package:knit/features/settings/presentation/settings_page.dart';
@@ -107,20 +110,19 @@ class _TimelinePageState extends State<TimelinePage> {
   /// → create → open. A title that reads like an existing collection offers
   /// to open that one instead.
   Future<void> _createCollection() async {
+    final existing = [
+      for (final summary in _controller.stateHolder.value.collections)
+        CollectionTitle(
+          collectionId: summary.collectionId,
+          title:
+              TimelineScope.collectionDetails.of(summary.collectionId)?.title ??
+              summary.title,
+        ),
+    ];
     final choice = await showNewCollectionBar(
       context,
       origin: _globalRect(_fabKey),
-      existing: [
-        for (final summary in _controller.stateHolder.value.collections)
-          CollectionTitle(
-            collectionId: summary.collectionId,
-            title:
-                TimelineScope.collectionDetails
-                    .of(summary.collectionId)
-                    ?.title ??
-                summary.title,
-          ),
-      ],
+      similarTo: (typed) => SimilarCollectionFinder.find(typed, existing),
       existingActionLabel: AppLocalizations.of(
         context,
       ).newCollectionOpenExisting,
