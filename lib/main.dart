@@ -88,9 +88,6 @@ import 'package:knit/features/settings/presentation/settings_action.dart';
 import 'package:knit/features/settings/presentation/settings_module.dart';
 import 'package:knit/features/settings/presentation/settings_scope.dart';
 import 'package:knit/features/settings/presentation/settings_state.dart';
-import 'package:knit/features/sync_status/infra/sync_store_sync_status_read_repository.dart';
-import 'package:knit/features/sync_status/presentation/sync_status_module.dart';
-import 'package:knit/features/sync_status/presentation/sync_status_scope.dart';
 import 'package:knit/features/timeline/infra/shared_preferences_timeline_order_repository.dart';
 import 'package:knit/features/timeline/infra/shared_preferences_timeline_pin_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_hub_repository.dart';
@@ -192,14 +189,6 @@ void bootstrap(AppConfig config) {
     ).controller,
   );
 
-  // The app-wide sync marker (§4.8/§6.6): a single lazy controller every
-  // content page's app bar shares via SyncStatusScope.
-  SyncStatusScope.setFactory(
-    () => SyncStatusModule(
-      readRepository: SyncStoreSyncStatusReadRepository(graph: graph),
-    ).controller,
-  );
-
   // App-wide UI preferences (theme + language, §4 settings): one shared, lazily
   // built controller the root [KnitApp] observes and every settings page uses.
   // Persisted in shared_preferences — device-local config, not synced graph
@@ -296,6 +285,7 @@ void bootstrap(AppConfig config) {
   // they migrate; every header edit goes through the repository.
   final collections = dependencies.collections;
   TimelineScope.setCollectionDetails(dependencies.collectionHeaders);
+  TimelineScope.setSyncStatus(dependencies.syncStatusState);
   CollectionScope.setCollectionDetails(dependencies.collectionHeaders);
 
   // The pickers' "Recent" rows (§4.2/§4.4): the collections last moved into

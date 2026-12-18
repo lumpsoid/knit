@@ -15,6 +15,8 @@ import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/shared/sync_status/sync_status_mirror.dart';
+import 'package:knit/shared/sync_status/sync_status_repository.dart';
 import 'package:knit/shared/url_opener/url_launcher_url_opener.dart';
 import 'package:knit/shared/url_opener/url_opener.dart';
 
@@ -38,6 +40,8 @@ final class Dependencies {
     required this.playbackState,
     required this.urls,
     required this.cardReader,
+    required this.syncStatus,
+    required this.syncStatusState,
   });
 
   /// The production graph. Which store backs it (in-memory or sqflite) is the
@@ -57,6 +61,7 @@ final class Dependencies {
       player: AudioPlayersAudioPlayer(),
       attachments: attachmentReads,
     );
+    final syncStatus = SyncStatusRepository(graph: graph);
     return Dependencies(
       graph: graph,
       profiles: ProfileRepository(graph: graph),
@@ -70,6 +75,8 @@ final class Dependencies {
       playbackState: AudioPlaybackMirror(playback),
       urls: UrlLauncherUrlOpener(),
       cardReader: CardReaderRepository(graph: graph),
+      syncStatus: syncStatus,
+      syncStatusState: SyncStatusMirror(syncStatus),
     );
   }
 
@@ -108,4 +115,10 @@ final class Dependencies {
 
   /// One card for the full-screen reader.
   final CardReaderRepository cardReader;
+
+  /// Whether this device's changes are shared (§6.6).
+  final SyncStatusRepository syncStatus;
+
+  /// [syncStatus] for the Timeline page, not migrated yet.
+  final SyncStatusMirror syncStatusState;
 }

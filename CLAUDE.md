@@ -195,8 +195,8 @@ New UI code follows the architecture the rules block imports
 (`CODE-PRINCIPLES.md`, `ARCH-VIEW-CONTROLLER.md` + its Flutter binding).
 
 **Reference feature: none yet.** The existing features predate the
-architecture: `app_launch`, `onboard`, `timeline`, `collection`, `connections`,
-`card_edit` and `sync_status` use an FCIS contract (`package:fcis_core`,
+architecture: `app_launch`, `onboard`, `timeline`, `collection`, `connections`
+and `card_edit` use an FCIS contract (`package:fcis_core`,
 described in `docs/architecture/*.md`), and the rest use an earlier lightweight
 controller + `ChangeNotifier` pattern. Neither is a model for new code. The
 git-task track `vc-arch` (meta `61e7c0`) migrates them feature by feature. No
@@ -356,7 +356,7 @@ a migrated one opens gets a route too (the Media overview,
   `<feature>_page.dart`. In FCIS features (fcis.md §4–6.8), it holds state · action · effect ·
   ui_effect · updater · shell · loop · controller · module · scope · page.
   FCIS-built: `app_launch`, `onboard`,
-  `timeline`, `collection`, `connections`, `card_edit`, `sync_status`.
+  `timeline`, `collection`, `connections`, `card_edit`.
   Per-feature **narrow** ports return
   `Result` (result.md §9). `collection` adds a `*_route_args.dart` carrier
   (cross_feature §2) the Timeline writes and the Collection page reads;
@@ -388,11 +388,12 @@ a migrated one opens gets a route too (the Media overview,
   `ConnectionsBreadcrumb` (chips, back steps one back); each new focus shows
   `ConnectionsSkeletonRow`s, and no links and no mentions `ConnectionsEmptyView`
   (a card focus offers Make a link → the card_links picker, `MakeLinkEffect`).
-  `sync_status` (§4.8/§6.6) is a read-only feature with **no page**:
-  its view is `SyncStatusIndicator`, an app-bar marker over one app-wide
-  `SyncStatusScope` controller reading `pendingCount()`. Only the Timeline app
-  bar embeds it today, and it reads the count when it mounts — writes do not
-  refresh it. It carries no UiEffect/EffectEmitter (no one-shot effects).
+  The sync marker (§4.8/§6.6) is no feature: `lib/shared/sync_status/`'s
+  `SyncStatusRepository` caches the sealed `SyncStatus` (`Unknown | Known(pending) |
+  Unavailable`) over `pendingCount()`, streams it (`watch()`) and re-reads on `refresh()`
+  (deduped). `lib/ui/sync_status_marker.dart` draws it. Only the Timeline app bar shows it,
+  through the temporary `SyncStatusMirror`; the page refreshes it when it mounts and on a
+  tap — writes do not refresh it.
 - `collection` page widgets live in `presentation/widgets/` (one concern per
   file, each taking only the fields it renders). `CollectionFeed` owns the
   feed's view state: the animated-list mirror, scroll, older-page paging and
