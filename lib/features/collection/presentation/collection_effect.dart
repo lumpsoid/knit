@@ -2,6 +2,7 @@ import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/connection_card_text.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
 

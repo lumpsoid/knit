@@ -505,7 +505,7 @@ a migrated one opens gets a route too (the Media overview,
   `SyncStore.splitCard` (the card keeps its id + first part; new cards in one transaction)
   → `CollectionCardSplitUiEffect` (`count` = total cards made, new + original).
 - Collections as hubs (§3, read-side only, no new field). `collection` feed:
-  the pure `LinkTile.targetOf` (`domain/link_tile.dart`) picks a card whose
+  the pure `ConnectionCard.targetOf` (`lib/shared/cards/`) picks a card whose
   whole purpose is linking to a collection or a card (no attachment, one link
   out, text blank or one short label line). `FeedCard.linkTile` is the sealed
   `LinkTile`: `CollectionLinkTile` or `CardLinkTile`. The read repo batches
@@ -525,7 +525,7 @@ a migrated one opens gets a route too (the Media overview,
   preview and link chips). `SyncStoreTimelineRepository` attaches a
   Connection card's target to its `CardPreview.linkTarget` (one `linksOutOf`
   read, one `getMany` of the target cards) through the pure
-  `TimelineConnectionPreview` (`LinkTile.targetOf` again); a gone target
+  `TimelineConnectionPreview` (`ConnectionCard.targetOf` again); a gone target
   keeps the generic label.
 - Link chips + backlinks badge (§4.2). The read repo reads `linksOutOf` and
   `SyncStore.backlinkCounts` once for the whole page (the collection's own
@@ -604,8 +604,13 @@ a migrated one opens gets a route too (the Media overview,
 - `lib/shared/text/` is matching text: `TextFolding.fold` (case, accents, `ё`; one
   unit per unit, so indexes carry over) and `FoldedPhrase.parse` (folded phrase +
   distinct terms). Search, card_links, connections' mentions and the finder use it.
+- `lib/shared/cards/` is what every feature knows of a card: `models/card_kind.dart`
+  (`CardKind`, its tag, `forText` / `forFileMime`, `namedByFile`), the Connection-card rule
+  `ConnectionCard.targetOf` and the linked-card `CardPreviewText.of`. The feed's own view
+  models (`FeedCard`, `LinkTile`, `LinkChip`) stay in `collection`.
 - `lib/shared/links/` is a link seen from one end: `models/` (`ConnectedEntityKind`,
-  `ConnectionDirection`, the sealed `EndpointPreview`, `ConnectionItem`, `CollectionOpening`)
+  `ConnectionDirection`, the sealed `EndpointPreview`, `ConnectionItem`, `CollectionOpening`,
+  `CardLinkOut`)
   and `EndpointPreviews`, the batched endpoint reads over the store. Connections lists them;
   Card Edit lists a card's links out with the same rows.
 - `card_reader` (§4.10, migrated; `/cards/:id/read`, `CardReaderRoute`): `CardReaderController`
@@ -762,7 +767,7 @@ a migrated one opens gets a route too (the Media overview,
   the slide's first card id). `SlideScroll` turns the vertical `PageView` when long
   notes overscroll. `ScreenAwakePort` (`wakelock_plus`) keeps the screen on.
   A Connection card is a `LinkSlide` (`PresentCard.connection`, the feed's
-  `LinkTile.targetOf` rule). Links are followed through the pure `PresentFollow`:
+  `ConnectionCard.targetOf` rule). Links are followed through the pure `PresentFollow`:
   jump in this deck (`SlideDeck.slideOfCard`, settled → nearest earlier
   card), go back to a collection further down, or present on top. The
   carrier holds `focusCardId` + `presentedBelow` (the stack), and

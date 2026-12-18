@@ -5,7 +5,7 @@
 /// couples to the navigation system for its input.
 library;
 
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// Read side — what the Card Edit page consumes on entry.
 abstract interface class CardEditRouteArgs {

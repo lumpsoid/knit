@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// One heading of a collection's Outline (§4.2): an emphasized card, which
 /// reads as a section heading here as it does in Present (§3.3, §4.9).
@@ -38,9 +39,6 @@ abstract final class CollectionOutline {
         OutlineEntry(cardId: card.id, kind: card.kind, label: labelOf(card)),
   ];
 
-  /// The kinds whose file name stands in for missing text.
-  static const Set<CardKind> namedKinds = {CardKind.file, CardKind.audio};
-
   /// [card]'s one-line label: the first non-blank line of its text, else its
   /// file name (file and audio cards), else null.
   static String? labelOf(FeedCard card) {
@@ -49,6 +47,6 @@ abstract final class CollectionOutline {
       if (trimmed.isNotEmpty) return trimmed;
     }
     final name = card.fileName?.trim() ?? '';
-    return namedKinds.contains(card.kind) && name.isNotEmpty ? name : null;
+    return card.kind.namedByFile && name.isNotEmpty ? name : null;
   }
 }

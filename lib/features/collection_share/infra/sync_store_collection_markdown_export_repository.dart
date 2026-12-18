@@ -5,8 +5,8 @@ import 'package:archive/archive.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
+import 'package:knit/shared/cards/card_preview_text.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_share/domain/collection_markdown.dart';
 import 'package:knit/features/collection_share/domain/collection_markdown_export_repository.dart';
 import 'package:knit/features/collection_share/domain/collection_share_failure.dart';
@@ -221,7 +221,7 @@ class SyncStoreCollectionMarkdownExportRepository
     final file = files[card.content[CardSchema.colAttachmentId]];
     return MarkdownLink.card(
       label: _label(
-        CardLinkTile.previewOf(
+        CardPreviewText.of(
           CardKind.fromTag(card.content[CardSchema.colKind] as String?),
           card.content[CardSchema.colText] as String?,
           file?.content[AttachmentSchema.colName] as String?,

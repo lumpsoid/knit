@@ -6,6 +6,7 @@ import 'package:knit/core/ordering/fractional_index.dart';
 import 'package:knit/core/recents/domain/recent_targets.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/collection_outline.dart';
 import 'package:knit/features/collection/domain/connection_card_text.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';

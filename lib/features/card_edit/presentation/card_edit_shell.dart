@@ -20,7 +20,7 @@ import 'package:knit/features/card_edit/presentation/card_edit_effect.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
 import 'package:knit/features/card_links/domain/card_links_failure.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 
 /// Imperative shell for the Card Edit page (fcis.md §6.6). Unwraps each

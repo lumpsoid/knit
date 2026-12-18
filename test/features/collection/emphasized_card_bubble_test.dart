@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/emphasized/emphasized_palette.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/l10n/app_localizations.dart';
 

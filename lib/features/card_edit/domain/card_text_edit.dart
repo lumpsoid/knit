@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
+import 'package:knit/shared/cards/connection_card.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
 
 /// What saving a card's text writes (§4.3): the trimmed [text] and, for a
 /// Connection card, the [kind] that text calls for.
@@ -19,7 +20,7 @@ class CardTextEdit {
   ///
   /// A blank text is refused, except on a Connection card: a text or link card
   /// with no attachment whose whole purpose is one link out to a collection or
-  /// a card (the [LinkTile] shape, whatever its text). Its text is a label,
+  /// a card (the [ConnectionCard] shape, whatever its text). Its text is a label,
   /// never a URL to open, so blank makes it the §6.4 link block again and a
   /// label a text card — still drawn as the tile while short. A pasted bare
   /// URL makes it a link card, as in the composer.
@@ -31,7 +32,7 @@ class CardTextEdit {
   }) {
     final body = text.trim();
     final connection =
-        LinkTile.targetOf(
+        ConnectionCard.targetOf(
           kind: kind,
           text: null,
           attachmentIds: attachmentIds,

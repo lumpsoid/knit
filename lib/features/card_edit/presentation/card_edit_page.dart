@@ -4,7 +4,7 @@ import 'package:knit/core/attachments/presentation/byte_size.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/core/attachments/presentation/attachment_image.dart';
 import 'package:knit/core/text_editor/text_editor.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_action.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_controller.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';

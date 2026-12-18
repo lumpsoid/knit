@@ -1,6 +1,6 @@
 import 'package:knit/app/app_graph.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
+import 'package:knit/shared/cards/card_preview_text.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_present/domain/present_failure.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/domain/present_read_repository.dart';
@@ -108,7 +108,7 @@ class SyncStorePresentReadRepository implements PresentReadRepository {
               kind: kind,
               id: id,
               label: _label(
-                CardLinkTile.previewOf(
+                CardPreviewText.of(
                   cardKind,
                   other.content['text'] as String?,
                   named?.content[AttachmentSchema.colName] as String?,

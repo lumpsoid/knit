@@ -1,4 +1,4 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// One run of a card's text: plain, or a URL to render as a link (§4.2).
 sealed class TextRun {

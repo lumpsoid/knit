@@ -1,4 +1,4 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 
 /// Groups a collection's cards into slides (§4.9). Pure.

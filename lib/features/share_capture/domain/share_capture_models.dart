@@ -1,4 +1,4 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/share_capture/domain/shared_item.dart';
 
 /// A collection the shared items can be saved into — a row of the picker.

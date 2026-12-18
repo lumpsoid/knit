@@ -15,7 +15,7 @@ import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
 import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
 import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';

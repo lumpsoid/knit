@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// What "+" → Connection makes of the text typed in the composer (§4.2): the
 /// trimmed text becomes the new Connection card's label, so a card can be
 /// named as it is linked. A label makes it a text card (the [CardKind.forText]
 /// rule Card Edit follows too); a short one-line label is still drawn as the
 /// tile with a caption, a long or multi-line one as a plain card with a link
-/// chip (`LinkTile.targetOf`). Blank text, or a bare URL — a web link the
+/// chip (`ConnectionCard.targetOf`). Blank text, or a bare URL — a web link the
 /// user is about to send, not a name — leaves the input alone and makes the
 /// text-less §6.4 link block.
 @immutable

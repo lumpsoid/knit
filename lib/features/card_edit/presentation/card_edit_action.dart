@@ -1,4 +1,4 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/shared/links/models/connection_item.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/collection_outline.dart';
 import 'package:knit/features/collection/presentation/collection_state.dart';
 import 'package:knit/l10n/app_localizations.dart';

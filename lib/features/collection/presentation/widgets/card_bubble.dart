@@ -6,7 +6,7 @@ import 'package:knit/core/emphasized/emphasized_palette.dart';
 import 'package:knit/shared/audio_playback/models/playback_phase.dart';
 import 'package:knit/shared/audio_playback/models/playback_source.dart';
 import 'package:knit/shared/audio_playback/models/playback_state.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/presentation/widgets/card_image_grid.dart';
 import 'package:knit/features/collection/presentation/widgets/card_selectable_text.dart';
 import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';

@@ -3,7 +3,7 @@ import 'package:knit/features/card_edit/domain/card_text_edit.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_action.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_effect.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_state.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/shared/links/models/connection_direction.dart';
 
 /// Pure reducer for the Card Edit page (fcis.md §6.1). Text saves on demand (a

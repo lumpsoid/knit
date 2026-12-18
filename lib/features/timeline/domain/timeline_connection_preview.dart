@@ -1,5 +1,6 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
+import 'package:knit/shared/cards/connection_card.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/sync/sync.dart';
 
@@ -9,7 +10,7 @@ typedef PreviewedCard = ({String kind, String? text});
 
 /// The Home row preview of a Connection card (§4.1): when a collection's
 /// newest card links to a collection or a card as its whole purpose
-/// ([LinkTile.targetOf]), the row reads "→ Trips" (or "→" and the target
+/// ([ConnectionCard.targetOf]), the row reads "→ Trips" (or "→" and the target
 /// card's first line) instead of the generic "Link". Pure; the reader feeds it
 /// batched reads.
 abstract final class TimelineConnectionPreview {
@@ -53,7 +54,7 @@ abstract final class TimelineConnectionPreview {
     if (card == null) return null;
     final kind = CardKind.fromTag(card.kind);
     if (!_mayLink(kind)) return null;
-    final target = LinkTile.targetOf(
+    final target = ConnectionCard.targetOf(
       kind: kind,
       text: card.text,
       // A text or link card carries no attachment.

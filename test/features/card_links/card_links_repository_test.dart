@@ -4,7 +4,7 @@ import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
