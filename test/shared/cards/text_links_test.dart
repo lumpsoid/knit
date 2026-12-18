@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/domain/text_links.dart';
+import 'package:knit/shared/cards/text_links.dart';
 
 /// A http(s) URL in card text is a link run; everything else stays plain
 /// (§4.2).

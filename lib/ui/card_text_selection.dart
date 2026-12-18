@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection/domain/text_selection_tap.dart';
+import 'package:knit/ui/text_selection_tap.dart';
 
 /// The feed's one showing card-text selection, and the tap rule over it
 /// ([TextSelectionTap], §4.2). The page owns one; each `CardSelectableText`

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';
+import 'package:knit/ui/card_text_selection.dart';
 
 /// The feed's one card-text selection and its tap rule (§4.2): a tap that
 /// began while a selection showed only clears it.

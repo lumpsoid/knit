@@ -12,7 +12,7 @@ import 'package:knit/features/card_reader/card_reader_route.dart';
 import 'package:knit/features/card_reader/card_reader_state.dart';
 import 'package:knit/features/card_reader/models/reader_note.dart';
 // Moves to `lib/ui/` with the card view pieces (vc-arch-07).
-import 'package:knit/features/collection/presentation/widgets/card_selectable_text.dart';
+import 'package:knit/ui/card_selectable_text.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/shared/url_opener/url_opener.dart';
 

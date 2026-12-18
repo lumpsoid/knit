@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/presentation/image_gallery_page.dart';
+import 'package:knit/ui/image_gallery_page.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// A 1×1 transparent PNG — enough for `Image.memory` to decode.

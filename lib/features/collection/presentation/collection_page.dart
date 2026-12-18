@@ -32,7 +32,7 @@ import 'package:knit/features/collection/presentation/collection_controller.dart
 import 'package:knit/features/collection/presentation/collection_scope.dart';
 import 'package:knit/features/collection/presentation/collection_state.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
-import 'package:knit/features/collection/presentation/image_gallery_page.dart';
+import 'package:knit/ui/image_gallery_page.dart';
 import 'package:knit/features/collection/presentation/collection_composer_state.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_audio_panel.dart';
 import 'package:knit/features/collection/presentation/widgets/attach_gallery_grid.dart';
@@ -43,7 +43,7 @@ import 'package:knit/features/collection/presentation/widgets/card_image_grid.da
 import 'package:knit/features/collection/presentation/widgets/card_backlinks_badge.dart';
 import 'package:knit/features/collection/presentation/widgets/card_link_chips.dart';
 import 'package:knit/features/collection/presentation/widgets/card_reorder_row.dart';
-import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';
+import 'package:knit/ui/card_text_selection.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_composer.dart';
 import 'package:knit/features/collection/presentation/widgets/composer_previews.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_error_view.dart';

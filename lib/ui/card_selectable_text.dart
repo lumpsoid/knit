@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:knit/features/collection/domain/text_links.dart';
-import 'package:knit/features/collection/presentation/widgets/card_text_selection.dart';
+import 'package:knit/shared/cards/text_links.dart';
+import 'package:knit/ui/card_text_selection.dart';
 
 /// A card's content text, selectable in place. It reports its selection to
 /// [selection] so the feed can apply the tap rule (§4.2). Its http(s) URLs

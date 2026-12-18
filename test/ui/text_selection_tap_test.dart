@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/domain/text_selection_tap.dart';
+import 'package:knit/ui/text_selection_tap.dart';
 
 /// A tap while card text selection is showing only clears it (§4.2).
 void main() {

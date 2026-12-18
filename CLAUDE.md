@@ -670,8 +670,11 @@ a migrated one opens gets a route too (the Media overview,
   boundary is `AudioPlayerPort` (`AudioPlayersAudioPlayer`, which catches
   and logs). The Collection and Media pages read it through the temporary
   `AudioPlaybackMirror` (`Dependencies.playbackState`); a `PresentController`
-  holds its own. `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`
-  and `PlaybackFailureText`.
+  holds its own. `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`,
+  `PlaybackFailureText`, the feed's `AudioCardChip` / `FileCardChip` (slides draw them
+  too), `CardSelectableText` (links in card text via `shared/cards`' `TextLinks`; the
+  feed passes a `CardTextSelection` so a tap first clears a showing selection,
+  `TextSelectionTap`; the card reader passes none) and `ImageGalleryPage`.
 - `lib/shared/collections/` is the first shared module: `CollectionsRepository`
   (in `Dependencies`) caches every live collection's header (title,
   description, cover) read from the store itself, streams it

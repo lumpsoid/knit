@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:knit/features/collection/presentation/image_gallery_page.dart';
+import 'package:knit/ui/image_gallery_page.dart';
 import 'package:knit/features/collection_present/domain/present_follow.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/presentation/present_controller.dart';
