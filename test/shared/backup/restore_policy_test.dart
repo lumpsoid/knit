@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
-import 'package:knit/features/backup/domain/backup_passphrase.dart';
-import 'package:knit/features/backup/domain/restore_policy.dart';
+import 'package:knit/shared/backup/models/backup_bundle.dart';
+import 'package:knit/shared/backup/models/kdf_params.dart';
+import 'package:knit/shared/backup/models/sealed_identity.dart';
+import 'package:knit/shared/backup/models/restore_kind.dart';
+import 'package:knit/shared/backup/backup_passphrase_policy.dart';
+import 'package:knit/shared/backup/models/passphrase_issue.dart';
+import 'package:knit/shared/backup/restore_policy.dart';
 
 void main() {
   const policy = RestorePolicy();

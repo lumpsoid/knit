@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/backup_bundle.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 import 'package:knit/features/settings/presentation/settings_action.dart';
 import 'package:knit/features/settings/presentation/settings_effect.dart';
@@ -137,20 +138,24 @@ void main() {
   });
 
   group('replacing the device', () {
-    const bundle = BackupBundle(
-      author: 'aaaa',
-      createdAtMs: 0,
-      identity: null,
-      opLines: [],
-      blobs: {},
+    const staged = StagedBackup(
+      bundle: BackupBundle(
+        author: 'aaaa',
+        createdAtMs: 0,
+        identity: null,
+        opLines: [],
+        blobs: {},
+      ),
+      deviceAuthor: null,
+      directory: '/staged',
     );
 
     test('a held bundle runs the replace on confirm', () {
       final (held, _) = updater.update(
         const SettingsState(),
-        const RestoreAwaitingPassphrase(bundle),
+        const RestoreAwaitingPassphrase(staged),
       );
-      expect(held.pendingRestore, same(bundle));
+      expect(held.pendingRestore, same(staged));
 
       final (next, effects) = updater.update(
         held,
@@ -158,7 +163,7 @@ void main() {
       );
       expect(next.busy, isTrue);
       final effect = effects!.single as RunReplaceDeviceEffect;
-      expect(effect.bundle, same(bundle));
+      expect(effect.staged, same(staged));
       expect(effect.passphrase, 'pass');
     });
 
@@ -172,7 +177,7 @@ void main() {
     });
 
     test('cancel and settle drop the held bundle', () {
-      const held = SettingsState(pendingRestore: bundle);
+      const held = SettingsState(pendingRestore: staged);
       for (final action in const [ReplaceDeviceCancelled(), RestoreSettled()]) {
         final (next, effects) = updater.update(held, action);
         expect(next.pendingRestore, isNull);

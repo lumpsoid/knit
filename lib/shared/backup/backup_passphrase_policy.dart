@@ -1,9 +1,8 @@
-/// Why a backup passphrase was not accepted.
-enum PassphraseIssue { tooShort, mismatch }
+import 'package:knit/shared/backup/models/passphrase_issue.dart';
 
 /// The rule for the passphrase that seals the keypair in a backup bundle: at
 /// least [minLength] characters, typed twice the same.
-class BackupPassphrasePolicy {
+final class BackupPassphrasePolicy {
   const BackupPassphrasePolicy();
 
   static const int minLength = 8;

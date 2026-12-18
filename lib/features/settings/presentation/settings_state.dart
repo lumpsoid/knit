@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 
 /// App-wide settings state (fcis.md §6.1). [preferences] always has valid
@@ -19,12 +19,12 @@ class SettingsState {
 
   final AppPreferences preferences;
   final bool busy;
-  final BackupBundle? pendingRestore;
+  final StagedBackup? pendingRestore;
 
   SettingsState copyWith({
     AppPreferences? preferences,
     bool? busy,
-    BackupBundle? pendingRestore,
+    StagedBackup? pendingRestore,
     bool clearPendingRestore = false,
   }) => SettingsState(
     preferences: preferences ?? this.preferences,

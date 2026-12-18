@@ -1,4 +1,4 @@
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 import 'package:knit/features/settings/presentation/settings_action.dart';
 
@@ -33,17 +33,18 @@ class RunExportEffect extends SettingsEffect {
   final String passphrase;
 }
 
-/// Erase this device and restore [bundle] onto it, its keypair unsealed with
+/// Erase this device and restore [staged] onto it, its keypair unsealed with
 /// [passphrase].
 class RunReplaceDeviceEffect extends SettingsEffect {
-  const RunReplaceDeviceEffect(this.bundle, this.passphrase);
-  final BackupBundle bundle;
+  const RunReplaceDeviceEffect(this.staged, this.passphrase);
+  final StagedBackup staged;
   final String passphrase;
 }
 
-/// Drop the staged files of a restore that was abandoned.
+/// Drop the staged files of [staged], a restore that was abandoned.
 class DiscardRestoreEffect extends SettingsEffect {
-  const DiscardRestoreEffect();
+  const DiscardRestoreEffect(this.staged);
+  final StagedBackup staged;
 }
 
 /// Erase the data and the keypair — the device goes back to onboarding.

@@ -4,14 +4,21 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
+import 'package:knit/app/device_eraser.dart';
+import 'package:knit/core/result.dart';
 import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
-import 'package:knit/features/backup/domain/backup_failure.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
-import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
-import 'package:knit/features/backup/infra/backup_archive_codec.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
+import 'package:knit/shared/backup/backup_failure.dart';
+import 'package:knit/shared/backup/models/kdf_params.dart';
+import 'package:knit/shared/backup/models/restore_kind.dart';
+import 'package:knit/shared/backup/models/import_summary.dart';
+import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/backup/backup_archive_codec.dart';
+import 'package:knit/shared/backup/models/backup_manifest.dart';
+import 'package:knit/shared/backup/models/parsed_backup.dart';
+import 'package:knit/shared/backup/backup_export_repository.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/sync/sync.dart';
 
 /// Tiny Argon2id settings so the tests don't spend seconds per derivation.
@@ -21,19 +28,37 @@ final testCipher = Argon2IdentityKeyCipher(
 
 const passphrase = 'correct horse';
 
-SyncStoreBackupExportRepository exporter(AppGraph graph) =>
-    SyncStoreBackupExportRepository(graph: graph, cipher: testCipher);
+BackupExportRepository exporter(AppGraph graph) =>
+    BackupExportRepository(graph: graph, cipher: testCipher);
 
-SyncStoreBackupImportRepository importer(AppGraph graph) =>
-    SyncStoreBackupImportRepository(graph: graph, cipher: testCipher);
+BackupImportRepository importer(AppGraph graph, {ScratchSpace? scratch}) =>
+    BackupImportRepository(
+      graph: graph,
+      eraser: DeviceEraser(graph: graph),
+      cipher: testCipher,
+      scratch: scratch,
+    );
 
-/// Plan the bundle file at [path] onto [graph] and merge it (the same-identity
-/// restore).
+/// The value of an [Ok], failing the test on an [Err].
+T unwrap<T>(Result<T, BackupFailure> result) => switch (result) {
+  Ok(:final value) => value,
+  Err(:final failure) => fail('expected Ok, got $failure'),
+};
+
+/// The failure of an [Err], or null on an [Ok].
+BackupFailure? failureOf(Result<Object?, BackupFailure> result) =>
+    switch (result) {
+      Ok() => null,
+      Err(:final failure) => failure,
+    };
+
+/// Stage the bundle file at [path] onto [graph] and merge it (the
+/// same-identity restore).
 Future<ImportSummary> mergeInto(AppGraph graph, String path) async {
   final repo = importer(graph);
-  final plan = (await repo.plan(path)).getOrThrow();
-  expect(plan.kind, RestoreKind.merge);
-  return (await repo.merge(plan.bundle)).getOrThrow();
+  final staged = unwrap(await repo.stage(path));
+  expect(staged.kind, RestoreKind.merge);
+  return unwrap(await repo.merge(staged));
 }
 
 /// The staged blobs of a read bundle, as the codec's write takes them.
@@ -101,7 +126,7 @@ void main() {
     final hash = await sha256Hex(blobBytes);
 
     final export = await exporter(src).exportAll(passphrase);
-    final archive = export.getOrThrow();
+    final archive = unwrap(export);
 
     final dst = await emptyGraph();
     final summary = await mergeInto(dst, archive.path);
@@ -128,7 +153,7 @@ void main() {
 
   test('re-importing the same bundle dedups every op (idempotent)', () async {
     final src = await seededGraph();
-    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final archive = unwrap(await exporter(src).exportAll(passphrase));
 
     final dst = await emptyGraph();
     await mergeInto(dst, archive.path);
@@ -142,7 +167,7 @@ void main() {
     'a blob whose bytes do not match its hash is skipped, op still applies',
     () async {
       final src = await seededGraph();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
 
       // Corrupt the blob bytes but keep its (now wrong) content-hash name.
       const codec = BackupArchiveCodec();
@@ -193,7 +218,7 @@ void main() {
     await graph.blobStore.put(photoHash, photo);
     await graph.blobStore.put(docHash, doc);
 
-    final archive = (await exporter(graph).exportAll(passphrase)).getOrThrow();
+    final archive = unwrap(await exporter(graph).exportAll(passphrase));
     final zip = ZipDecoder().decodeBytes(File(archive.path).readAsBytesSync());
     final methods = {for (final file in zip.files) file.name: file.compression};
     expect(methods['blobs/$photoHash'], CompressionType.none);
@@ -205,10 +230,9 @@ void main() {
     File(junk).writeAsBytesSync([1, 2, 3, 4, 5]);
 
     final dst = await emptyGraph();
-    final result = await importer(dst).plan(junk);
+    final result = await importer(dst).stage(junk);
 
-    expect(result.isFailure, isTrue);
-    expect(result.error, isA<BackupCorruptArchiveFailure>());
+    expect(failureOf(result), BackupFailure.corrupt);
   });
 
   test('a refused backup leaves no staged blobs', () async {
@@ -230,73 +254,69 @@ void main() {
     );
 
     final staging = Directory('${tmp.path}/knit-backup-import');
-    final repo = SyncStoreBackupImportRepository(
-      graph: await emptyGraph(),
-      cipher: testCipher,
+    final repo = importer(
+      await emptyGraph(),
       scratch: DirectoryScratchSpace(() async => tmp),
     );
-    final result = await repo.plan(foreign);
+    final result = await repo.stage(foreign);
 
-    expect(result.error, isA<BackupCorruptArchiveFailure>());
+    expect(failureOf(result), BackupFailure.corrupt);
     expect(staging.existsSync(), isFalse);
   });
 
-  test('discarding a plan drops its staged blobs', () async {
+  test('discarding a staged backup drops its staged blobs', () async {
     final src = await seededGraph();
-    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final archive = unwrap(await exporter(src).exportAll(passphrase));
 
     final staging = Directory('${tmp.path}/knit-backup-import');
-    final repo = SyncStoreBackupImportRepository(
-      graph: await emptyGraph(),
-      cipher: testCipher,
+    final repo = importer(
+      await emptyGraph(),
       scratch: DirectoryScratchSpace(() async => tmp),
     );
-    final plan = (await repo.plan(archive.path)).getOrThrow();
-    expect(plan.kind, RestoreKind.merge);
+    final staged = unwrap(await repo.stage(archive.path));
+    expect(staged.kind, RestoreKind.merge);
     expect(staging.existsSync(), isTrue);
 
-    await repo.discard();
+    await repo.discard(staged);
     expect(staging.existsSync(), isFalse);
   });
 
   test('a merge leaves no staging dir', () async {
     final src = await seededGraph();
-    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final archive = unwrap(await exporter(src).exportAll(passphrase));
 
     final staging = Directory('${tmp.path}/knit-backup-import');
-    final repo = SyncStoreBackupImportRepository(
-      graph: await emptyGraph(),
-      cipher: testCipher,
+    final repo = importer(
+      await emptyGraph(),
       scratch: DirectoryScratchSpace(() async => tmp),
     );
-    final plan = (await repo.plan(archive.path)).getOrThrow();
+    final staged = unwrap(await repo.stage(archive.path));
     expect(staging.existsSync(), isTrue);
-    final summary = (await repo.merge(plan.bundle)).getOrThrow();
+    final summary = unwrap(await repo.merge(staged));
     expect(summary.blobsRestored, 1);
     expect(staging.existsSync(), isFalse);
 
-    await repo.discard();
+    await repo.discard(staged);
   });
 
   test('a wrong passphrase keeps the staged blobs for a retry', () async {
     final src = await seededGraph();
-    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final archive = unwrap(await exporter(src).exportAll(passphrase));
 
     final staging = Directory('${tmp.path}/knit-backup-import');
-    final repo = SyncStoreBackupImportRepository(
-      graph: await emptyGraph(identity: 'other'),
-      cipher: testCipher,
+    final repo = importer(
+      await emptyGraph(identity: 'other'),
       scratch: DirectoryScratchSpace(() async => tmp),
     );
-    final plan = (await repo.plan(archive.path)).getOrThrow();
-    expect(plan.kind, RestoreKind.replaceDevice);
+    final staged = unwrap(await repo.stage(archive.path));
+    expect(staged.kind, RestoreKind.replaceDevice);
     expect(staging.listSync(), isNotEmpty);
 
-    final result = await repo.replaceDevice(plan.bundle, 'wrong horse');
-    expect(result.error, isA<BackupWrongPassphraseFailure>());
+    final result = await repo.replaceDevice(staged, 'wrong horse');
+    expect(failureOf(result), BackupFailure.wrongPassphrase);
     expect(staging.existsSync(), isTrue);
 
-    await repo.discard();
+    await repo.discard(staged);
     expect(staging.existsSync(), isFalse);
   });
 
@@ -314,7 +334,7 @@ void main() {
     await src.blobStore.put(goneHash, gone);
     await src.store.delete(EntityType.attachment, 'att-gone');
 
-    final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+    final archive = unwrap(await exporter(src).exportAll(passphrase));
     final blobs = (await readBackup(archive.path)).blobs;
 
     expect(blobs.containsKey(goneHash), isFalse);
@@ -324,7 +344,7 @@ void main() {
   group('the bundle carries the keypair', () {
     test('the exported identity is sealed, not in the clear', () async {
       final src = await seededGraph();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
 
       final sealed = (await readBackup(archive.path)).identity!;
       final keypair = await src.store.exportKeypair();
@@ -334,27 +354,24 @@ void main() {
 
     test('another identity plans as a device replace', () async {
       final src = await seededGraph();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
 
       final dst = await emptyGraph(identity: 'other');
-      final plan = (await importer(dst).plan(archive.path)).getOrThrow();
-      expect(plan.kind, RestoreKind.replaceDevice);
+      final staged = unwrap(await importer(dst).stage(archive.path));
+      expect(staged.kind, RestoreKind.replaceDevice);
     });
 
     test('replacing a device adopts the key and drops its old data', () async {
       final src = await seededGraph();
       final srcAuthor = await src.store.authorPubkey();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
 
       final dst = await emptyGraph(identity: 'other');
       await dst.store.create(EntityType.collection, 'mine', {'title': 'Old'});
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.path)).getOrThrow();
+      final staged = unwrap(await repo.stage(archive.path));
 
-      final summary = (await repo.replaceDevice(
-        plan.bundle,
-        passphrase,
-      )).getOrThrow();
+      final summary = unwrap(await repo.replaceDevice(staged, passphrase));
 
       expect(summary.opsApplied, 3);
       expect(await dst.store.authorPubkey(), srcAuthor);
@@ -370,34 +387,34 @@ void main() {
 
     test('a wrong passphrase fails and leaves the device untouched', () async {
       final src = await seededGraph();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
 
       final dst = await emptyGraph(identity: 'other');
       final authorBefore = await dst.store.authorPubkey();
       await dst.store.create(EntityType.collection, 'mine', {'title': 'Old'});
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.path)).getOrThrow();
+      final staged = unwrap(await repo.stage(archive.path));
 
-      final result = await repo.replaceDevice(plan.bundle, 'wrong horse');
+      final result = await repo.replaceDevice(staged, 'wrong horse');
 
-      expect(result.error, isA<BackupWrongPassphraseFailure>());
+      expect(failureOf(result), BackupFailure.wrongPassphrase);
       expect(await dst.store.authorPubkey(), authorBefore);
       expect(await dst.store.readAll(EntityType.collection), hasLength(1));
     });
 
     test('a device without an identity restores the bundle\'s', () async {
       final src = await seededGraph();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
 
       final dst = AppGraph()
         ..bindStore(SyncStore.inMemory(signer: FakeSigner(identitySeed: 'x')))
         ..bindBlobStore(InMemoryAttachmentBlobStore());
       await dst.store.open(provisionIdentity: false);
       final repo = importer(dst);
-      final plan = (await repo.plan(archive.path)).getOrThrow();
-      expect(plan.kind, RestoreKind.replaceDevice);
+      final staged = unwrap(await repo.stage(archive.path));
+      expect(staged.kind, RestoreKind.replaceDevice);
 
-      (await repo.replaceDevice(plan.bundle, passphrase)).getOrThrow();
+      unwrap(await repo.replaceDevice(staged, passphrase));
 
       expect(await dst.store.hasIdentity(), isTrue);
       expect(await dst.store.authorPubkey(), await src.store.authorPubkey());
@@ -405,7 +422,7 @@ void main() {
 
     test('a v1 bundle (no keypair) cannot set up a fresh device', () async {
       final src = await seededGraph();
-      final archive = (await exporter(src).exportAll(passphrase)).getOrThrow();
+      final archive = unwrap(await exporter(src).exportAll(passphrase));
       const codec = BackupArchiveCodec();
       final parsed = await readBackup(archive.path);
       final v1 = '${tmp.path}/v1.zip';
@@ -420,8 +437,8 @@ void main() {
         ..bindStore(SyncStore.inMemory(signer: FakeSigner(identitySeed: 'x')))
         ..bindBlobStore(InMemoryAttachmentBlobStore());
       await dst.store.open(provisionIdentity: false);
-      final plan = (await importer(dst).plan(v1)).getOrThrow();
-      expect(plan.kind, RestoreKind.missingIdentity);
+      final staged = unwrap(await importer(dst).stage(v1));
+      expect(staged.kind, RestoreKind.missingIdentity);
     });
   });
 }

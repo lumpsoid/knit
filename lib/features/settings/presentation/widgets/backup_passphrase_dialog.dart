@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/backup/domain/backup_passphrase.dart';
+import 'package:knit/shared/backup/backup_passphrase_policy.dart';
+import 'package:knit/shared/backup/models/passphrase_issue.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// Asks for the passphrase that seals the keypair in a backup, typed twice.

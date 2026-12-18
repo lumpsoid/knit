@@ -4,10 +4,12 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart' as crypto;
 import 'package:cryptography/dart.dart';
-import 'package:result_dart/result_dart.dart';
-import 'package:knit/features/backup/domain/backup_failure.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
-import 'package:knit/features/backup/domain/identity_key_cipher.dart';
+import 'package:logging/logging.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/shared/backup/backup_failure.dart';
+import 'package:knit/shared/backup/identity_key_cipher.dart';
+import 'package:knit/shared/backup/models/kdf_params.dart';
+import 'package:knit/shared/backup/models/sealed_identity.dart';
 import 'package:knit/sync/identity/identity.dart';
 
 /// [IdentityKeyCipher] over `package:cryptography`: the passphrase is stretched
@@ -16,35 +18,50 @@ import 'package:knit/sync/identity/identity.dart';
 ///
 /// Argon2id is pure Dart and deliberately slow, so it runs on a background
 /// isolate to keep the UI responsive. Tests pass tiny [params].
-class Argon2IdentityKeyCipher implements IdentityKeyCipher {
-  Argon2IdentityKeyCipher({this.params = KdfParams.recommended, Random? random})
-    : _random = random ?? Random.secure();
+final class Argon2IdentityKeyCipher implements IdentityKeyCipher {
+  Argon2IdentityKeyCipher({
+    this.params = KdfParams.recommended,
+    Random? random,
+    Logger? logger,
+  }) : _random = random ?? Random.secure(),
+       _log = logger ?? Logger('knit.backup');
 
   final KdfParams params;
   final Random _random;
+  final Logger _log;
 
   static const int _saltLength = 16;
 
   static final crypto.Cipher _aead = crypto.Xchacha20.poly1305Aead();
 
   @override
-  Future<SealedIdentity> seal(Keypair keypair, String passphrase) async {
-    final salt = List<int>.generate(_saltLength, (_) => _random.nextInt(256));
-    final key = await _deriveKey(passphrase, salt, params);
-    final box = await _aead.encrypt(
-      keypair.secretKey,
-      secretKey: key,
-      nonce: _aead.newNonce(),
-      aad: utf8.encode(keypair.publicKeyHex),
-    );
-    return SealedIdentity(
-      publicKeyHex: keypair.publicKeyHex,
-      kdf: params,
-      salt: salt,
-      nonce: box.nonce,
-      cipherText: box.cipherText,
-      mac: box.mac.bytes,
-    );
+  Future<Result<SealedIdentity, BackupFailure>> seal(
+    Keypair keypair,
+    String passphrase,
+  ) async {
+    try {
+      final salt = List<int>.generate(_saltLength, (_) => _random.nextInt(256));
+      final key = await _deriveKey(passphrase, salt, params);
+      final box = await _aead.encrypt(
+        keypair.secretKey,
+        secretKey: key,
+        nonce: _aead.newNonce(),
+        aad: utf8.encode(keypair.publicKeyHex),
+      );
+      return Ok(
+        SealedIdentity(
+          publicKeyHex: keypair.publicKeyHex,
+          kdf: params,
+          salt: salt,
+          nonce: box.nonce,
+          cipherText: box.cipherText,
+          mac: box.mac.bytes,
+        ),
+      );
+    } catch (e, st) {
+      _log.severe('Sealing the keypair failed', e, st);
+      return const Err(BackupFailure.storage);
+    }
   }
 
   @override
@@ -52,8 +69,8 @@ class Argon2IdentityKeyCipher implements IdentityKeyCipher {
     SealedIdentity sealed,
     String passphrase,
   ) async {
-    final key = await _deriveKey(passphrase, sealed.salt, sealed.kdf);
     try {
+      final key = await _deriveKey(passphrase, sealed.salt, sealed.kdf);
       final secret = await _aead.decrypt(
         crypto.SecretBox(
           sealed.cipherText,
@@ -64,8 +81,11 @@ class Argon2IdentityKeyCipher implements IdentityKeyCipher {
         aad: utf8.encode(sealed.publicKeyHex),
       );
       return Ok(Keypair(publicKeyHex: sealed.publicKeyHex, secretKey: secret));
-    } on crypto.SecretBoxAuthenticationError catch (e, st) {
-      return Failure(BackupWrongPassphraseFailure(e, st));
+    } on crypto.SecretBoxAuthenticationError {
+      return const Err(BackupFailure.wrongPassphrase);
+    } catch (e, st) {
+      _log.severe('Opening the keypair failed', e, st);
+      return const Err(BackupFailure.storage);
     }
   }
 

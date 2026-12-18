@@ -12,14 +12,15 @@ import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/app/router.dart';
+import 'package:knit/app/device_eraser.dart';
+import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/backup/backup_export_repository.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
-import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_links_read_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_write_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_timeline_preview_read_repository.dart';
@@ -158,8 +159,9 @@ void bootstrap(AppConfig config) {
   // A backup bundle carries the keypair sealed under a passphrase (§5): one
   // cipher for the export (Settings) and both restores (Settings, onboarding).
   final identityCipher = Argon2IdentityKeyCipher();
-  final backupImportRepository = SyncStoreBackupImportRepository(
+  final backupImportRepository = BackupImportRepository(
     graph: graph,
+    eraser: DeviceEraser(graph: graph),
     cipher: identityCipher,
     scratch: scratch,
   );
@@ -205,7 +207,7 @@ void bootstrap(AppConfig config) {
       // The Data subpage export/import (§4): bundle the signed log + blobs +
       // sealed keypair to a .zip and share it; pick a .zip and merge it, or
       // replace this device when it belongs to another identity.
-      backupExportRepository: SyncStoreBackupExportRepository(
+      backupExportRepository: BackupExportRepository(
         graph: graph,
         cipher: identityCipher,
         scratch: scratch,

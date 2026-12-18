@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:knit/l10n/app_localizations.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/import_summary.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_import_sheet.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_scope.dart';
 import 'package:knit/features/onboard/presentation/onboard_route.dart';

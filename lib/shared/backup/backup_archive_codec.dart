@@ -1,92 +1,22 @@
 import 'dart:convert';
 
 import 'package:knit/core/files/infra/log_archive.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/backup_manifest.dart';
+import 'package:knit/shared/backup/models/kdf_params.dart';
+import 'package:knit/shared/backup/models/parsed_backup.dart';
+import 'package:knit/shared/backup/models/sealed_identity.dart';
 
 /// The on-disk backup layout (one `.zip`):
-/// - `manifest.json` — format/version + counts (this file)
+/// - `manifest.json` — format/version + counts ([BackupManifest])
 /// - `log.jsonl` — one signed PersistedOp row per line (verbatim)
 /// - `blobs/<content_hash>` — raw attachment bytes, content-addressed
 /// - `identity.json` — the keypair, secret sealed under a passphrase (v2+)
-const String kBackupFormat = 'knit-backup';
-const int kBackupVersion = 2;
-
 const String _identityEntry = 'identity.json';
-
-/// The bundle header. Self-describing so a future reader can refuse an
-/// incompatible bundle instead of mis-parsing it.
-class BackupManifest {
-  const BackupManifest({
-    required this.createdAtMs,
-    required this.author,
-    required this.opCount,
-    required this.blobCount,
-    this.format = kBackupFormat,
-    this.version = kBackupVersion,
-  });
-
-  factory BackupManifest.fromJson(Map<String, Object?> json) => BackupManifest(
-    format: json['format'] as String? ?? '',
-    version: (json['version'] as num?)?.toInt() ?? 0,
-    createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
-    author: json['author'] as String? ?? '',
-    opCount: (json['opCount'] as num?)?.toInt() ?? 0,
-    blobCount: (json['blobCount'] as num?)?.toInt() ?? 0,
-  );
-
-  final String format;
-  final int version;
-  final int createdAtMs;
-  final String author;
-  final int opCount;
-  final int blobCount;
-
-  Map<String, Object?> toJson() => {
-    'format': format,
-    'version': version,
-    'createdAtMs': createdAtMs,
-    'author': author,
-    'opCount': opCount,
-    'blobCount': blobCount,
-  };
-}
-
-/// The decoded contents of a bundle, ready to replay/rehydrate.
-class ParsedBackup {
-  const ParsedBackup({
-    required this.manifest,
-    required this.opLines,
-    required this.blobs,
-    this.identity,
-    this.mismatchedBlobs = const {},
-  });
-
-  final BackupManifest manifest;
-  final List<String> opLines;
-
-  /// `content_hash` -> the staged file holding its bytes.
-  final Map<String, String> blobs;
-
-  /// The sealed keypair; null in a v1 bundle.
-  final SealedIdentity? identity;
-
-  /// Hashes in [blobs] whose bytes do not hash to their name.
-  final Set<String> mismatchedBlobs;
-
-  BackupBundle toBundle() => BackupBundle(
-    author: manifest.author,
-    createdAtMs: manifest.createdAtMs,
-    identity: identity,
-    opLines: opLines,
-    blobs: blobs,
-    mismatchedBlobs: mismatchedBlobs,
-  );
-}
 
 /// Pure zip (de)serialization for the backup bundle, over the shared
 /// [LogArchive] layout. The repositories own the store/blob I/O; this only
 /// shapes bytes ↔ entries.
-class BackupArchiveCodec {
+final class BackupArchiveCodec {
   const BackupArchiveCodec();
 
   /// Stream the bundle to [zipPath], blobs from their files (see
@@ -111,7 +41,7 @@ class BackupArchiveCodec {
   /// Read a bundle from [zipPath], each blob staged as a file in [blobDir] (see
   /// [LogArchive.read]). Throws [FormatException] when the file is not a valid
   /// zip, the manifest is missing, or the format/version is incompatible — the
-  /// repository maps that to a `BackupCorruptArchiveFailure`.
+  /// repository maps that to `BackupFailure.corrupt`.
   Future<ParsedBackup> read(String zipPath, {required String blobDir}) async {
     final entries = await LogArchive.read(
       zipPath,

@@ -1,4 +1,4 @@
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/import_summary.dart';
 import 'package:knit/features/settings/domain/identity_reset_confirmation.dart';
 import 'package:knit/features/settings/presentation/settings_action.dart';
 

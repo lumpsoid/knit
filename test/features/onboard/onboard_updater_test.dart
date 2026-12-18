@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/backup_bundle.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/onboard/domain/identity_card.dart';
 import 'package:knit/features/onboard/presentation/onboard_action.dart';
 import 'package:knit/features/onboard/presentation/onboard_effect.dart';
@@ -88,12 +89,16 @@ void main() {
   });
 
   group('restore from backup', () {
-    const bundle = BackupBundle(
-      author: 'aaaa',
-      createdAtMs: 0,
-      identity: null,
-      opLines: [],
-      blobs: {},
+    const staged = StagedBackup(
+      bundle: BackupBundle(
+        author: 'aaaa',
+        createdAtMs: 0,
+        identity: null,
+        opLines: [],
+        blobs: {},
+      ),
+      deviceAuthor: null,
+      directory: '/staged',
     );
     const card = IdentityCard(
       nickname: 'mira',
@@ -111,16 +116,16 @@ void main() {
     test('a picked bundle asks for its passphrase', () {
       final (next, _) = updater.update(
         const OnboardState(),
-        const RestorePicked(bundle),
+        const RestorePicked(staged),
       );
       expect(next.step, OnboardStep.restorePassphrase);
-      expect(next.restoreBundle, same(bundle));
+      expect(next.restoreBackup, same(staged));
     });
 
     test('submitting the passphrase restores the held bundle', () {
       const asking = OnboardState(
         step: OnboardStep.restorePassphrase,
-        restoreBundle: bundle,
+        restoreBackup: staged,
       );
       final (next, effects) = updater.update(
         asking,
@@ -128,14 +133,14 @@ void main() {
       );
       expect(next.step, OnboardStep.restoring);
       final effect = effects!.single as RestoreBackupEffect;
-      expect(effect.bundle, same(bundle));
+      expect(effect.staged, same(staged));
       expect(effect.passphrase, 'pass');
     });
 
     test('an empty passphrase is ignored', () {
       const asking = OnboardState(
         step: OnboardStep.restorePassphrase,
-        restoreBundle: bundle,
+        restoreBackup: staged,
       );
       final (next, effects) = updater.update(
         asking,
@@ -148,14 +153,14 @@ void main() {
     test('a wrong passphrase asks again with the bundle still held', () {
       const restoring = OnboardState(
         step: OnboardStep.restoring,
-        restoreBundle: bundle,
+        restoreBackup: staged,
       );
       final (next, _) = updater.update(
         restoring,
         const RestorePassphraseRejected(),
       );
       expect(next.step, OnboardStep.restorePassphrase);
-      expect(next.restoreBundle, same(bundle));
+      expect(next.restoreBackup, same(staged));
       expect(next.restoreError, OnboardRestoreError.wrongPassphrase);
     });
 
@@ -176,17 +181,17 @@ void main() {
       expect(next.step, OnboardStep.reveal);
       expect(next.identity, same(card));
       expect(next.restored, isTrue);
-      expect(next.restoreBundle, isNull);
+      expect(next.restoreBackup, isNull);
     });
 
     test('back from the passphrase step drops the bundle', () {
       const asking = OnboardState(
         step: OnboardStep.restorePassphrase,
-        restoreBundle: bundle,
+        restoreBackup: staged,
       );
       final (next, effects) = updater.update(asking, const BackTapped());
       expect(next.step, OnboardStep.welcome);
-      expect(next.restoreBundle, isNull);
+      expect(next.restoreBackup, isNull);
       expect(effects, hasLength(1));
       expect(effects!.single, isA<DiscardRestoreEffect>());
     });

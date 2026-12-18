@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/files/infra/infra.dart';
-import 'package:knit/features/backup/infra/backup_archive_codec.dart';
+import 'package:knit/shared/backup/backup_archive_codec.dart';
+import 'package:knit/shared/backup/models/backup_manifest.dart';
 
 void main() {
   const codec = BackupArchiveCodec();

@@ -2,18 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:result_dart/result_dart.dart';
+import 'package:logging/logging.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
-import 'package:knit/features/backup/domain/backup_export_repository.dart';
-import 'package:knit/features/backup/domain/backup_failure.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
-import 'package:knit/features/backup/domain/identity_key_cipher.dart';
-import 'package:knit/features/backup/infra/backup_archive_codec.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/shared/backup/backup_archive_codec.dart';
+import 'package:knit/shared/backup/backup_failure.dart';
+import 'package:knit/shared/backup/identity_key_cipher.dart';
+import 'package:knit/shared/backup/models/backup_manifest.dart';
+import 'package:knit/shared/backup/models/sealed_identity.dart';
 import 'package:knit/sync/sync.dart';
 
-/// [BackupExportRepository] over the graph's [SyncStore] + blob store.
+/// Builds a backup bundle of everything on this device, over the graph's
+/// [SyncStore] + blob store.
 ///
 /// The bundle is the **signed `change_log`** (the durable truth, §8.9) — each op
 /// serialized verbatim via [PersistedOp.toDb] so the canonical signed `payload`
@@ -26,28 +28,51 @@ import 'package:knit/sync/sync.dart';
 ///
 /// The zip is written to the [ScratchSpace] on a background isolate, each blob
 /// streamed from its file, so the export never holds the media in memory.
-class SyncStoreBackupExportRepository implements BackupExportRepository {
-  SyncStoreBackupExportRepository({
+final class BackupExportRepository {
+  BackupExportRepository({
     required AppGraph graph,
     required IdentityKeyCipher cipher,
+    ScratchSpace? scratch,
     BackupArchiveCodec codec = const BackupArchiveCodec(),
     DateTime Function() now = DateTime.now,
-    ScratchSpace? scratch,
+    Logger? logger,
   }) : _graph = graph,
        _cipher = cipher,
+       _scratch = scratch ?? DirectoryScratchSpace.systemTemp(),
        _codec = codec,
        _now = now,
-       _scratch = scratch ?? DirectoryScratchSpace.systemTemp();
+       _log = logger ?? Logger('knit.backup');
 
   final AppGraph _graph;
   final IdentityKeyCipher _cipher;
+  final ScratchSpace _scratch;
   final BackupArchiveCodec _codec;
   final DateTime Function() _now;
-  final ScratchSpace _scratch;
+  final Logger _log;
 
-  @override
+  /// Writes the bundle, its keypair sealed under [passphrase], to a `.zip`
+  /// named `knit-backup-<author8>-<ms>.zip` in the scratch space. Never throws.
   Future<Result<OutgoingFile, BackupFailure>> exportAll(
     String passphrase,
+  ) async {
+    final Keypair keypair;
+    try {
+      keypair = await _graph.store.exportKeypair();
+    } catch (e, st) {
+      _log.severe('Reading the keypair failed', e, st);
+      return const Err(BackupFailure.storage);
+    }
+    switch (await _cipher.seal(keypair, passphrase)) {
+      case Ok(value: final identity):
+        return _write(keypair.publicKeyHex, identity);
+      case Err(:final failure):
+        return Err(failure);
+    }
+  }
+
+  Future<Result<OutgoingFile, BackupFailure>> _write(
+    String author,
+    SealedIdentity identity,
   ) async {
     try {
       final store = _graph.store;
@@ -79,9 +104,6 @@ class SyncStoreBackupExportRepository implements BackupExportRepository {
         );
       }
 
-      final keypair = await store.exportKeypair();
-      final identity = await _cipher.seal(keypair, passphrase);
-      final author = keypair.publicKeyHex;
       final stampMs = _now().millisecondsSinceEpoch;
       final manifest = BackupManifest(
         createdAtMs: stampMs,
@@ -104,19 +126,18 @@ class SyncStoreBackupExportRepository implements BackupExportRepository {
         ),
       );
     } catch (e, st) {
-      return Failure(BackupExportFailure(e, st));
+      _log.severe('Writing the backup failed', e, st);
+      return const Err(BackupFailure.storage);
     }
   }
 
-  @override
-  Future<void> discard(OutgoingFile file) => _discard(file.path);
-
-  /// Deletes an exported file. Best effort.
-  static Future<void> _discard(String path) async {
+  /// Deletes [file], made by an earlier export, once it has been handed on.
+  /// Best effort: a file left behind is swept with the scratch space.
+  Future<void> discard(OutgoingFile file) async {
     try {
-      await File(path).delete();
+      await File(file.path).delete();
     } on FileSystemException {
-      // Left in the scratch space; the next export clears it.
+      // Left in the scratch space; the next sweep clears it.
     }
   }
 }

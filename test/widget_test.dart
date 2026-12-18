@@ -2,10 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/dependencies.dart';
-import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
 import 'package:knit/core/files/infra/in_memory_file_ports.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
-import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
+import 'package:knit/shared/backup/backup_export_repository.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/features/onboard/infra/sync_store_onboard_identity_read_repository.dart';
 import 'package:knit/features/onboard/infra/sync_store_onboard_repository.dart';
 import 'package:knit/features/onboard/presentation/onboard_module.dart';
@@ -27,6 +27,7 @@ import 'package:knit/features/timeline/infra/sync_store_timeline_write_repositor
 import 'package:knit/features/timeline/infra/timeline_channel_notifier.dart';
 import 'package:knit/features/timeline/presentation/timeline_module.dart';
 import 'package:knit/features/timeline/presentation/timeline_scope.dart';
+import 'package:knit/app/device_eraser.dart';
 import 'package:knit/main.dart';
 
 void main() {
@@ -41,8 +42,9 @@ void main() {
           graph: graph,
         ),
         backupSourcePort: StubFileSourcePort(),
-        backupImportRepository: SyncStoreBackupImportRepository(
+        backupImportRepository: BackupImportRepository(
           graph: graph,
+          eraser: DeviceEraser(graph: graph),
           cipher: Argon2IdentityKeyCipher(),
         ),
       ).controller,
@@ -83,12 +85,13 @@ void main() {
         identityResetRepository: SyncStoreSettingsIdentityResetRepository(
           graph: graph,
         ),
-        backupExportRepository: SyncStoreBackupExportRepository(
+        backupExportRepository: BackupExportRepository(
           graph: graph,
           cipher: Argon2IdentityKeyCipher(),
         ),
-        backupImportRepository: SyncStoreBackupImportRepository(
+        backupImportRepository: BackupImportRepository(
           graph: graph,
+          eraser: DeviceEraser(graph: graph),
           cipher: Argon2IdentityKeyCipher(),
         ),
         backupDeliveryPort: RecordingFileDeliveryPort(),

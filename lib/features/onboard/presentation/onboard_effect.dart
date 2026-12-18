@@ -1,4 +1,4 @@
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 
 /// Async-work descriptors for Onboard (fcis.md §6.4).
 sealed class OnboardEffect {
@@ -21,14 +21,15 @@ class PickBackupEffect extends OnboardEffect {
   const PickBackupEffect();
 }
 
-/// Unseal [bundle]'s keypair with [passphrase], adopt it, replay the data.
+/// Unseal [staged]'s keypair with [passphrase], adopt it, replay the data.
 class RestoreBackupEffect extends OnboardEffect {
-  const RestoreBackupEffect(this.bundle, this.passphrase);
-  final BackupBundle bundle;
+  const RestoreBackupEffect(this.staged, this.passphrase);
+  final StagedBackup staged;
   final String passphrase;
 }
 
-/// Drop the staged files of a restore that was abandoned.
+/// Drop the staged files of [staged], a restore that was abandoned.
 class DiscardRestoreEffect extends OnboardEffect {
-  const DiscardRestoreEffect();
+  const DiscardRestoreEffect(this.staged);
+  final StagedBackup staged;
 }

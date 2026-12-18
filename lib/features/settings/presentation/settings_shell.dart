@@ -3,10 +3,12 @@ import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/core/files/domain/domain.dart';
-import 'package:knit/features/backup/domain/backup_export_repository.dart';
-import 'package:knit/features/backup/domain/backup_failure.dart';
-import 'package:knit/features/backup/domain/backup_import_repository.dart';
-import 'package:knit/features/backup/domain/backup_models.dart';
+import 'package:knit/core/result.dart' as core;
+import 'package:knit/shared/backup/backup_export_repository.dart';
+import 'package:knit/shared/backup/backup_failure.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
+import 'package:knit/shared/backup/models/restore_kind.dart';
+import 'package:knit/shared/backup/models/staged_backup.dart';
 import 'package:knit/features/settings/domain/identity_reset_confirmation.dart';
 import 'package:knit/features/settings/domain/settings_identity_read_repository.dart';
 import 'package:knit/features/settings/domain/settings_identity_reset_repository.dart';
@@ -104,12 +106,12 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
         });
       case RunExportEffect(:final destination, :final passphrase):
         await _runExport(destination, passphrase, dispatch);
-      case RunReplaceDeviceEffect(:final bundle, :final passphrase):
-        await _runReplaceDevice(bundle, passphrase, dispatch);
+      case RunReplaceDeviceEffect(:final staged, :final passphrase):
+        await _runReplaceDevice(staged, passphrase, dispatch);
       case RunResetIdentityEffect():
         await _runResetIdentity(dispatch);
-      case DiscardRestoreEffect():
-        await _import.discard();
+      case DiscardRestoreEffect(:final staged):
+        await _import.discard(staged);
       case RunDataActionEffect(:final action):
         switch (action) {
           case DataAction.importData:
@@ -134,15 +136,15 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
   ) async {
     final exported = await _export.exportAll(passphrase);
     switch (exported) {
-      case Ok(value: final archive):
+      case core.Ok(value: final archive):
         switch (destination) {
           case BackupDestination.share:
             await _deliverShare(archive);
           case BackupDestination.saveFile:
             await _deliverSave(archive);
         }
-      case Failure(:final error):
-        _log.severe('Backup export failed', error.error, error.stackTrace);
+      case core.Err():
+        // The repository logged the cause.
         _effectEmitter.push(
           const SettingsBackupFailedUiEffect(DataAction.exportData),
         );
@@ -205,65 +207,63 @@ class SettingsShell extends Shell<SettingsEffect, SettingsAction> {
     String path,
     void Function(SettingsAction) dispatch,
   ) async {
-    final planned = await _import.plan(path);
-    switch (planned) {
-      case Ok(value: RestorePlan(:final bundle, :final kind)):
-        switch (kind) {
+    switch (await _import.stage(path)) {
+      case core.Ok(value: final staged):
+        switch (staged.kind) {
           case RestoreKind.merge:
-            await _runMerge(bundle);
+            await _runMerge(staged);
           case RestoreKind.replaceDevice:
-            dispatch(RestoreAwaitingPassphrase(bundle));
+            dispatch(RestoreAwaitingPassphrase(staged));
             _effectEmitter.push(
-              SettingsConfirmReplaceUiEffect(createdAtMs: bundle.createdAtMs),
+              SettingsConfirmReplaceUiEffect(createdAtMs: staged.createdAtMs),
             );
           case RestoreKind.missingIdentity:
             // Unreachable here — Settings only opens with an identity.
             _log.warning('Restore planned without a device identity');
-            await _import.discard();
+            await _import.discard(staged);
             _importFailed();
         }
-      case Failure(:final error):
-        _log.severe('Backup read failed', error.error, error.stackTrace);
+      case core.Err():
+        // The repository logged the cause.
         _importFailed();
     }
   }
 
-  Future<void> _runMerge(BackupBundle bundle) async {
-    final restored = await _import.merge(bundle);
+  Future<void> _runMerge(StagedBackup staged) async {
+    final restored = await _import.merge(staged);
     switch (restored) {
-      case Ok(value: final summary):
+      case core.Ok(value: final summary):
         // A restore changed the graph — nudge the Timeline (mounted under
         // Settings) to re-read the home feed (cross_feature.md §3).
         _timelineChannel.emit(const RefreshChannelEvent());
         _effectEmitter.push(SettingsBackupImportedUiEffect(summary));
-      case Failure(:final error):
-        _log.severe('Backup import failed', error.error, error.stackTrace);
+      case core.Err():
         _importFailed();
     }
   }
 
-  /// Erase this device and restore [bundle] onto it. A wrong passphrase keeps
+  /// Erase this device and restore [staged] onto it. A wrong passphrase keeps
   /// the bundle held and asks again; anything else settles the restore.
   Future<void> _runReplaceDevice(
-    BackupBundle bundle,
+    StagedBackup staged,
     String passphrase,
     void Function(SettingsAction) dispatch,
   ) async {
-    final restored = await _import.replaceDevice(bundle, passphrase);
+    final restored = await _import.replaceDevice(staged, passphrase);
     switch (restored) {
-      case Ok(value: final summary):
+      case core.Ok(value: final summary):
         dispatch(const RestoreSettled());
         _timelineChannel.emit(const RefreshChannelEvent());
         _effectEmitter.push(SettingsDeviceReplacedUiEffect(summary));
-      case Failure(error: BackupWrongPassphraseFailure()):
+      case core.Err(failure: BackupFailure.wrongPassphrase):
         _effectEmitter.push(
           SettingsConfirmReplaceUiEffect(
-            createdAtMs: bundle.createdAtMs,
+            createdAtMs: staged.createdAtMs,
             wrongPassphrase: true,
           ),
         );
-      case Failure(:final error):
-        _log.severe('Device replace failed', error.error, error.stackTrace);
+      case core.Err():
+        // The repository logged the cause.
         dispatch(const RestoreSettled());
         // The device may now be partly erased — refresh what's left.
         _timelineChannel.emit(const RefreshChannelEvent());
