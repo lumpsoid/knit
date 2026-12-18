@@ -3,7 +3,7 @@ import 'package:knit/core/ids/id_generator.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/collection_write_repository.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
 

@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 
 enum ConnectionsStatus { loading, ready, failed }

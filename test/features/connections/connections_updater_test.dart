@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
+import 'package:knit/shared/links/models/endpoint_preview.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 import 'package:knit/features/connections/presentation/connections_action.dart';
 import 'package:knit/features/connections/presentation/connections_effect.dart';

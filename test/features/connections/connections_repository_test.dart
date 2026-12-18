@@ -5,6 +5,11 @@ import 'package:knit/features/card_links/infra/sync_store_card_links_write_repos
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/collection_opening.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
+import 'package:knit/shared/links/models/endpoint_preview.dart';
 import 'package:knit/features/connections/infra/sync_store_connections_read_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/sync/sync.dart';

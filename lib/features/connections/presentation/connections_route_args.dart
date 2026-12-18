@@ -5,7 +5,7 @@
 /// neither feature couples to the navigation system for its input.
 library;
 
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// Read side — what the Connections page consumes on entry.
 abstract interface class ConnectionsRouteArgs {

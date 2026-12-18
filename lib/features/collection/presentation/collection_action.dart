@@ -2,7 +2,7 @@ import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// Intents + async-result deliveries for the Collection screen (fcis.md §6.4).
 /// All payloads are scalars / feature-local view-models (no sync-core types).

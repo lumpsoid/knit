@@ -1,5 +1,6 @@
 import 'package:knit/core/ownership/collection_ownership.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/endpoint_preview.dart';
 import 'package:knit/sync/sync.dart';
 
 /// The link endpoints of one page, read in batches (§4.4): one `getMany` per

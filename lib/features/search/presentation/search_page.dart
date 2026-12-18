@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide SearchController;
 import 'package:knit/features/card_links/domain/card_links_models.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/domain/search_models.dart';

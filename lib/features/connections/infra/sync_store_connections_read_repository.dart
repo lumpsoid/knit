@@ -2,8 +2,11 @@ import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/ownership/collection_ownership.dart';
 import 'package:knit/features/connections/domain/connections_failure.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
-import 'package:knit/features/connections/infra/endpoint_previews.dart';
+import 'package:knit/shared/links/endpoint_previews.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
 

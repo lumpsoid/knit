@@ -1,6 +1,6 @@
 import 'package:knit/features/card_links/domain/card_links_failure.dart';
 import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:result_dart/result_dart.dart';
 
 /// Narrow write port for card links (§4.4, business_logic.md §5). Each call is

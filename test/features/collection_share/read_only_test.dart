@@ -15,7 +15,7 @@ import 'package:knit/features/collection_share/infra/infra.dart';
 import 'package:knit/features/collection_widget/domain/collection_widget_models.dart';
 import 'package:knit/features/collection_widget/domain/collection_widget_tile_planner.dart';
 import 'package:knit/features/collection_widget/infra/sync_store_collection_widget_read_repository.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/share_capture/infra/sync_store_share_capture_read_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_order.dart';
 import 'package:knit/features/timeline/domain/timeline_sections.dart';

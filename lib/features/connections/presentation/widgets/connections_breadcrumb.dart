@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// The §4.4 back-stack trail under the app bar: one chip per hop (its kind's
 /// icon and its title, ellipsized), the last one — the current focus — filled

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/connection_card_text.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// "+" → Connection with text in the composer (§4.2): the text becomes the
 /// card's label, unless it is blank or a bare URL.

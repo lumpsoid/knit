@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
 
 enum CardEditStatus { editing, saving, failed }
 

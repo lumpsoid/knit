@@ -1,6 +1,6 @@
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:result_dart/result_dart.dart';
 
 /// Narrow write port for the Collection screen (business_logic.md §5). Every op

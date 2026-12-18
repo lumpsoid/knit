@@ -1,6 +1,6 @@
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/sync/sync.dart';
 
 /// A live card a Connection card may point at, as the Home preview names it:

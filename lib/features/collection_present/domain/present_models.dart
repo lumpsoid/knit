@@ -5,7 +5,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// What a "See also" chip points at: the far end of a link touching a card.
 enum PresentLinkKind { card, collection }

@@ -372,7 +372,7 @@ a migrated one opens gets a route too (the Media overview,
   Connections page reads. Under a `ConnectionsFocusHeader` (Open) it lists
   Links to + Linked from as rich rows (`ConnectionCardRow` /
   `ConnectionCollectionRow` over `ConnectionRowFrame`, previews read in batches
-  by the infra `EndpointPreviews`, link counts included). A row tap opens the
+  by the shared `EndpointPreviews`, link counts included). A row tap opens the
   entity in its collection (`CollectionOpening` → the Collection carrier, a card
   focused); the "⇄ N" `LinkCountPill` drills in (`ConnectionTapped`), and
   long-press or ⋮ opens `ConnectionRowSheet` (Open · Show its connections ·
@@ -604,6 +604,10 @@ a migrated one opens gets a route too (the Media overview,
 - `lib/shared/text/` is matching text: `TextFolding.fold` (case, accents, `ё`; one
   unit per unit, so indexes carry over) and `FoldedPhrase.parse` (folded phrase +
   distinct terms). Search, card_links, connections' mentions and the finder use it.
+- `lib/shared/links/` is a link seen from one end: `models/` (`ConnectedEntityKind`,
+  `ConnectionDirection`, the sealed `EndpointPreview`, `ConnectionItem`, `CollectionOpening`)
+  and `EndpointPreviews`, the batched endpoint reads over the store. Connections lists them;
+  Card Edit lists a card's links out with the same rows.
 - `card_reader` (§4.10, migrated; `/cards/:id/read`, `CardReaderRoute`): `CardReaderController`
   (sealed `CardReaderState`) over the concrete `CardReaderRepository` (one card by id, with
   its collection's `CollectionOwnership`) and the shared `UrlOpener`. The `ReaderNote` decides

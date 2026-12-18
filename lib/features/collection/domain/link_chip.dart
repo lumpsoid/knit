@@ -5,7 +5,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// A live linked collection, as its chip needs it.
 typedef LinkedCollection = ({String title, bool archived});

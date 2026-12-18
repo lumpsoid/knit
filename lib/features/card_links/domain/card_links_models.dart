@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// One selectable link target (§4.4) — a collection or a card. [kind] chooses
 /// the wire `target_type`; [label] is its display title/preview. Primitives

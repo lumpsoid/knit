@@ -7,7 +7,7 @@ import 'package:knit/features/card_links/domain/card_links_write_repository.dart
 import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/search/domain/search_failure.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/domain/search_models.dart';

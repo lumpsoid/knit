@@ -8,7 +8,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/collection_outline.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// One live link out of a card: what kind of node it points at, and which.
 typedef CardLinkOut = ({ConnectedEntityKind targetKind, String targetId});

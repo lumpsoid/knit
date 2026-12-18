@@ -1,5 +1,6 @@
 import 'package:knit/features/card_edit/domain/card_edit_failure.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
 import 'package:result_dart/result_dart.dart';
 
 /// Narrow read port for the card's outgoing links (business_logic.md §5). Returns

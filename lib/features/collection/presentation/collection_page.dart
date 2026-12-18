@@ -65,7 +65,7 @@ import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
 import 'package:knit/features/collection_present/presentation/present_page.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_sheet.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/connections/presentation/connections_page.dart';
 import 'package:knit/shared/collections/models/collection_title.dart';
 import 'package:knit/shared/collections/similar_collection_finder.dart';

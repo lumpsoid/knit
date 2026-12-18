@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// A broken connection (§8.6.1): the far endpoint is gone, so the row is not

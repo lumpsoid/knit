@@ -1,6 +1,6 @@
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/timeline/domain/timeline_connection_preview.dart';
 import 'package:knit/features/timeline/domain/timeline_failure.dart';
 import 'package:knit/features/timeline/domain/timeline_read_repository.dart';

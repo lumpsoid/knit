@@ -8,7 +8,7 @@ import 'package:knit/features/card_links/domain/card_links_write_repository.dart
 import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:result_dart/result_dart.dart';
 
