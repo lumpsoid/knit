@@ -1,4 +1,7 @@
+import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
+import 'package:knit/app/composition.dart';
+import 'package:knit/app/startup/app_startup.dart';
 import 'package:knit/core/attachments/domain/attachment_write_repository.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/infra/image_picker_adapter.dart';
@@ -29,6 +32,7 @@ import 'package:knit/shared/url_opener/url_opener.dart';
 final class Dependencies {
   Dependencies({
     required this.graph,
+    required this.startup,
     required this.profiles,
     required this.collections,
     required this.collectionHeaders,
@@ -44,9 +48,9 @@ final class Dependencies {
     required this.syncStatusState,
   });
 
-  /// The production graph. Which store backs it (in-memory or sqflite) is the
-  /// `AppConfig`'s choice, made when App Launch initializes [graph].
-  factory Dependencies.production() {
+  /// The production graph. Which store backs it (in-memory or sqflite) is
+  /// [config]'s choice, made when [startup] brings [graph] up.
+  factory Dependencies.production(AppConfig config) {
     final graph = AppGraph();
     final attachments = SyncStoreAttachmentWriteRepository(
       graph: graph,
@@ -64,6 +68,10 @@ final class Dependencies {
     final syncStatus = SyncStatusRepository(graph: graph);
     return Dependencies(
       graph: graph,
+      startup: AppStartup(
+        graph: graph,
+        initializer: resolveGraphInitializer(config, graph),
+      ),
       profiles: ProfileRepository(graph: graph),
       collections: collections,
       collectionHeaders: CollectionHeadersMirror(collections),
@@ -80,8 +88,11 @@ final class Dependencies {
     );
   }
 
-  /// The store cell App Launch fills; read it only after launch completes.
+  /// The store cell [startup] fills; read it only once [startup] is ready.
   final AppGraph graph;
+
+  /// Brings [graph] up and picks the first page; the router waits on it.
+  final AppStartup startup;
 
   /// This device's identity and nickname.
   final ProfileRepository profiles;

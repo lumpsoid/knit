@@ -78,9 +78,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLaunchError => 'Couldn\'t start Knit';
 
   @override
-  String get appLaunchUnknownError => 'Unknown error';
-
-  @override
   String get onboardWelcomeTitle => 'Welcome to Knit';
 
   @override

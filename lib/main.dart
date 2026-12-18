@@ -10,7 +10,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
-import 'package:knit/app/composition.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/app/router.dart';
 import 'package:knit/core/attachments/attachments.dart';
@@ -21,8 +20,6 @@ import 'package:knit/core/recents/infra/infra.dart';
 import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_import_repository.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_module.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_scope.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_links_read_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_write_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_timeline_preview_read_repository.dart';
@@ -135,21 +132,12 @@ void bootstrap(AppConfig config) {
   // composition.md §2 — [config] is the immutable graph selector handed in by
   // the flavor entry point: dev runs the in-memory graph (any platform, no
   // SQLite), staging/prod the persistent sqflite graph (one DB file per device).
-  final dependencies = Dependencies.production();
+  final dependencies = Dependencies.production(config);
   final graph = dependencies.graph;
 
-  // App Launch hosts the only eagerly-built controller: it drives init, then
-  // resolves where to go (composition.md §3).
-  AppLaunchScope.setController(
-    AppLaunchModule(
-      initialization: resolveInitializationRepository(config, graph),
-      destinationResolver: resolveAppDestinationResolver(config, graph),
-    ).controller,
-  );
-
   // Downstream features (fcis.md §6.8 wiring): the Scope factories capture the
-  // graph and read its store lazily — only ever after init completes, which the
-  // destination resolver guarantees.
+  // graph and read its store lazily — only ever after startup binds it, which
+  // the router's redirect guarantees.
   // The temp files the backup and collection-share exports write before they
   // are shared or saved: one scratch space for both.
   final scratch = DirectoryScratchSpace(getTemporaryDirectory);

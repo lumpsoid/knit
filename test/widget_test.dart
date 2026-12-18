@@ -1,10 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knit/app/app_config.dart';
-import 'package:knit/app/composition.dart';
 import 'package:knit/app/dependencies.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_module.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_scope.dart';
 import 'package:knit/features/backup/infra/argon2_identity_key_cipher.dart';
 import 'package:knit/core/files/infra/in_memory_file_ports.dart';
 import 'package:knit/features/backup/infra/sync_store_backup_export_repository.dart';
@@ -35,17 +32,8 @@ import 'package:knit/main.dart';
 void main() {
   /// Wire the global Scopes against a fresh in-memory graph, mirroring main().
   Dependencies wire() {
-    final dependencies = Dependencies.production();
+    final dependencies = Dependencies.production(AppConfig.dev);
     final graph = dependencies.graph;
-    AppLaunchScope.setController(
-      AppLaunchModule(
-        initialization: resolveInitializationRepository(AppConfig.dev, graph),
-        destinationResolver: resolveAppDestinationResolver(
-          AppConfig.dev,
-          graph,
-        ),
-      ).controller,
-    );
     OnboardScope.setFactory(
       () => OnboardModule(
         repository: SyncStoreOnboardRepository(graph: graph),
@@ -113,7 +101,6 @@ void main() {
   }
 
   tearDown(() {
-    AppLaunchScope.reset();
     OnboardScope.reset();
     TimelineScope.reset();
     SettingsScope.reset();

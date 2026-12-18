@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:knit/app/dependencies.dart';
-import 'package:knit/features/app_launch/presentation/app_launch_page.dart';
+import 'package:knit/app/startup/launch_destination.dart';
+import 'package:knit/app/startup/launch_page.dart';
+import 'package:knit/app/startup/startup_state.dart';
 import 'package:knit/features/card_reader/card_reader_page.dart';
 import 'package:knit/features/card_reader/card_reader_route.dart';
 import 'package:knit/features/collection_edit/collection_edit_page.dart';
@@ -18,14 +20,31 @@ import 'package:knit/features/timeline/presentation/timeline_route.dart';
 /// [Dependencies]. Pages not migrated yet are still pushed with `Navigator`
 /// from the Timeline onward; each moves here when its feature migrates.
 ///
-/// Every root swap (launch → Onboard or Timeline, Onboard → Timeline, an
-/// identity reset → Onboard) goes through `context.go`: a path pushed over a
-/// root that `Navigator.pushReplacement` swapped is lost, and `/` rebuilt. A
-/// path pushed from a `Navigator` page lands above it and pops back to it
+/// Until [Dependencies.startup] is ready every path redirects to the launch
+/// page at `/`, so no page reads the store before it is bound; once ready, `/`
+/// redirects to the first page. Nothing goes back to `/` after that: the
+/// destination is the one read at launch.
+///
+/// Every other root swap (Onboard → Timeline, an identity reset → Onboard)
+/// goes through `context.go`: a path pushed over a root that
+/// `Navigator.pushReplacement` swapped is lost, and `/` rebuilt. A path pushed
+/// from a `Navigator` page lands above it and pops back to it
 /// (`test/app/router_mixed_navigation_test.dart`).
 GoRouter buildRouter(Dependencies dependencies) => GoRouter(
+  refreshListenable: dependencies.startup,
+  redirect: (context, state) {
+    final atLaunch = state.matchedLocation == _launch;
+    return switch (dependencies.startup.state) {
+      StartupReady(:final destination) =>
+        atLaunch ? _pathOf(destination) : null,
+      StartupRunning() || StartupFailed() => atLaunch ? null : _launch,
+    };
+  },
   routes: [
-    GoRoute(path: '/', builder: (context, state) => const AppLaunchPage()),
+    GoRoute(
+      path: _launch,
+      builder: (context, state) => LaunchPage(startup: dependencies.startup),
+    ),
     GoRoute(
       path: OnboardRoute.path,
       builder: (context, state) => const OnboardPage(),
@@ -64,3 +83,10 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
     ),
   ],
 );
+
+const _launch = '/';
+
+String _pathOf(LaunchDestination destination) => switch (destination) {
+  LaunchDestination.onboarding => OnboardRoute.path,
+  LaunchDestination.timeline => TimelineRoute.path,
+};

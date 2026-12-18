@@ -78,9 +78,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appLaunchError => 'Не удалось запустить Knit';
 
   @override
-  String get appLaunchUnknownError => 'Неизвестная ошибка';
-
-  @override
   String get onboardWelcomeTitle => 'Добро пожаловать в Knit';
 
   @override

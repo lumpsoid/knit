@@ -2,9 +2,9 @@ import 'package:knit/core/attachments/domain/domain.dart';
 import 'package:knit/sync/sync.dart';
 
 /// The resolved dependency graph (composition.md §2). A mutable cell the
-/// `InitializationRepository` populates at launch; features read the live
-/// [SyncStore] from it — **only after** initialization completes (the
-/// destination resolver guarantees features run post-init).
+/// `GraphInitializer` populates at launch; features read the live
+/// [SyncStore] from it — **only after** initialization completes (the router
+/// holds every page at the launch page until `AppStartup` is ready).
 ///
 /// Holding the store behind a cell (rather than passing it in at construction)
 /// lets the feature Scopes be wired in `main()` before the async graph is up:
@@ -20,7 +20,7 @@ class AppGraph {
   SyncStore get store =>
       _store ??
       (throw StateError(
-        'AppGraph is not initialized — InitializationRepository.initialize() '
+        'AppGraph is not initialized — GraphInitializer.initialize() '
         'must complete before features read the store.',
       ));
 
@@ -29,7 +29,7 @@ class AppGraph {
   AttachmentBlobStore get blobStore =>
       _blobStore ??
       (throw StateError(
-        'AppGraph is not initialized — InitializationRepository.initialize() '
+        'AppGraph is not initialized — GraphInitializer.initialize() '
         'must complete before features read the blob store.',
       ));
 

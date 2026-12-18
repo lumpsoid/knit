@@ -27,7 +27,6 @@
   "errorGeneric": "Что-то пошло не так",
 
   "appLaunchError": "Не удалось запустить Knit",
-  "appLaunchUnknownError": "Неизвестная ошибка",
 
   "onboardWelcomeTitle": "Добро пожаловать в Knit",
   "onboardWelcomeBody": "Сохраняйте что угодно в виде карточек, сплетённых в ваши собственные коллекции. Local-first — ваши данные хранятся на вашем устройстве.",

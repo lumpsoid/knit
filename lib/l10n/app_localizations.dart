@@ -236,12 +236,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t start Knit'**
   String get appLaunchError;
 
-  /// No description provided for @appLaunchUnknownError.
-  ///
-  /// In en, this message translates to:
-  /// **'Unknown error'**
-  String get appLaunchUnknownError;
-
   /// No description provided for @onboardWelcomeTitle.
   ///
   /// In en, this message translates to:

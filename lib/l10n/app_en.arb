@@ -30,7 +30,6 @@
   "errorGeneric": "Something went wrong",
 
   "appLaunchError": "Couldn't start Knit",
-  "appLaunchUnknownError": "Unknown error",
 
   "onboardWelcomeTitle": "Welcome to Knit",
   "onboardWelcomeBody": "Capture anything as cards, woven together in your own collections. Local-first — your data lives on your device.",

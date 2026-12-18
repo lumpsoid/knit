@@ -160,8 +160,8 @@ the storages, the §7.1 canonical serializer + Ed25519 signing,
 links-out / home-timeline derivations.
 
 The **application is built** (on legacy patterns, see Architecture below) — seven features wired
-through abstractions (252 tests total): **App Launch** (init seam + destination
-resolver), the **Onboard** identity ceremony (welcome → nickname → explain +
+through abstractions (252 tests total): **App Launch** (now `lib/app/startup/`: bring
+the store up, then the first page), the **Onboard** identity ceremony (welcome → nickname → explain +
 Generate → generating → reveal `nickname#fingerprint`, writing the signed
 `profile` record), the **Timeline** (§4.1 home over `homeTimeline()`, with
 inline collection create + open), the **Collection** screen (§4.2 —
@@ -195,8 +195,8 @@ New UI code follows the architecture the rules block imports
 (`CODE-PRINCIPLES.md`, `ARCH-VIEW-CONTROLLER.md` + its Flutter binding).
 
 **Reference feature: none yet.** The existing features predate the
-architecture: `app_launch`, `onboard`, `timeline`, `collection`, `connections`
-and `card_edit` use an FCIS contract (`package:fcis_core`,
+architecture: `onboard`, `timeline`, `collection`, `connections` and
+`card_edit` use an FCIS contract (`package:fcis_core`,
 described in `docs/architecture/*.md`), and the rest use an earlier lightweight
 controller + `ChangeNotifier` pattern. Neither is a model for new code. The
 git-task track `vc-arch` (meta `61e7c0`) migrates them feature by feature. No
@@ -211,9 +211,11 @@ The scaffolding migrated features use: `lib/core/result.dart` (the plain
 sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
 `lib/app/dependencies.dart` (`Dependencies`, built once in `main.dart`),
 `lib/app/router.dart` (go_router, behind `MaterialApp.router`) and
-`test/fakes/`. go_router is adopted gradually: the router maps `/` to App
-Launch, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
-page; unmigrated pages keep `Navigator.push` on top until their turn. Every
+`test/fakes/`. go_router is adopted gradually: the router maps `/` to the
+launch page, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
+page; unmigrated pages keep `Navigator.push` on top until their turn. Until
+`AppStartup` is ready the router redirects every path to `/`, then `/` to the
+first page; nothing goes back to `/` after launch. Every other
 root swap goes through `context.go`: a path pushed over a root that
 `Navigator.pushReplacement` swapped is lost and `/` is rebuilt; a path
 pushed from a `Navigator` page lands above it and pops back to it
@@ -300,10 +302,16 @@ a migrated one opens gets a route too (the Media overview,
 
 ### `lib/app/` — composition root (composition.md)
 - `app_config.dart` — immutable `AppConfig` graph selector (`AppEnvironment`
-  prod/dev, §2). `app_graph.dart` — the `AppGraph` cell the init seam populates.
-  `composition.dart` — pure `resolve*` functions of `AppConfig`.
-  `dependencies.dart` — `Dependencies`, the app-scope modules migrated
-  features get (the `AppGraph`, `ProfileRepository`). `router.dart` — `buildRouter`, the
+  prod/dev, §2). `app_graph.dart` — the `AppGraph` cell startup populates.
+  `composition.dart` — `resolveGraphInitializer(config, graph)`.
+  `dependencies.dart` — `Dependencies.production(config)`, the app-scope modules migrated
+  features get (the `AppGraph`, `AppStartup`, `ProfileRepository`, …).
+  `startup/` — `AppStartup` (a `ChangeNotifier`, sealed `StartupRunning | StartupFailed |
+  StartupReady(destination)`, guarded `start()`) owns the launch order: the
+  `GraphInitializer` boundary (`SqfliteGraphInitializer` / `InMemoryGraphInitializer`,
+  `Result`, binding store and blobs together), then the pure `LaunchDestination.of`
+  (identity + profile → timeline, else onboarding). `LaunchPage` is the splash with Retry;
+  the router's `refreshListenable` + `redirect` wait on it. `router.dart` — `buildRouter`, the
   go_router config; `KnitApp` builds it once.
   `schema/knit_migrations.dart` — the `package:sql_migrator` v1 baseline for the
   prod sqflite graph.
@@ -355,8 +363,7 @@ a migrated one opens gets a route too (the Media overview,
   `<feature>_controller.dart` · `<feature>_state.dart` (ChangeNotifier) ·
   `<feature>_page.dart`. In FCIS features (fcis.md §4–6.8), it holds state · action · effect ·
   ui_effect · updater · shell · loop · controller · module · scope · page.
-  FCIS-built: `app_launch`, `onboard`,
-  `timeline`, `collection`, `connections`, `card_edit`.
+  FCIS-built: `onboard`, `timeline`, `collection`, `connections`, `card_edit`.
   Per-feature **narrow** ports return
   `Result` (result.md §9). `collection` adds a `*_route_args.dart` carrier
   (cross_feature §2) the Timeline writes and the Collection page reads;
