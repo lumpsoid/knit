@@ -1899,6 +1899,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cardReaderFailed => 'Не удалось открыть эту карточку';
 
   @override
+  String get cardReaderLinkOpenFailed => 'Не удалось открыть ссылку';
+
+  @override
   String get collectionActionRead => 'Читать';
 
   @override

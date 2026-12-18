@@ -3068,6 +3068,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t open this card'**
   String get cardReaderFailed;
 
+  /// No description provided for @cardReaderLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this link'**
+  String get cardReaderLinkOpenFailed;
+
   /// No description provided for @collectionActionRead.
   ///
   /// In en, this message translates to:

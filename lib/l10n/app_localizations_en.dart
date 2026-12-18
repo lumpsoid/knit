@@ -1840,6 +1840,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardReaderFailed => 'Couldn\'t open this card';
 
   @override
+  String get cardReaderLinkOpenFailed => 'Couldn\'t open this link';
+
+  @override
   String get collectionActionRead => 'Read';
 
   @override

@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/features/app_launch/presentation/app_launch_page.dart';
+import 'package:knit/features/card_reader/card_reader_page.dart';
+import 'package:knit/features/card_reader/card_reader_route.dart';
 import 'package:knit/features/collection_edit/collection_edit_page.dart';
 import 'package:knit/features/collection_edit/collection_edit_route.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_page.dart';
@@ -51,6 +53,14 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
       path: CollectionMediaRoute.pattern,
       builder: (context, state) =>
           CollectionMediaPage(collectionId: state.pathParameters['id'] ?? ''),
+    ),
+    GoRoute(
+      path: CardReaderRoute.pattern,
+      builder: (context, state) => CardReaderPage(
+        cardId: state.pathParameters['id'] ?? '',
+        cards: dependencies.cardReader,
+        urls: dependencies.urls,
+      ),
     ),
   ],
 );

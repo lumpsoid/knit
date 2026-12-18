@@ -694,6 +694,7 @@
   "cardReaderCopyAll": "Копировать всё",
   "cardReaderGone": "Этой карточки больше нет",
   "cardReaderFailed": "Не удалось открыть эту карточку",
+  "cardReaderLinkOpenFailed": "Не удалось открыть ссылку",
   "collectionActionRead": "Читать",
   "collectionCardReadMore": "Читать дальше",
   "collectionActionSplit": "Разделить на карточки…",

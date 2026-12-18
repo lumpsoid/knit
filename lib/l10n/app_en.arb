@@ -858,6 +858,7 @@
   "cardReaderCopyAll": "Copy all",
   "cardReaderGone": "This card is gone",
   "cardReaderFailed": "Couldn't open this card",
+  "cardReaderLinkOpenFailed": "Couldn't open this link",
   "collectionActionRead": "Read",
   "collectionCardReadMore": "Read more",
   "collectionActionSplit": "Split into cards…",

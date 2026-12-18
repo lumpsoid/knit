@@ -592,12 +592,15 @@ a migrated one opens gets a route too (the Media overview,
   outside or an empty title shrink it back. The pure `SimilarCollectionFinder`
   (search's folding) flags a title like an existing collection, and the line
   then offers that one instead ("Open" / "Save there").
-- `card_reader` (§4.10, lightweight): `CardReaderController` + `CardReaderState` + page over
-  the narrow `CardReaderReadRepository` (one card by id) and the `CardReaderRouteArgs`
-  carrier (`cardId`, `canEdit`). Actions sheet **Read** opens it
-  (`CollectionScope.createReader`). It is a leaf: Edit and Split pop a `CardReaderExit` and
-  the Collection page runs its own flows. A long card's feed "Read more"
-  (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
+- `card_reader` (§4.10, migrated; `/cards/:id/read`, `CardReaderRoute`): `CardReaderController`
+  (sealed `CardReaderState`) over the concrete `CardReaderRepository` (one card by id, with
+  its collection's `CollectionOwnership`) and the shared `UrlOpener`. The `ReaderNote` decides
+  `canEdit` / `canSplit` itself. Actions sheet **Read** pushes the path. It is a leaf: Edit and
+  Split pop a `CardReaderExit` (in the route file) and the Collection page runs its own flows.
+  A long card's feed "Read more" (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
+- `lib/shared/url_opener/` is the one browser boundary: `UrlOpener.open(url)` →
+  `Result<void, UrlOpenFailure>`, realized by `UrlLauncherUrlOpener` (`package:url_launcher`).
+  The unmigrated features' `LinkLauncher` is a `result_dart` adapter over it.
 - `collection_share` (lightweight; design `docs/collection_share.md`, spec
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →

@@ -6,6 +6,7 @@ import 'package:knit/core/attachments/infra/sync_store_attachment_read_repositor
 import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
+import 'package:knit/features/card_reader/card_reader_repository.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/profile/profile_repository.dart';
@@ -14,6 +15,8 @@ import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/shared/url_opener/url_launcher_url_opener.dart';
+import 'package:knit/shared/url_opener/url_opener.dart';
 
 /// Every app-scope shared module, built once in `main` and handed to the
 /// router, which passes each page what it needs. Tests build it with fakes
@@ -33,6 +36,8 @@ final class Dependencies {
     required this.collectionMedia,
     required this.playback,
     required this.playbackState,
+    required this.urls,
+    required this.cardReader,
   });
 
   /// The production graph. Which store backs it (in-memory or sqflite) is the
@@ -63,6 +68,8 @@ final class Dependencies {
       collectionMedia: SyncStoreCollectionMediaReadRepository(graph: graph),
       playback: playback,
       playbackState: AudioPlaybackMirror(playback),
+      urls: UrlLauncherUrlOpener(),
+      cardReader: CardReaderRepository(graph: graph),
     );
   }
 
@@ -95,4 +102,10 @@ final class Dependencies {
 
   /// [playback] for the Collection, Media and Present pages, not migrated yet.
   final AudioPlaybackMirror playbackState;
+
+  /// Opens URLs in the platform browser.
+  final UrlOpener urls;
+
+  /// One card for the full-screen reader.
+  final CardReaderRepository cardReader;
 }
