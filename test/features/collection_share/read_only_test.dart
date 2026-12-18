@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/ownership/collection_ownership.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_state.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_target.dart';
+import 'package:knit/core/recents/domain/recent_targets.dart';
+import 'package:knit/shared/links/models/linked_targets.dart';
+import 'package:knit/ui/link_picker/link_picker_state.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/infra/sync_store_card_move_read_repository.dart';
@@ -26,6 +28,8 @@ import 'package:knit/features/timeline/presentation/timeline_effect.dart';
 import 'package:knit/features/timeline/presentation/timeline_state.dart';
 import 'package:knit/features/timeline/presentation/timeline_updater.dart';
 import 'package:knit/sync/sync.dart';
+
+import '../../support/links.dart';
 
 import 'share_fixture.dart';
 
@@ -139,9 +143,7 @@ void main() {
     test(
       'collections carry ownership; links into imported are offered',
       () async {
-        final collections = (await SyncStoreLinkTargetsReadRepository(
-          graph: graph,
-        ).loadCollections()).getOrThrow();
+        final collections = valueOf(await linksOver(graph).collections());
         final own = {for (final c in collections) c.id: c.own};
         expect(own, {'trip': false, 'mine': true});
       },
@@ -149,9 +151,8 @@ void main() {
 
     test('"Link from my card…" lists own collections and their cards', () {
       const pick = LinkFromMine(targetCardId: 'c1');
-      final state = CardLinksState()
-        ..startPicking(pick)
-        ..showCollections(const [
+      final state = const LinkPickerState.start(pick).withCollections(
+        const [
           LinkTarget(
             kind: ConnectedEntityKind.collection,
             id: 'trip',
@@ -163,7 +164,10 @@ void main() {
             id: 'mine',
             label: 'Mine',
           ),
-        ]);
+        ],
+        recents: const RecentTargets(),
+        linked: const LinkedTargets(),
+      );
       expect(state.collections!.map((c) => c.id), ['mine']);
       expect(state.canLinkToCollection('mine'), isFalse);
       expect(pick.canLinkToCard('m1'), isTrue);

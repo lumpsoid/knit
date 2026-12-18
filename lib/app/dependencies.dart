@@ -9,6 +9,7 @@ import 'package:knit/core/attachments/infra/sync_store_attachment_read_repositor
 import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
+import 'package:knit/core/recents/infra/infra.dart';
 import 'package:knit/features/card_reader/card_reader_repository.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
@@ -18,6 +19,7 @@ import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/shared/sync_status/sync_status_mirror.dart';
 import 'package:knit/shared/sync_status/sync_status_repository.dart';
 import 'package:knit/shared/url_opener/url_launcher_url_opener.dart';
@@ -46,6 +48,7 @@ final class Dependencies {
     required this.cardReader,
     required this.syncStatus,
     required this.syncStatusState,
+    required this.links,
   });
 
   /// The production graph. Which store backs it (in-memory or sqflite) is
@@ -66,6 +69,7 @@ final class Dependencies {
       attachments: attachmentReads,
     );
     final syncStatus = SyncStatusRepository(graph: graph);
+    const recents = SharedPreferencesRecentTargetsRepository();
     return Dependencies(
       graph: graph,
       startup: AppStartup(
@@ -85,6 +89,12 @@ final class Dependencies {
       cardReader: CardReaderRepository(graph: graph),
       syncStatus: syncStatus,
       syncStatusState: SyncStatusMirror(syncStatus),
+      links: LinksRepository(
+        graph: graph,
+        ids: const UuidIdGenerator(),
+        recentsRead: recents,
+        recentsWrite: recents,
+      ),
     );
   }
 
@@ -132,4 +142,7 @@ final class Dependencies {
 
   /// [syncStatus] for the Timeline page, not migrated yet.
   final SyncStatusMirror syncStatusState;
+
+  /// Card links (§4.4): every link write and the link picker's reads.
+  final LinksRepository links;
 }

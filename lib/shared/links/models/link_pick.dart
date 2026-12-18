@@ -1,35 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
-
-/// One selectable link target (§4.4) — a collection or a card. [kind] chooses
-/// the wire `target_type`; [label] is its display title/preview. Primitives
-/// only (widgets.md §1), never a `Snapshot`.
-@immutable
-class LinkTarget {
-  const LinkTarget({
-    required this.kind,
-    required this.id,
-    required this.label,
-    this.own = true,
-  });
-
-  final ConnectedEntityKind kind;
-  final String id;
-  final String label;
-
-  /// For a collection: whether it is this identity's own, not an imported,
-  /// read-only one (docs/collection_share.md).
-  final bool own;
-}
-
-/// A card the picker's search may offer, with the collection it sits in.
-@immutable
-class CardInCollection {
-  const CardInCollection({required this.card, required this.collectionId});
-
-  final LinkTarget card;
-  final String collectionId;
-}
+import 'package:knit/shared/links/models/link_target.dart';
+import 'package:knit/shared/links/models/linked_targets.dart';
 
 /// What a picker session picks, and which of the listed entities it may pick.
 sealed class LinkPick {
@@ -186,83 +158,4 @@ class LinkFilterPick extends LinkPick {
 
   @override
   bool canLinkToCard(String id) => true;
-}
-
-/// What a batched link write did (§6.4): the target linked to (a collection
-/// made on the fly gets its new id here) and how many links it wrote — pairs
-/// already linked are skipped, so it can be fewer than asked, even zero.
-@immutable
-class LinksAdded {
-  const LinksAdded({required this.targetId, required this.count});
-
-  final String targetId;
-  final int count;
-
-  @override
-  bool operator ==(Object other) =>
-      other is LinksAdded && other.targetId == targetId && other.count == count;
-
-  @override
-  int get hashCode => Object.hash(targetId, count);
-}
-
-/// The targets a card already links to (§4.4), each with the id of the link
-/// that joins them — one per pair (§6.4). Marks the picker's ✓ and decides
-/// what a tap does: a linked target unlinks, any other links.
-@immutable
-class LinkedTargets {
-  const LinkedTargets([this._linkIds = const {}]);
-
-  /// [targets] checked with no link behind them — a search filter's chosen
-  /// targets ([LinkFilterPick]). Tapping one comes back as a
-  /// [LinkTargetUnpicked] with an empty link id: there is nothing to remove,
-  /// only the target to drop from the filter.
-  LinkedTargets.marked(Iterable<(ConnectedEntityKind, String)> targets)
-    : _linkIds = {for (final t in targets) t: ''};
-
-  /// The link id per linked target, keyed by its kind and id.
-  final Map<(ConnectedEntityKind, String), String> _linkIds;
-
-  /// The id of the link to [target], or null when not linked.
-  String? linkIdTo(LinkTarget target) => _linkIds[(target.kind, target.id)];
-
-  /// Whether the card already links to [target].
-  bool has(LinkTarget target) => linkIdTo(target) != null;
-
-  /// What tapping [target] in the picker means: unlink a linked one, link any
-  /// other.
-  LinkPickerChoice toggle(LinkTarget target) => switch (linkIdTo(target)) {
-    final linkId? => LinkTargetUnpicked(target, linkId),
-    null => LinkTargetPicked(target),
-  };
-}
-
-/// What the link picker returns (§4.4): a target to link, a linked one
-/// tapped again to remove its link, or a new collection to make and link to.
-@immutable
-sealed class LinkPickerChoice {
-  const LinkPickerChoice();
-}
-
-/// Link to [target].
-final class LinkTargetPicked extends LinkPickerChoice {
-  const LinkTargetPicked(this.target);
-
-  final LinkTarget target;
-}
-
-/// Remove the link [linkId] to the already linked [target].
-final class LinkTargetUnpicked extends LinkPickerChoice {
-  const LinkTargetUnpicked(this.target, this.linkId);
-
-  final LinkTarget target;
-  final String linkId;
-}
-
-/// Create a collection titled [title] (trimmed, non-empty) and link to it —
-/// the picker's "New collection" row (§4.4).
-final class LinkToNewCollection extends LinkPickerChoice {
-  const LinkToNewCollection(this.title);
-
-  final String title;
 }

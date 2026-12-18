@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/core/recents/recents.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
-import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/search/domain/search_failure.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/domain/search_models.dart';
@@ -15,7 +9,10 @@ import 'package:knit/features/search/domain/search_read_repository.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
 import 'package:knit/features/search/presentation/search_page.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
+
+import '../../support/links.dart';
 
 class _Read implements SearchReadRepository {
   int loads = 0;
@@ -43,60 +40,29 @@ class _Read implements SearchReadRepository {
   }
 }
 
-class _Targets implements LinkTargetsReadRepository {
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCollections() async =>
-      const Ok([
-        LinkTarget(
-          kind: ConnectedEntityKind.collection,
-          id: 'veg',
-          label: 'Vegetarian',
-        ),
-        LinkTarget(
-          kind: ConnectedEntityKind.collection,
-          id: 'quick',
-          label: 'Quick',
-        ),
-      ]);
-
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCards(
-    String collectionId,
-  ) async => const Ok([]);
-
-  @override
-  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards() =>
-      throw UnimplementedError();
-
-  @override
-  Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
-    String cardId,
-  ) => throw UnimplementedError();
-}
-
-class _UnusedWrite implements CardLinksWriteRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
 /// The Search page's "Linked to…" filter (§4.1): opened pre-filtered it
 /// lists the tag's members at once; the picker adds a target (AND), and a
-/// chip's ✕ removes it — all over the one load.
+/// chip's ✕ removes it — all over the one load. The picker reads the
+/// collections from an in-memory store.
 void main() {
   testWidgets('browses a tag at once; the picker and ✕ edit the filter', (
     tester,
   ) async {
     final read = _Read();
-    final recents = InMemoryRecentTargetsRepository();
+    final store = SyncStore.inMemory();
+    await tester.runAsync(() async {
+      await store.open();
+      for (final (id, title) in [('veg', 'Vegetarian'), ('quick', 'Quick')]) {
+        await store.create(EntityType.collection, id, {
+          'title': title,
+          'cover_attachment_id': null,
+        });
+      }
+    });
     final controller = SearchController(
       readRepository: read,
       collectionRouteArgs: InMemoryCollectionRouteArgsStore(),
-      links: CardLinksController(
-        readRepository: _Targets(),
-        writeRepository: _UnusedWrite(),
-        recentsReadRepository: recents,
-        recentsWriteRepository: recents,
-      ),
+      links: linksOver(AppGraph()..bindStore(store)),
       filter: SearchFilter(
         linkedTo: {
           const SearchLinkTarget(

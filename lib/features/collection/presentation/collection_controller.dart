@@ -19,7 +19,7 @@ import 'package:knit/features/collection/domain/collection_outline_read_reposito
 import 'package:knit/features/collection/domain/collection_read_repository.dart';
 import 'package:knit/features/collection/domain/collection_write_repository.dart';
 import 'package:knit/features/collection/domain/link_launcher.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_composer_controller.dart';
@@ -59,7 +59,7 @@ class CollectionController {
     required CardSharer sharer,
     required LinkLauncher linkLauncher,
     required CollectionsRepository collections,
-    required CardLinksController cardLinks,
+    required LinksRepository cardLinks,
     required TimelineChannelEmitter timelineChannel,
     Logger? logger,
   }) {

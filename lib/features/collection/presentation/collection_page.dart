@@ -18,8 +18,10 @@ import 'package:knit/core/attachments/domain/gallery_port.dart';
 import 'package:knit/core/previews/card_preview_label.dart';
 import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/ui/link_picker/link_picker_controller.dart';
+import 'package:knit/ui/link_picker/link_picker_sheet.dart';
 import 'package:knit/features/card_reader/card_reader_route.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
@@ -97,6 +99,23 @@ class _CollectionPageState extends State<CollectionPage> {
   late final CollectionController _controller;
   CollectionComposerController get _composerInput => _controller.composer;
   AudioPlayback get _playback => CollectionScope.playback;
+
+  /// The attach sheet's Connection picker (§4.2): a fresh session each time
+  /// the mode is chosen, disposed with the page.
+  LinkPickerController? _connectionPicker;
+
+  LinkPickerController _startConnectionPicker() {
+    _connectionPicker?.dispose();
+    final picker = LinkPickerController(
+      links: CollectionScope.cardLinks,
+      pick: NewConnection(
+        collectionId: _controller.stateHolder.value.collectionId,
+      ),
+    );
+    unawaited(picker.load());
+    return _connectionPicker = picker;
+  }
+
   ValueListenable<PlaybackState> get _playbackState =>
       CollectionScope.playbackState;
   final TextEditingController _composer = TextEditingController();
@@ -137,6 +156,7 @@ class _CollectionPageState extends State<CollectionPage> {
 
   @override
   void dispose() {
+    _connectionPicker?.dispose();
     // Leaving the collection stops playback so audio doesn't trail the user out
     // (the player itself is an app-wide singleton — only the clip is released).
     unawaited(_playback.close());
@@ -344,13 +364,7 @@ class _CollectionPageState extends State<CollectionPage> {
         switch (mode) {
           case AttachMode.connection when composer.attachMode != mode:
             input.setAttachMode(mode);
-            unawaited(
-              CollectionScope.cardLinks.openPicker(
-                NewConnection(
-                  collectionId: _controller.stateHolder.value.collectionId,
-                ),
-              ),
-            );
+            _startConnectionPicker();
           case _:
             input.setAttachMode(mode);
         }
@@ -384,27 +398,31 @@ class _CollectionPageState extends State<CollectionPage> {
             },
           ),
         ),
-        AttachMode.connection => LinkPickerView(
-          state: CollectionScope.cardLinks.state,
-          showHeader: false,
-          shrinkWrap: false,
-          selectedId: composer.connectionTarget?.id,
-          onOpenCollection: (id) =>
-              unawaited(CollectionScope.cardLinks.openCollection(id)),
-          onSearch: (query) =>
-              unawaited(CollectionScope.cardLinks.search(query)),
-          onChoice: (choice) {
-            // A new card has no links yet, so nothing is ever unpicked.
-            if (choice case LinkTargetPicked(:final target)) {
-              input.chooseConnection(target);
-            }
-          },
-          // The new-collection line grows over the page, not the sheet.
-          onNewCollection: (origin) {
-            Navigator.of(sheetContext).pop();
-            unawaited(_connectToNewCollection(origin));
-          },
-        ),
+        AttachMode.connection => switch (_connectionPicker ??
+            _startConnectionPicker()) {
+          final picker => ListenableBuilder(
+            listenable: picker,
+            builder: (_, _) => LinkPickerView(
+              state: picker.state,
+              showHeader: false,
+              shrinkWrap: false,
+              selectedId: composer.connectionTarget?.id,
+              onOpenCollection: (id) => unawaited(picker.openCollection(id)),
+              onSearch: (query) => unawaited(picker.search(query)),
+              onChoice: (choice) {
+                // A new card has no links yet, so nothing is ever unpicked.
+                if (choice case LinkTargetPicked(:final target)) {
+                  input.chooseConnection(target);
+                }
+              },
+              // The new-collection line grows over the page, not the sheet.
+              onNewCollection: (origin) {
+                Navigator.of(sheetContext).pop();
+                unawaited(_connectToNewCollection(origin));
+              },
+            ),
+          ),
+        },
         AttachMode.file => AttachFileOptions(
           onBrowse: () => unawaited(input.pickFile()),
           onPhotoAsFile: () => unawaited(input.pickPhotoAsFile()),
@@ -528,9 +546,11 @@ class _CollectionPageState extends State<CollectionPage> {
   /// The attach sheet's "New collection" row (§4.2): the shared title line,
   /// grown from [origin], then a Connection card to what it gives.
   Future<void> _connectToNewCollection(Rect? origin) async {
+    final picker = _connectionPicker;
+    if (picker == null) return;
     final choice = await LinkPickerSheet.newCollection(
       context,
-      CollectionScope.cardLinks.state,
+      picker.state,
       origin,
     );
     if (mounted) _connect(choice);

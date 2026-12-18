@@ -1,4 +1,4 @@
-import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
 import 'package:knit/shared/text/folded_phrase.dart';
 import 'package:knit/shared/text/text_folding.dart';
 

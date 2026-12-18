@@ -26,9 +26,6 @@ import 'package:knit/features/collection/presentation/collection_scope.dart';
 import 'package:knit/features/collection/presentation/widgets/card_actions_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
 import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
-import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
-import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
@@ -40,6 +37,7 @@ import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
 
 import '../../fakes/fake_audio_player.dart';
+import '../../support/links.dart';
 import 'package:knit/shared/cards/models/shareable_card.dart';
 
 /// Opening a collection with a focus card (a search hit) must scroll that card
@@ -209,15 +207,7 @@ void main() {
         sharer: _UnusedShare(),
         linkLauncher: linkLauncher,
         collections: collections,
-        cardLinks: CardLinksController(
-          readRepository: SyncStoreLinkTargetsReadRepository(graph: graph),
-          writeRepository: SyncStoreCardLinksWriteRepository(
-            graph: graph,
-            ids: ids,
-          ),
-          recentsReadRepository: InMemoryRecentTargetsRepository(),
-          recentsWriteRepository: InMemoryRecentTargetsRepository(),
-        ),
+        cardLinks: linksOver(graph, ids: ids),
         timelineChannel: _NoopTimelineChannel(),
       ),
     );

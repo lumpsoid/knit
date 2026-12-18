@@ -1,120 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/recents/recents.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
-import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
-import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/l10n/app_localizations.dart';
-import 'package:result_dart/result_dart.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/sync/sync.dart';
+import 'package:knit/ui/link_picker/link_picker_sheet.dart';
 
-class _Read implements LinkTargetsReadRepository {
-  _Read([this.linked = const {}]);
+import '../../support/links.dart';
 
-  /// The source card's links, by target id (the ✓ marks).
-  final Map<(ConnectedEntityKind, String), String> linked;
-  final linkedReads = <String>[];
-
-  @override
-  Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
-    String cardId,
-  ) async {
-    linkedReads.add(cardId);
-    return Ok(LinkedTargets(linked));
-  }
-
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCollections() async =>
-      const Ok([
-        LinkTarget(
-          kind: ConnectedEntityKind.collection,
-          id: 'own',
-          label: 'Own',
-        ),
-        LinkTarget(
-          kind: ConnectedEntityKind.collection,
-          id: 'other',
-          label: 'Other',
-        ),
-      ]);
-
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCards(
-    String collectionId,
-  ) async => const Ok([
-    LinkTarget(kind: ConnectedEntityKind.card, id: 'self', label: 'Self'),
-    LinkTarget(kind: ConnectedEntityKind.card, id: 'sib', label: 'Sibling'),
-  ]);
-
-  @override
-  Future<Result<List<CardInCollection>, CardLinksFailure>>
-  loadAllCards() async => const Ok([
-    CardInCollection(
-      card: LinkTarget(
-        kind: ConnectedEntityKind.card,
-        id: 'self',
-        label: 'Self',
-      ),
-      collectionId: 'own',
-    ),
-    CardInCollection(
-      card: LinkTarget(
-        kind: ConnectedEntityKind.card,
-        id: 'sib',
-        label: 'Sibling',
-      ),
-      collectionId: 'own',
-    ),
-  ]);
-}
-
-class _UnusedWrite implements CardLinksWriteRepository {
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinks({
-    required List<String> sourceIds,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinksToNewCollection({
-    required List<String> sourceIds,
-    required String title,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Result<String, CardLinksFailure>> addLink({
-    required ConnectedEntityKind sourceKind,
-    required String sourceId,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Result<String, CardLinksFailure>> removeLink(String linkId) =>
-      throw UnimplementedError();
-}
-
+/// The picker sheet over a real [LinksRepository] and an in-memory store:
+/// the collections Own (cards Self, Sibling) and Other.
 void main() {
   /// Pump a button that opens the picker for the card 'self' of 'own', and
-  /// record what it pops into the returned list.
+  /// record what it pops into the returned list. With [linked], the card
+  /// 'self' links to Other (`l-other`) and to Sibling (`l-sib`).
   Future<List<LinkPickerChoice?>> pumpPicker(
     WidgetTester tester, {
     InMemoryRecentTargetsRepository? recents,
     LinkPick source = const LinkSource(cardId: 'self', collectionId: 'own'),
-    _Read? read,
+    bool linked = false,
   }) async {
-    final store = recents ?? InMemoryRecentTargetsRepository();
-    final links = CardLinksController(
-      readRepository: read ?? _Read(),
-      writeRepository: _UnusedWrite(),
-      recentsReadRepository: store,
-      recentsWriteRepository: store,
-    );
+    final store = SyncStore.inMemory();
+    await tester.runAsync(() async {
+      await store.open();
+      await seedCollection(store, 'own', 'Own');
+      await seedCollection(store, 'other', 'Other');
+      await seedCard(store, 'self', 'own', 'Self', 'a0');
+      await seedCard(store, 'sib', 'own', 'Sibling', 'a1');
+      if (!linked) return;
+      for (final (linkId, type, id) in [
+        ('l-other', EntityType.collection, 'other'),
+        ('l-sib', EntityType.card, 'sib'),
+      ]) {
+        await store.createLink(
+          linkId: linkId,
+          sourceType: EntityType.card,
+          sourceId: 'self',
+          targetType: type,
+          targetId: id,
+        );
+      }
+    });
+    final links = linksOver(AppGraph()..bindStore(store), recents: recents);
     final picked = <LinkPickerChoice?>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -242,22 +173,13 @@ void main() {
   });
 
   group('✓ toggles', () {
-    const linked = {
-      (ConnectedEntityKind.collection, 'other'): 'l-other',
-      (ConnectedEntityKind.card, 'sib'): 'l-sib',
-    };
-
     testWidgets('a linked collection shows ✓ and unpicks its link', (
       tester,
     ) async {
       final recents = InMemoryRecentTargetsRepository({
         RecentPurpose.link: ['other'],
       });
-      final picked = await pumpPicker(
-        tester,
-        recents: recents,
-        read: _Read(linked),
-      );
+      final picked = await pumpPicker(tester, recents: recents, linked: true);
 
       expect(find.text('Link'), findsNothing);
       expect(find.text('Linked'), findsOneWidget);
@@ -277,7 +199,7 @@ void main() {
     testWidgets('a linked card shows ✓ and unpicks; others still pick', (
       tester,
     ) async {
-      final picked = await pumpPicker(tester, read: _Read(linked));
+      final picked = await pumpPicker(tester, linked: true);
 
       await tester.tap(find.text('Own'));
       await tester.pumpAndSettle();
@@ -294,14 +216,12 @@ void main() {
     });
 
     testWidgets('a new Connection has no source card, so no ✓', (tester) async {
-      final read = _Read(linked);
       final picked = await pumpPicker(
         tester,
-        read: read,
+        linked: true,
         source: const NewConnection(collectionId: 'own'),
       );
 
-      expect(read.linkedReads, isEmpty);
       expect(find.text('Linked'), findsNothing);
       await tester.tap(find.text('Link'));
       await tester.pumpAndSettle();
@@ -387,13 +307,9 @@ void main() {
     testWidgets('shows no ✓ and never links to its own collection', (
       tester,
     ) async {
-      final read = _Read(const {
-        (ConnectedEntityKind.collection, 'other'): 'l-other',
-      });
-      final picked = await pumpPicker(tester, read: read, source: selection);
+      final picked = await pumpPicker(tester, linked: true, source: selection);
 
       expect(find.text('Link 2 cards to…'), findsOneWidget);
-      expect(read.linkedReads, isEmpty);
       expect(find.text('Linked'), findsNothing);
       expect(find.text('Link'), findsOneWidget); // Other only
       await tester.tap(find.text('Link'));
@@ -435,11 +351,9 @@ void main() {
     testWidgets('chosen targets show ✓ and toggle; nothing is excluded', (
       tester,
     ) async {
-      final read = _Read();
-      final picked = await pumpPicker(tester, read: read, source: filter);
+      final picked = await pumpPicker(tester, linked: true, source: filter);
 
       expect(find.text('Linked to…'), findsOneWidget);
-      expect(read.linkedReads, isEmpty);
       expect(find.text('New collection'), findsNothing);
       expect(find.text('Chosen'), findsOneWidget); // Other
       expect(find.text('Choose'), findsOneWidget); // Own, the "source" none

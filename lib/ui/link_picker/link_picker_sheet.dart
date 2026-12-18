@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:knit/core/recents/presentation/recent_targets_row.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/card_links/presentation/card_links_state.dart';
+import 'package:knit/shared/links/links_repository.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/shared/links/models/link_target.dart';
+import 'package:knit/ui/link_picker/link_picker_controller.dart';
+import 'package:knit/ui/link_picker/link_picker_state.dart';
 import 'package:knit/shared/collections/models/collection_title.dart';
 import 'package:knit/shared/collections/similar_collection_finder.dart';
 import 'package:knit/ui/new_collection_bar.dart';
@@ -14,7 +17,7 @@ import 'package:knit/l10n/app_localizations.dart';
 /// The one link picker (§4.4) the Collection screen and the Card Edit page both
 /// open: browse the collections, link to one directly (the "Recent" row offers
 /// the ones last linked to), or drill into one to pick a card in it. Renders
-/// the shared [CardLinksState]; drilling asks for a collection's cards
+/// a session's [LinkPickerState]; drilling asks for a collection's cards
 /// through [onOpenCollection]. A target the source card already links to shows
 /// a ✓, and tapping it again picks its removal. Pops the [LinkPickerChoice]
 /// (null when dismissed). With [onNewCollection], the collections level leads
@@ -30,53 +33,58 @@ class LinkPickerSheet extends StatefulWidget {
     this.onNewCollection,
   });
 
-  final CardLinksState state;
+  final LinkPickerState state;
   final ValueChanged<String> onOpenCollection;
   final ValueChanged<String>? onSearch;
   final ValueChanged<Rect?>? onNewCollection;
 
-  /// Open the picker for [source] over [links] and return the choice: a
+  /// Open a picker session for [source] over [links] and return the choice: a
   /// target to link, a ✓ one to unlink, or — when the [source] offers it — a
   /// new collection: its row grows into the shared title line (§4.1), whose
   /// similar-title offer picks that existing collection instead.
   static Future<LinkPickerChoice?> show(
     BuildContext context, {
-    required CardLinksController links,
+    required LinksRepository links,
     required LinkPick source,
   }) async {
-    unawaited(links.openPicker(source));
+    final picker = LinkPickerController(links: links, pick: source);
+    unawaited(picker.load());
     var wantsNew = false;
     Rect? newFrom;
-    final choice = await showModalBottomSheet<LinkPickerChoice>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => LinkPickerSheet(
-        state: links.state,
-        onOpenCollection: (id) => unawaited(links.openCollection(id)),
-        onSearch: (query) => unawaited(links.search(query)),
-        onNewCollection: source.offersNewCollection
-            ? (origin) {
-                wantsNew = true;
-                newFrom = origin;
-              }
-            : null,
-      ),
-    );
-    if (!wantsNew || !context.mounted) return choice;
-    return newCollection(context, links.state, newFrom);
+    try {
+      final choice = await showModalBottomSheet<LinkPickerChoice>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => ListenableBuilder(
+          listenable: picker,
+          builder: (_, _) => LinkPickerSheet(
+            state: picker.state,
+            onOpenCollection: (id) => unawaited(picker.openCollection(id)),
+            onSearch: (query) => unawaited(picker.search(query)),
+            onNewCollection: source.offersNewCollection
+                ? (origin) {
+                    wantsNew = true;
+                    newFrom = origin;
+                  }
+                : null,
+          ),
+        ),
+      );
+      if (!wantsNew || !context.mounted) return choice;
+      return await newCollection(context, picker.state, newFrom);
+    } finally {
+      picker.dispose();
+    }
   }
 
   /// The "New collection" line grown from [origin]: a title to create, or one
   /// of the collections [state] may link to when the title reads like it.
   static Future<LinkPickerChoice?> newCollection(
     BuildContext context,
-    CardLinksState state,
+    LinkPickerState state,
     Rect? origin,
   ) async {
-    final offered = [
-      for (final c in state.collections ?? const <LinkTarget>[])
-        if (state.canLinkToCollection(c.id)) c,
-    ];
+    final offered = state.linkableCollections;
     final existing = [
       for (final c in offered)
         CollectionTitle(collectionId: c.id, title: c.label),
@@ -150,7 +158,7 @@ class LinkPickerView extends StatefulWidget {
     this.shrinkWrap = true,
   });
 
-  final CardLinksState state;
+  final LinkPickerState state;
   final ValueChanged<String> onOpenCollection;
   final ValueChanged<LinkPickerChoice> onChoice;
   final ValueChanged<String>? onSearch;
@@ -188,28 +196,25 @@ class _LinkPickerViewState extends State<LinkPickerView> {
       widget.onChoice(widget.state.choose(target));
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.state,
-    builder: (context, _) {
-      final drilledId = _drilledId;
-      if (drilledId != null) return _cardsList(drilledId);
-      final onSearch = widget.onSearch;
-      if (onSearch == null) return _collectionsList();
-      // One column, so the field keeps its focus while the list below swaps.
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.showHeader) _header(),
-          _SearchField(controller: _query, onChanged: onSearch),
-          Flexible(
-            child: widget.state.searching
-                ? _searchResults()
-                : _collectionsList(withHeader: false),
-          ),
-        ],
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final drilledId = _drilledId;
+    if (drilledId != null) return _cardsList(drilledId);
+    final onSearch = widget.onSearch;
+    if (onSearch == null) return _collectionsList();
+    // One column, so the field keeps its focus while the list below swaps.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.showHeader) _header(),
+        _SearchField(controller: _query, onChanged: onSearch),
+        Flexible(
+          child: widget.state.searching
+              ? _searchResults()
+              : _collectionsList(withHeader: false),
+        ),
+      ],
+    );
+  }
 
   Widget _header() {
     final l10n = AppLocalizations.of(context);

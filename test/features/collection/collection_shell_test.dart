@@ -22,12 +22,6 @@ import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_effect.dart';
 import 'package:knit/features/collection/presentation/collection_ui_effect.dart';
 import 'package:knit/features/collection/presentation/collection_shell.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
-import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
-import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
@@ -35,6 +29,8 @@ import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/shared/cards/models/shareable_card.dart';
+
+import '../../support/links.dart';
 
 /// Drives the real [CollectionShell] over real in-memory storage for the
 /// delete-then-GC path: deleting an image card must reclaim its uniquely-owned
@@ -85,22 +81,6 @@ class _FailingConnectionWrite extends Fake
   }) async => const Failure(CollectionWriteFailure('disk full'));
 }
 
-/// Card-link writes that fail.
-class _FailingLinksWrite extends Fake implements CardLinksWriteRepository {
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinks({
-    required List<String> sourceIds,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) async => const Failure(CardLinksWriteFailure('disk full'));
-
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinksToNewCollection({
-    required List<String> sourceIds,
-    required String title,
-  }) async => const Failure(CardLinksWriteFailure('disk full'));
-}
-
 void main() {
   const ids = UuidIdGenerator();
   late AppGraph graph;
@@ -114,11 +94,12 @@ void main() {
   late _FakeTimelineChannel timelineChannel;
   late InMemoryRecentTargetsRepository recents;
 
-  /// The shell over the real storage, with [writeRepository] or
-  /// [linksWriteRepository] standing in for a failing write.
+  /// The shell over the real storage, with [writeRepository] standing in
+  /// for a failing write, or with [failingLinks] link writes that fail (no
+  /// store bound behind them).
   CollectionShell makeShell({
     CollectionWriteRepository? writeRepository,
-    CardLinksWriteRepository? linksWriteRepository,
+    bool failingLinks = false,
   }) {
     final attachmentRead = SyncStoreAttachmentReadRepository(graph: graph);
     return CollectionShell(
@@ -141,13 +122,10 @@ void main() {
         graph: graph,
         attachments: attachmentWrite,
       ),
-      cardLinks: CardLinksController(
-        readRepository: SyncStoreLinkTargetsReadRepository(graph: graph),
-        writeRepository:
-            linksWriteRepository ??
-            SyncStoreCardLinksWriteRepository(graph: graph, ids: ids),
-        recentsReadRepository: recents,
-        recentsWriteRepository: recents,
+      cardLinks: linksOver(
+        failingLinks ? AppGraph() : graph,
+        ids: ids,
+        recents: recents,
       ),
       effectEmitter: EffectEmitter<CollectionUiEffect>()..attach(uiEffects.add),
       timelineChannel: timelineChannel,
@@ -756,7 +734,7 @@ void main() {
     });
 
     test('a failed batch surfaces a message and resyncs', () async {
-      shell = makeShell(linksWriteRepository: _FailingLinksWrite());
+      shell = makeShell(failingLinks: true);
       final actions = <CollectionAction>[];
       await shell.run(
         LinkCardsEffect(
@@ -814,7 +792,7 @@ void main() {
     });
 
     test('a failed new collection leaves nothing behind', () async {
-      shell = makeShell(linksWriteRepository: _FailingLinksWrite());
+      shell = makeShell(failingLinks: true);
       final before = (await store.readAll(EntityType.collection)).length;
       await shell.run(
         LinkCardsToNewCollectionEffect(

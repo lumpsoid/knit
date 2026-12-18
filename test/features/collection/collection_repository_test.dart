@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/ordering/fractional_index.dart';
-import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
@@ -13,6 +13,8 @@ import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/sync/sync.dart';
 
+import '../../support/links.dart';
+
 /// Drives the §9.1 slice flow (create → cards → edit → reorder → link → delete)
 /// through the Collection/Timeline repos over a real in-memory [SyncStore], so
 /// the feature wiring is exercised against the signed write path end to end.
@@ -22,7 +24,7 @@ void main() {
   late SyncStoreTimelineWriteRepository timelineWrite;
   late SyncStoreCollectionReadRepository read;
   late SyncStoreCollectionWriteRepository write;
-  late SyncStoreCardLinksWriteRepository linkWrite;
+  late LinksRepository linkWrite;
 
   setUp(() async {
     graph = AppGraph();
@@ -33,7 +35,7 @@ void main() {
     timelineWrite = SyncStoreTimelineWriteRepository(graph: graph, ids: ids);
     read = SyncStoreCollectionReadRepository(graph: graph);
     write = SyncStoreCollectionWriteRepository(graph: graph, ids: ids);
-    linkWrite = SyncStoreCardLinksWriteRepository(graph: graph, ids: ids);
+    linkWrite = linksOver(graph, ids: ids);
   });
 
   Future<String> createCollection(String title) async =>
@@ -101,7 +103,7 @@ void main() {
         text: 'see recipes',
       )).getOrThrow();
 
-      await linkWrite.addLink(
+      await linkWrite.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: cardId,
         targetKind: ConnectedEntityKind.collection,
@@ -131,13 +133,14 @@ void main() {
           text: text,
         )).getOrThrow();
 
-    Future<void> linkTo(String cardId, String colId) async =>
-        (await linkWrite.addLink(
-          sourceKind: ConnectedEntityKind.card,
-          sourceId: cardId,
-          targetKind: ConnectedEntityKind.collection,
-          targetId: colId,
-        )).getOrThrow();
+    Future<void> linkTo(String cardId, String colId) async => valueOf(
+      await linkWrite.relink(
+        sourceKind: ConnectedEntityKind.card,
+        sourceId: cardId,
+        targetKind: ConnectedEntityKind.collection,
+        targetId: colId,
+      ),
+    );
 
     test('a label card linking to a collection gets its tile', () async {
       final index = await createCollection('Index');
@@ -299,7 +302,7 @@ void main() {
       final label = await addText(index, 'a0', 'Trips');
       final other = await addText(index, 'a1', 'other');
       await linkTo(label, trips);
-      await linkWrite.addLink(
+      await linkWrite.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: label,
         targetKind: ConnectedEntityKind.card,
@@ -323,12 +326,14 @@ void main() {
       String cardId,
       ConnectedEntityKind kind,
       String targetId,
-    ) async => (await linkWrite.addLink(
-      sourceKind: ConnectedEntityKind.card,
-      sourceId: cardId,
-      targetKind: kind,
-      targetId: targetId,
-    )).getOrThrow();
+    ) async => valueOf(
+      await linkWrite.relink(
+        sourceKind: ConnectedEntityKind.card,
+        sourceId: cardId,
+        targetKind: kind,
+        targetId: targetId,
+      ),
+    );
 
     test('a note gets a chip per link out, live targets first', () async {
       final index = await createCollection('Index');
@@ -412,7 +417,7 @@ void main() {
       text: 'target',
     )).getOrThrow();
 
-    await linkWrite.addLink(
+    await linkWrite.relink(
       sourceKind: ConnectedEntityKind.card,
       sourceId: src,
       targetKind: ConnectedEntityKind.card,
@@ -442,7 +447,7 @@ void main() {
       expect((await load(colId)).connectionCount, 0);
       expect((await load(otherId)).connectionCount, 0);
 
-      await linkWrite.addLink(
+      await linkWrite.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: cardId,
         targetKind: ConnectedEntityKind.collection,
@@ -574,13 +579,13 @@ void main() {
       final all = await loadWindow(const FeedWindow.all());
       final a = all.cards[5].id;
       final b = all.cards[6].id;
-      await linkWrite.addLink(
+      await linkWrite.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: a,
         targetKind: ConnectedEntityKind.card,
         targetId: b,
       );
-      await linkWrite.addLink(
+      await linkWrite.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: b,
         targetKind: ConnectedEntityKind.collection,

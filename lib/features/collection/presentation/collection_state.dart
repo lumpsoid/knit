@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/core/ownership/collection_ownership.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/collection_outline.dart';
 

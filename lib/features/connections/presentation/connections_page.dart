@@ -2,8 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:knit/l10n/app_localizations.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/ui/link_picker/link_picker_sheet.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';

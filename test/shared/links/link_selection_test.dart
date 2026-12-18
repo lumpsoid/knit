@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// Multi-select "Link to…" (§4.2): each selected card follows the

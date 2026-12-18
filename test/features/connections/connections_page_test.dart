@@ -3,15 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
-import 'package:knit/core/recents/recents.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
-import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/ui/link_picker/link_picker_sheet.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/connections/domain/connections_failure.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
@@ -36,7 +32,10 @@ import 'package:knit/features/connections/presentation/widgets/connections_filte
 import 'package:knit/features/connections/presentation/widgets/connections_skeleton_row.dart';
 import 'package:knit/features/connections/presentation/widgets/mention_row.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
+
+import '../../support/links.dart';
 
 /// The Connections page's rows, header and sheet (§4.4) over fake ports: a
 /// row tap opens the endpoint in its collection, the "⇄ N" pill drills in,
@@ -46,8 +45,9 @@ import 'package:result_dart/result_dart.dart';
 /// into "Linked from", whose row flashes once. Then the chip breadcrumb, the
 /// first-load skeleton, and the empty view's Make a link.
 class _Read implements ConnectionsReadRepository {
-  _Read(this.byId, {this.gate, this.gates = const {}});
+  _Read(this.byId, this.store, {this.gate, this.gates = const {}});
   final Map<String, ConnectionsData> byId;
+  final SyncStore store;
 
   /// When set, every load waits for it (the first-load skeleton).
   final Future<void>? gate;
@@ -62,47 +62,58 @@ class _Read implements ConnectionsReadRepository {
   ) async {
     await gate;
     await gates[id];
+    if (id == 'lonely' && (await store.linksOut(id)).isNotEmpty) {
+      return const Ok(_lonelyLinked);
+    }
     return Ok(byId[id]!);
   }
 }
 
-/// The Bacalhau card names "Lisbon 2027" without linking, until [linked].
+/// Whether the Bacalhau card links out yet.
+Future<bool> _bacalhauLinked(SyncStore store) async =>
+    (await store.linksOut('bacalhau')).isNotEmpty;
+
+/// The Bacalhau card names "Lisbon 2027" without linking, until it links.
 class _Mentioning implements MentionReadRepository {
-  bool linked = false;
+  _Mentioning(this.store);
+  final SyncStore store;
 
   @override
   Future<Result<MentionCorpus, ConnectionsFailure>> loadMentionCorpus(
     String collectionId,
-  ) async => Ok(
-    MentionCorpus(
-      cards: const [
-        MentionCandidate(
-          cardId: 'bacalhau',
-          collectionId: 'recipes',
-          collectionTitle: 'Recipes',
-          text: _bacalhauText,
-          updatedAtMs: 1,
-          canLink: true,
-        ),
-      ],
-      linkedCardIds: linked ? const {'bacalhau'} : const <String>{},
-    ),
-  );
+  ) async {
+    final linked = await _bacalhauLinked(store);
+    return Ok(
+      MentionCorpus(
+        cards: const [
+          MentionCandidate(
+            cardId: 'bacalhau',
+            collectionId: 'recipes',
+            collectionTitle: 'Recipes',
+            text: _bacalhauText,
+            updatedAtMs: 1,
+            canLink: true,
+          ),
+        ],
+        linkedCardIds: linked ? const {'bacalhau'} : const <String>{},
+      ),
+    );
+  }
 }
 
 const _bacalhauText = 'Bacalhau à Brás, as we had in lisbon 2027 at the tasca';
 
 /// Lisbon before and after the Bacalhau card links to it.
 class _LinkingRead implements ConnectionsReadRepository {
-  _LinkingRead(this.mentions);
-  final _Mentioning mentions;
+  _LinkingRead(this.store);
+  final SyncStore store;
 
   @override
   Future<Result<ConnectionsData, ConnectionsFailure>> loadConnections(
     ConnectedEntityKind kind,
     String id,
   ) async => Ok(
-    mentions.linked
+    await _bacalhauLinked(store)
         ? ConnectionsData(
             focusKind: _lisbon.focusKind,
             focusId: _lisbon.focusId,
@@ -141,82 +152,6 @@ class _NoMentions implements MentionReadRepository {
   ) async {
     await gate;
     return const Ok(MentionCorpus(cards: [], linkedCardIds: <String>{}));
-  }
-}
-
-/// The link picker's targets: two collections, no cards in them.
-class _Targets implements LinkTargetsReadRepository {
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCollections() async =>
-      const Ok([
-        LinkTarget(
-          kind: ConnectedEntityKind.collection,
-          id: 'lisbon',
-          label: 'Lisbon 2027',
-        ),
-        LinkTarget(
-          kind: ConnectedEntityKind.collection,
-          id: 'holder',
-          label: 'Holder',
-        ),
-      ]);
-
-  @override
-  Future<Result<List<CardInCollection>, CardLinksFailure>>
-  loadAllCards() async => const Ok([]);
-
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCards(
-    String collectionId,
-  ) async => const Ok([]);
-
-  @override
-  Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
-    String cardId,
-  ) async => const Ok(LinkedTargets());
-}
-
-class _Write implements CardLinksWriteRepository {
-  _Write({this.onAdd});
-
-  /// Runs on each written link (a test swaps in what the re-read returns).
-  final void Function()? onAdd;
-  final removed = <String>[];
-  final added = <(String, ConnectedEntityKind, String)>[];
-
-  /// Called on every link written, after [onAdd].
-  void Function()? onLink;
-
-  @override
-  Future<Result<String, CardLinksFailure>> addLink({
-    required ConnectedEntityKind sourceKind,
-    required String sourceId,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) async {
-    added.add((sourceId, targetKind, targetId));
-    onAdd?.call();
-    onLink?.call();
-    return const Ok('link-new');
-  }
-
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinks({
-    required List<String> sourceIds,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinksToNewCollection({
-    required List<String> sourceIds,
-    required String title,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Result<String, CardLinksFailure>> removeLink(String linkId) async {
-    removed.add(linkId);
-    return Ok(linkId);
   }
 }
 
@@ -422,10 +357,47 @@ const _quiet = ConnectionsData(
 
 void main() {
   late _CollectionArgs collectionArgs;
-  late _Write write;
+  late SyncStore store;
   late _Pushes pushes;
   late ConnectionsController controller;
   late Map<String, ConnectionsData> byId;
+
+  /// The link writes land here: the picker's two collections, plus the
+  /// links behind the Hotel row (`l-hotel`) and the broken row (`l-gone`).
+  setUp(() async {
+    store = SyncStore.inMemory();
+    await store.open();
+    for (final (id, title) in [
+      ('lisbon', 'Lisbon 2027'),
+      ('holder', 'Holder'),
+    ]) {
+      await store.create(EntityType.collection, id, {
+        'title': title,
+        'cover_attachment_id': null,
+      });
+    }
+    for (final (linkId, sourceId, targetId) in [
+      ('l-hotel', 'lisbon', 'hotel'),
+      ('l-gone', 'porto', 'gone'),
+    ]) {
+      await store.createLink(
+        linkId: linkId,
+        sourceType: EntityType.collection,
+        sourceId: sourceId,
+        targetType: EntityType.card,
+        targetId: targetId,
+      );
+    }
+  });
+
+  /// The links out of [sourceId] as (target type, target id).
+  Future<List<(String?, String?)>> linksOutOf(String sourceId) async => [
+    for (final link in await store.linksOut(sourceId))
+      (
+        link.content['target_type'] as String?,
+        link.content['target_id'] as String?,
+      ),
+  ];
 
   Future<void> pumpPage(
     WidgetTester tester, {
@@ -433,7 +405,6 @@ void main() {
     String id = 'lisbon',
     ConnectionsReadRepository? read,
     MentionReadRepository? mentions,
-    void Function()? onLink,
     String title = '',
     Future<void>? readGate,
     Map<String, Future<void>> readGates = const {},
@@ -452,19 +423,13 @@ void main() {
       'quiet': _quiet,
       'porto': _withBroken,
     };
-    write = _Write(onAdd: () => byId['lonely'] = _lonelyLinked)
-      ..onLink = onLink;
     pushes = _Pushes();
     final images = _Images();
-    final cardLinks = CardLinksController(
-      readRepository: _Targets(),
-      writeRepository: write,
-      recentsReadRepository: InMemoryRecentTargetsRepository(),
-      recentsWriteRepository: InMemoryRecentTargetsRepository(),
-    );
+    final cardLinks = linksOver(AppGraph()..bindStore(store));
     ConnectionsScope.setFactory(
       () => controller = ConnectionsController(
-        readRepository: read ?? _Read(byId, gate: readGate, gates: readGates),
+        readRepository:
+            read ?? _Read(byId, store, gate: readGate, gates: readGates),
         mentionRepository: mentions ?? _NoMentions(gate: mentionsGate),
         cardLinks: cardLinks,
         imageCache: images,
@@ -609,7 +574,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove link'));
     await tester.pumpAndSettle();
-    expect(write.removed, ['l-hotel']);
+    expect(await linksOutOf('lisbon'), isEmpty);
     expect(find.text('Link removed'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
   });
@@ -636,11 +601,11 @@ void main() {
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(write.removed, ['l-gone']);
+    expect(await linksOutOf('porto'), isEmpty);
     expect(find.text('Broken link cleared'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(write.added, [('porto', ConnectedEntityKind.card, 'gone')]);
+    expect(await linksOutOf('porto'), [('card', 'gone')]);
   });
 
   testWidgets('an imported row shows the disabled line, no Remove', (
@@ -698,13 +663,8 @@ void main() {
     late _Mentioning mentions;
 
     Future<void> pumpMentions(WidgetTester tester) {
-      mentions = _Mentioning();
-      return pumpPage(
-        tester,
-        read: _LinkingRead(mentions),
-        mentions: mentions,
-        onLink: () => mentions.linked = true,
-      );
+      mentions = _Mentioning(store);
+      return pumpPage(tester, read: _LinkingRead(store), mentions: mentions);
     }
 
     Color rowColor(WidgetTester tester) => tester
@@ -981,7 +941,12 @@ void main() {
         await tester.tap(find.text('Make a link'));
         await tester.pumpAndSettle();
         expect(find.byType(LinkPickerSheet), findsOneWidget);
-        final source = ConnectionsScope.cardLinks.state.source as LinkSource;
+        final source =
+            tester
+                    .widget<LinkPickerSheet>(find.byType(LinkPickerSheet))
+                    .state
+                    .source
+                as LinkSource;
         expect(source.cardId, 'lonely');
         expect(source.collectionId, 'holder');
 
@@ -992,11 +957,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(write.added.single, (
-          'lonely',
-          ConnectedEntityKind.collection,
-          'lisbon',
-        ));
+        expect(await store.linksOut('lonely'), [
+          isA<Snapshot>()
+              .having((l) => l.content['target_type'], 'type', 'collection')
+              .having((l) => l.content['target_id'], 'target', 'lisbon'),
+        ]);
         expect(find.byType(ConnectionsEmptyView), findsNothing);
         expect(find.text('LINKS TO'), findsOneWidget);
         expect(

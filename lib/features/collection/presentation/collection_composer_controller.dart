@@ -12,7 +12,7 @@ import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/domain/picked_audio.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/shared/links/models/link_target.dart';
 import 'package:knit/features/collection/domain/recent_files.dart';
 import 'package:knit/features/collection/domain/recent_files_read_repository.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';

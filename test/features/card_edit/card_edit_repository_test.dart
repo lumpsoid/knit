@@ -7,7 +7,7 @@ import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_links_read_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_timeline_preview_read_repository.dart';
 import 'package:knit/features/card_edit/infra/sync_store_card_edit_write_repository.dart';
-import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_read_repository.dart';
@@ -16,6 +16,8 @@ import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/shared/links/models/connection_direction.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/sync/sync.dart';
+
+import '../../support/links.dart';
 
 /// Drives the §4.3 card-edit writes/reads through their repositories over a real
 /// in-memory [SyncStore]: the text edit lands in the feed, links manage the full
@@ -29,7 +31,7 @@ void main() {
   late SyncStoreCollectionWriteRepository collectionWrite;
   late SyncStoreCardEditWriteRepository cardEditWrite;
   late SyncStoreCardEditLinksReadRepository linksRead;
-  late SyncStoreCardLinksWriteRepository linksWrite;
+  late LinksRepository linksWrite;
   const ids = UuidIdGenerator();
 
   setUp(() async {
@@ -46,7 +48,7 @@ void main() {
     );
     cardEditWrite = SyncStoreCardEditWriteRepository(graph: graph);
     linksRead = SyncStoreCardEditLinksReadRepository(graph: graph);
-    linksWrite = SyncStoreCardLinksWriteRepository(graph: graph, ids: ids);
+    linksWrite = linksOver(graph, ids: ids);
   });
 
   Future<String> newCard(String colId, String text) async =>
@@ -123,13 +125,13 @@ void main() {
         final source = await newCard(colA, 'source');
         final targetCard = await newCard(colB, 'target card');
 
-        await linksWrite.addLink(
+        await linksWrite.relink(
           sourceKind: ConnectedEntityKind.card,
           sourceId: source,
           targetKind: ConnectedEntityKind.collection,
           targetId: colB,
         );
-        await linksWrite.addLink(
+        await linksWrite.relink(
           sourceKind: ConnectedEntityKind.card,
           sourceId: source,
           targetKind: ConnectedEntityKind.card,
@@ -164,7 +166,7 @@ void main() {
       final source = await newCard(colA, 'source');
       final targetCard = await newCard(colB, 'doomed');
 
-      await linksWrite.addLink(
+      await linksWrite.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: source,
         targetKind: ConnectedEntityKind.card,
@@ -180,14 +182,16 @@ void main() {
     test('removeLink deletes only the link record', () async {
       final colA = (await timelineWrite.createCollection('A')).getOrThrow();
       final source = await newCard(colA, 'source');
-      final linkId = (await linksWrite.addLink(
-        sourceKind: ConnectedEntityKind.card,
-        sourceId: source,
-        targetKind: ConnectedEntityKind.collection,
-        targetId: colA,
-      )).getOrThrow();
+      final linkId = valueOf(
+        await linksWrite.relink(
+          sourceKind: ConnectedEntityKind.card,
+          sourceId: source,
+          targetKind: ConnectedEntityKind.collection,
+          targetId: colA,
+        ),
+      );
 
-      await linksWrite.removeLink(linkId);
+      await linksWrite.unlink(linkId);
 
       expect((await linksRead.linksOf(source)).getOrThrow(), isEmpty);
       // The source card is untouched.

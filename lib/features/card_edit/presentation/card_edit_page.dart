@@ -10,8 +10,9 @@ import 'package:knit/features/card_edit/presentation/card_edit_controller.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/ui/link_picker/link_picker_sheet.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/shared/links/models/connection_item.dart';
 

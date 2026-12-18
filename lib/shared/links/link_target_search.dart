@@ -1,4 +1,5 @@
-import 'package:knit/features/card_links/domain/card_links_models.dart';
+import 'package:knit/shared/links/models/link_target.dart';
+import 'package:knit/shared/links/models/card_in_collection.dart';
 import 'package:knit/shared/text/folded_phrase.dart';
 
 /// The link picker's search (§4.4): a target matches when every typed word
