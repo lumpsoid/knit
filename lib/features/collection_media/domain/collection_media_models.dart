@@ -4,7 +4,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// The overview's tabs. Each media kind maps from exactly one [CardKind]; text
 /// cards are not media and have no tab.

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:knit/core/attachments/presentation/attachment_image.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// A card's row in reorder mode: a thumbnail or drag handle, a one-line label,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/domain/present_read_repository.dart';
 import 'package:knit/features/collection_present/infra/in_memory_present_progress_repository.dart';
@@ -14,6 +14,8 @@ import 'package:knit/l10n/app_localizations.dart';
 
 import '../../fakes/fake_audio_player.dart';
 import 'present_fakes.dart';
+
+import '../../fakes/fake_url_opener.dart';
 
 /// A smoke test of the presentation page: the title slide, the resume offer,
 /// turning slides with the keyboard, the overlay's position, and following a
@@ -76,7 +78,7 @@ void main() {
         player: FakeAudioPlayer(),
         attachments: attachments,
       ),
-      linkLauncher: FakeLauncher(),
+      urls: FakeUrlOpener(),
       screenAwake: FakeAwake(),
     );
     await tester.pumpWidget(

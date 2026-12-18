@@ -2,7 +2,7 @@ import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_route_args.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
@@ -33,7 +33,7 @@ abstract final class CollectionScope {
   static CardEditRouteArgsWriter? _cardEditWriter;
   static CollectionHeadersMirror? _collectionDetails;
   static AttachmentImageCacheState? _images;
-  static CardLinksController? _cardLinks;
+  static LinksRepository? _cardLinks;
   static PresentController Function()? _presentFactory;
   static SearchController Function({SearchScope? scope, SearchFilter? filter})?
   _searchFactory;
@@ -55,7 +55,7 @@ abstract final class CollectionScope {
   static void setCollectionDetails(CollectionHeadersMirror details) =>
       _collectionDetails = details;
   static void setImages(AttachmentImageCacheState images) => _images = images;
-  static void setCardLinks(CardLinksController links) => _cardLinks = links;
+  static void setCardLinks(LinksRepository links) => _cardLinks = links;
   static void setPresentFactory(PresentController Function() factory) =>
       _presentFactory = factory;
   static void setSearchFactory(
@@ -139,7 +139,7 @@ abstract final class CollectionScope {
   }
 
   /// The shared card links — the page opens the link picker over them.
-  static CardLinksController get cardLinks {
+  static LinksRepository get cardLinks {
     final links = _cardLinks;
     if (links == null) {
       throw StateError(

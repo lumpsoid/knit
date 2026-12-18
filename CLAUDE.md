@@ -372,7 +372,7 @@ a migrated one opens gets a route too (the Media overview,
   Connections page reads. Under a `ConnectionsFocusHeader` (Open) it lists
   Links to + Linked from as rich rows (`ConnectionCardRow` /
   `ConnectionCollectionRow` over `ConnectionRowFrame`, previews read in batches
-  by the infra `EndpointPreviews`, link counts included). A row tap opens the
+  by the shared `EndpointPreviews`, link counts included). A row tap opens the
   entity in its collection (`CollectionOpening` → the Collection carrier, a card
   focused); the "⇄ N" `LinkCountPill` drills in (`ConnectionTapped`), and
   long-press or ⋮ opens `ConnectionRowSheet` (Open · Show its connections ·
@@ -390,11 +390,11 @@ a migrated one opens gets a route too (the Media overview,
   (like Search), the pure `UnlinkedMentionFinder` picks the own cards elsewhere
   naming the title without linking, and each `UnlinkedMention` carries a quoted
   window of the text with the title's span (`matchStart`/`matchEnd`) that
-  `MentionRow` highlights; Link writes through `CardLinksController` and the
+  `MentionRow` highlights; Link writes through `LinksRepository` and the
   row flashes once in Linked from. The in-state breadcrumb back-stack is
   `ConnectionsBreadcrumb` (chips, back steps one back); each new focus shows
   `ConnectionsSkeletonRow`s, and no links and no mentions `ConnectionsEmptyView`
-  (a card focus offers Make a link → the card_links picker, `MakeLinkEffect`).
+  (a card focus offers Make a link → the link picker, `MakeLinkEffect`).
   The sync marker (§4.8/§6.6) is no feature: `lib/shared/sync_status/`'s
   `SyncStatusRepository` caches the sealed `SyncStatus` (`Unknown | Known(pending) |
   Unavailable`) over `pendingCount()`, streams it (`watch()`) and re-reads on `refresh()`
@@ -440,7 +440,7 @@ a migrated one opens gets a route too (the Media overview,
   whatever the mime. Audio `AttachAudioPanel`
   (timer + waveform over `AudioRecorderPort.levels()`; the staged clip plays
   through `AudioPlayback.toggle(UnsavedClip(...))`), Connection the
-  embedded card_links `LinkPickerView`.
+  embedded `LinkPickerView` (`lib/ui/link_picker/`).
 - Several images on one card (§4.2): a nullable, synced
   `card.more_attachment_ids` (v8 migration) holds an image card's further
   images after `attachment_id`, joined by "," (signed payloads carry strings
@@ -483,10 +483,10 @@ a migrated one opens gets a route too (the Media overview,
   The actions sheet's **Move to collection…** (`CardMoveRequested`) opens the
   same flow for one card: the picker moves `CollectionState.moveCardIds` (the
   selection, or that card), so it never enters selection mode.
-  **Link to…** opens `LinkPickerSheet` with card_links' `LinkSelection`
+  **Link to…** opens `LinkPickerSheet` with `LinkSelection`
   (`CollectionState.linkSelection`; per card the `LinkSource` rule, no ✓).
   `SelectionLinkRequested` → `LinkCardsEffect` (the updater keeps only the
-  cards `sourcesFor` allows) → `CardLinksController.linkAll` →
+  cards `sourcesFor` allows) → `LinksRepository.linkAll` →
   `SyncStore.createLinks` (one transaction; skips linked pairs and repeats)
   → `CollectionCardsLinkedUiEffect` ("Linked N cards", N = links written).
 - `collection` Outline (§4.2): the ⋮ sheet's **Outline** lists the emphasized
@@ -505,7 +505,7 @@ a migrated one opens gets a route too (the Media overview,
   `SyncStore.splitCard` (the card keeps its id + first part; new cards in one transaction)
   → `CollectionCardSplitUiEffect` (`count` = total cards made, new + original).
 - Collections as hubs (§3, read-side only, no new field). `collection` feed:
-  the pure `LinkTile.targetOf` (`domain/link_tile.dart`) picks a card whose
+  the pure `ConnectionCard.targetOf` (`lib/shared/cards/`) picks a card whose
   whole purpose is linking to a collection or a card (no attachment, one link
   out, text blank or one short label line). `FeedCard.linkTile` is the sealed
   `LinkTile`: `CollectionLinkTile` or `CardLinkTile`. The read repo batches
@@ -525,7 +525,7 @@ a migrated one opens gets a route too (the Media overview,
   preview and link chips). `SyncStoreTimelineRepository` attaches a
   Connection card's target to its `CardPreview.linkTarget` (one `linksOutOf`
   read, one `getMany` of the target cards) through the pure
-  `TimelineConnectionPreview` (`LinkTile.targetOf` again); a gone target
+  `TimelineConnectionPreview` (`ConnectionCard.targetOf` again); a gone target
   keeps the generic label.
 - Link chips + backlinks badge (§4.2). The read repo reads `linksOutOf` and
   `SyncStore.backlinkCounts` once for the whole page (the collection's own
@@ -541,7 +541,7 @@ a migrated one opens gets a route too (the Media overview,
 - Connection card (§4.2/§6.4): the "+" attach sheet has no URL link block; a
   bare http(s) URL sent from any composer becomes a link card
   (`CardKind.forText`). Its **Connection** mode embeds `LinkPickerView` with
-  card_links' `NewConnection` pick (a collection, never this one, or any card
+  the `NewConnection` pick (a collection, never this one, or any card
   via drilling); the chosen target is the selection, and send →
   `ConnectionCardRequested(kind, id)` →
   `AddConnectionCardEffect` → `CollectionWriteRepository.addConnectionCard` →
@@ -590,7 +590,7 @@ a migrated one opens gets a route too (the Media overview,
   `SearchLinkTarget`s a document must link out to, all of them (AND), over
   `SearchDocument.linksOut` (one batched `SyncStore.linksOutOf` read). With a
   target and no query, `SearchRanker.browse` lists the matches newest first.
-  The chip opens the card_links `LinkPickerSheet` with a `LinkFilterPick`
+  The chip opens the `LinkPickerSheet` with a `LinkFilterPick`
   (chosen targets ✓, a tap toggles). The Collection ⋮ sheet's "Find linked
   cards" opens search pre-filtered to that collection (`createSearch(filter:)`).
 - The new-collection line (§4.1) is a shared view piece, `lib/ui/new_collection_bar.dart`:
@@ -603,7 +603,18 @@ a migrated one opens gets a route too (the Media overview,
   "Save there").
 - `lib/shared/text/` is matching text: `TextFolding.fold` (case, accents, `ё`; one
   unit per unit, so indexes carry over) and `FoldedPhrase.parse` (folded phrase +
-  distinct terms). Search, card_links, connections' mentions and the finder use it.
+  distinct terms). Search, the link picker, connections' mentions and the finder use it.
+- `lib/shared/cards/` is what every feature knows of a card: `models/card_kind.dart`
+  (`CardKind`, its tag, `forText` / `forFileMime`, `namedByFile`), the Connection-card rule
+  `ConnectionCard.targetOf`, the linked-card `CardPreviewText.of`, `TextLinks` (URL runs
+  in card text) and the share-sheet boundary `CardSharer` (`SharePlusCardSharer`, logs what
+  it catches) over `models/` `ShareableCard` / `ShareableImage`. The feed's own view
+  models (`FeedCard`, `LinkTile`, `LinkChip`) stay in `collection`.
+- `lib/shared/links/` is a link seen from one end: `models/` (`ConnectedEntityKind`,
+  `ConnectionDirection`, the sealed `EndpointPreview`, `ConnectionItem`, `CollectionOpening`,
+  `CardLinkOut`)
+  and `EndpointPreviews`, the batched endpoint reads over the store. Connections lists them;
+  Card Edit lists a card's links out with the same rows.
 - `card_reader` (§4.10, migrated; `/cards/:id/read`, `CardReaderRoute`): `CardReaderController`
   (sealed `CardReaderState`) over the concrete `CardReaderRepository` (one card by id, with
   its collection's `CollectionOwnership`) and the shared `UrlOpener`. The `ReaderNote` decides
@@ -612,7 +623,8 @@ a migrated one opens gets a route too (the Media overview,
   A long card's feed "Read more" (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
 - `lib/shared/url_opener/` is the one browser boundary: `UrlOpener.open(url)` →
   `Result<void, UrlOpenFailure>`, realized by `UrlLauncherUrlOpener` (`package:url_launcher`).
-  The unmigrated features' `LinkLauncher` is a `result_dart` adapter over it.
+  Collection's `LinkLauncher` is a `result_dart` adapter over it; Present and Media take
+  the `UrlOpener` itself.
 - `collection_share` (lightweight; design `docs/collection_share.md`, spec
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →
@@ -629,7 +641,7 @@ a migrated one opens gets a route too (the Media overview,
   `applyRemote` → open it. A collection whose `created_by` is someone else's
   is **read-only** everywhere: no composer / reorder / selection / header
   edit (the Collection updater drops writes), a read-only card sheet
-  (Connections, Copy, "Link from my card…" = card_links' `LinkFromMine`),
+  (Connections, Copy, "Link from my card…" = the `LinkFromMine` pick),
   a "from nickname#fp" Timeline line, a local-only archive flag
   (`LocalArchiveRepository`), excluded from move / share-capture targets,
   no widget quick input. Its ⋮ sheet offers Save a copy
@@ -661,8 +673,11 @@ a migrated one opens gets a route too (the Media overview,
   boundary is `AudioPlayerPort` (`AudioPlayersAudioPlayer`, which catches
   and logs). The Collection and Media pages read it through the temporary
   `AudioPlaybackMirror` (`Dependencies.playbackState`); a `PresentController`
-  holds its own. `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`
-  and `PlaybackFailureText`.
+  holds its own. `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`,
+  `PlaybackFailureText`, the feed's `AudioCardChip` / `FileCardChip` (slides draw them
+  too), `CardSelectableText` (links in card text via `shared/cards`' `TextLinks`; the
+  feed passes a `CardTextSelection` so a tap first clears a showing selection,
+  `TextSelectionTap`; the card reader passes none) and `ImageGalleryPage`.
 - `lib/shared/collections/` is the first shared module: `CollectionsRepository`
   (in `Dependencies`) caches every live collection's header (title,
   description, cover) read from the store itself, streams it
@@ -717,25 +732,34 @@ a migrated one opens gets a route too (the Media overview,
   the source section (`TimelineSections.moved`) and saved per drop
   (`SaveOrderEffect`; failure → `TimelineMessage.orderFailed`). App bar: Reset to
   recent (`OrderResetRequested`) and Done.
-- `card_links` is the shared owner of card links (§4.4): `CardLinksController`
-  + `CardLinksState` + the one `LinkPickerSheet` (lazy two-level picker).
-  Its search field (`LinkPickerView.onSearch` → `CardLinksController.search`)
-  reads every card once per session (`loadAllCards`) and matches through the
-  pure `LinkTargetSearch` (every typed word starts a label word, folded
-  by `shared/text`); the sheet and the "+" Connection mode both show it.
-  Collection and Card Edit open the picker and add links through it; Card Edit
-  and Connections remove links through it. The `LinkSource` rule (no self-link,
-  no link to the card's own collection) lives in its domain. The picker marks
-  the source card's linked targets ✓ (`LinkedTargets`, read when
-  `LinkPick.linkedFrom` is set — `LinkSource` only) and pops a
-  `LinkPickerChoice`: `LinkTargetPicked`, or `LinkTargetUnpicked(linkId)` for a
-  ✓ target tapped again (Collection: `UnlinkRequested`; Card Edit:
-  `RemoveLinkRequested`).
+- Card links (§4.4) live in `lib/shared/links/` and `lib/ui/link_picker/`. The
+  concrete `LinksRepository` (`Dependencies.links`; scopes keep the `cardLinks`
+  name) owns every link write (`link` / `relink` / `linkAll` /
+  `linkToNewCollection` / `unlink`, one transaction each), the picker's reads
+  (`collections` / `cardsIn` / `allCards` / `linkedFrom`) and the link
+  "Recent" collections (recorded after a collection link). It returns core
+  `Result`s with `LinksFailure.storage` and logs where it catches; tests run
+  it over `SyncStore.inMemory()` (`test/support/links.dart`), and over an
+  unbound `AppGraph()` for a failing one. The picker is
+  `lib/ui/link_picker/`: `LinkPickerSheet.show(links:, source:)` builds a
+  per-session `LinkPickerController` (immutable `LinkPickerState`; levels read
+  once, nothing carries over to the next session) and disposes it on close;
+  the "+" Connection mode embeds `LinkPickerView` over a controller the
+  Collection page owns. Its search reads every card once per session
+  (`allCards`) and matches through the pure `LinkTargetSearch` (every typed
+  word starts a label word, folded by `shared/text`). The `LinkPick` rules
+  (`LinkSource`: no self-link, no link to the card's own collection;
+  `NewConnection`, `LinkSelection`, `LinkFromMine`, `LinkFilterPick`) live in
+  `shared/links/models/link_pick.dart`. The picker marks the source card's
+  linked targets ✓ (`LinkedTargets`, read when `LinkPick.linkedFrom` is set —
+  `LinkSource` only) and pops a `LinkPickerChoice`: `LinkTargetPicked`, or
+  `LinkTargetUnpicked(linkId)` for a ✓ target tapped again (Collection:
+  `UnlinkRequested`; Card Edit: `RemoveLinkRequested`).
   Where `LinkPick.offersNewCollection` (all but `LinkFromMine`), the
   collections level has a "New collection" row: `LinkPickerSheet.show` grows
   it into `showNewCollectionBar` ("Link there" for a similar title) and pops
   `LinkToNewCollection(title)`. Made in one transaction with its links:
-  `CardLinksController.linkToNewCollection` → `addLinksToNewCollection` →
+  `LinksRepository.linkToNewCollection` →
   `SyncStore.createLinks(newCollection:)` (a card's link, Card Edit,
   multi-select), or `addConnectionCardToNewCollection` →
   `createLinkedCard(newTargetContent:)` (the "+" Connection block).
@@ -745,7 +769,7 @@ a migrated one opens gets a route too (the Media overview,
   `RecentTargets{Read,Write}Repository` ports (shared_preferences + in-memory),
   device-local like pins, and the shared `RecentTargetsRow` chips. The
   Collection shell records a target after a successful move and
-  `CardLinksController.link` after a successful collection link.
+  `LinksRepository` after a successful collection link.
 
 - `collection_present` (§4.9, lightweight) presents a collection as slides. The
   Collection app bar's ⋮ sheet (`CollectionMenuSheet`: Present, Reorder) writes
@@ -758,7 +782,7 @@ a migrated one opens gets a route too (the Media overview,
   the slide's first card id). `SlideScroll` turns the vertical `PageView` when long
   notes overscroll. `ScreenAwakePort` (`wakelock_plus`) keeps the screen on.
   A Connection card is a `LinkSlide` (`PresentCard.connection`, the feed's
-  `LinkTile.targetOf` rule). Links are followed through the pure `PresentFollow`:
+  `ConnectionCard.targetOf` rule). Links are followed through the pure `PresentFollow`:
   jump in this deck (`SlideDeck.slideOfCard`, settled → nearest earlier
   card), go back to a collection further down, or present on top. The
   carrier holds `focusCardId` + `presentedBelow` (the stack), and

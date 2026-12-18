@@ -6,47 +6,14 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/collection_outline.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
-
-/// One live link out of a card: what kind of node it points at, and which.
-typedef CardLinkOut = ({ConnectedEntityKind targetKind, String targetId});
+import 'package:knit/shared/cards/card_preview_text.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// What a Connection card's tile shows: a [CollectionLinkTile] or a
 /// [CardLinkTile]. Primitives only (widgets.md §1).
 @immutable
 sealed class LinkTile {
   const LinkTile({this.caption, this.archived = false});
-
-  /// The longest card text that still reads as the tile's label, not a note.
-  static const int maxLabelLength = 80;
-
-  /// The node a card links to *as its whole purpose* — a collection or a card
-  /// — or null when the card is anything more (§4.2). That card has no
-  /// attachment and exactly one live link out, to a collection or a card
-  /// (duplicates of one pair are one link, §6.4); its text is blank or one short line (a label, up to [maxLabelLength]
-  /// characters). A link card qualifies only without text, since its text is
-  /// the URL it opens. Whether the target is still live is the caller's to
-  /// check: a broken one gets no tile.
-  static CardLinkOut? targetOf({
-    required CardKind kind,
-    required String? text,
-    required List<String> attachmentIds,
-    required List<CardLinkOut> linksOut,
-  }) {
-    final distinct = linksOut.toSet();
-    if (attachmentIds.isNotEmpty || distinct.length != 1) return null;
-    final link = distinct.single;
-    if (link.targetKind == ConnectedEntityKind.unknown) return null;
-    final label = text?.trim() ?? '';
-    final isLabel = switch (kind) {
-      CardKind.text => label.length <= maxLabelLength && !label.contains('\n'),
-      CardKind.link => label.isEmpty,
-      _ => false,
-    };
-    return isLabel ? link : null;
-  }
 
   /// The card's own text, shown above the tile when it says more than the
   /// target's name; null when blank or the same (ignoring case).
@@ -190,7 +157,11 @@ final class CardLinkTile extends LinkTile {
     bool settled = false,
     bool archived = false,
   }) {
-    final preview = previewOf(CardKind.fromTag(cardKind), text, fileName);
+    final preview = CardPreviewText.of(
+      CardKind.fromTag(cardKind),
+      text,
+      fileName,
+    );
     return CardLinkTile(
       cardId: cardId,
       cardKind: cardKind,
@@ -233,17 +204,6 @@ final class CardLinkTile extends LinkTile {
       collectionId == hereCollectionId
       ? RevealCardHere(cardId)
       : OpenLinkedCollection(collectionId, focusCardId: cardId);
-
-  /// A linked card's preview: its trimmed text, else (file and audio cards)
-  /// its file name; null ⇒ shown by its kind label.
-  static String? previewOf(CardKind kind, String? text, String? fileName) {
-    final body = text?.trim() ?? '';
-    if (body.isNotEmpty) return body;
-    final name = fileName?.trim() ?? '';
-    return CollectionOutline.namedKinds.contains(kind) && name.isNotEmpty
-        ? name
-        : null;
-  }
 
   @override
   bool operator ==(Object other) =>

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/domain/domain.dart';
 import 'package:knit/core/ids/id_generator.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/share_capture/domain/share_capture_failure.dart';
 import 'package:knit/features/share_capture/domain/share_capture_models.dart';
 import 'package:knit/features/share_capture/domain/share_capture_write_repository.dart';

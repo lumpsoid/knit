@@ -1,5 +1,6 @@
 import 'package:knit/features/connections/domain/connections_failure.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:result_dart/result_dart.dart';
 
 /// Narrow read port for the Connections view (business_logic.md §5). Loads one

@@ -1,5 +1,6 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
 
 /// Intents + async-result deliveries for the Card Edit page (fcis.md §6.4). All
 /// payloads are scalars / view-models (no sync-core types).

@@ -9,7 +9,7 @@ import 'package:knit/shared/audio_playback/models/playback_source.dart';
 import 'package:knit/shared/audio_playback/models/playback_state.dart';
 import 'package:knit/shared/audio_playback/playback_failure.dart';
 import 'package:knit/core/result.dart' as core;
-import 'package:knit/features/collection/domain/link_launcher.dart';
+import 'package:knit/shared/url_opener/url_opener.dart';
 import 'package:knit/features/collection_present/domain/present_follow.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/domain/present_progress_repository.dart';
@@ -40,7 +40,7 @@ class PresentController {
     required PresentProgressWriteRepository progressWriteRepository,
     required AttachmentImageCache imageCache,
     required AudioPlayback playback,
-    required LinkLauncher linkLauncher,
+    required UrlOpener urls,
     required ScreenAwakePort screenAwake,
     SlidePlanner planner = const SlidePlanner(),
     Logger? logger,
@@ -53,7 +53,7 @@ class PresentController {
        _imageCache = imageCache,
        _playback = playback,
        _playbackState = AudioPlaybackMirror(playback),
-       _linkLauncher = linkLauncher,
+       _urls = urls,
        _screenAwake = screenAwake,
        _planner = planner,
        _log = logger ?? Logger('knit.present');
@@ -66,7 +66,7 @@ class PresentController {
   final PresentProgressWriteRepository _progressWrite;
   final AttachmentImageCache _imageCache;
   final AudioPlayback _playback;
-  final LinkLauncher _linkLauncher;
+  final UrlOpener _urls;
   final ScreenAwakePort _screenAwake;
   final SlidePlanner _planner;
   final Logger _log;
@@ -168,11 +168,8 @@ class PresentController {
   }
 
   /// Open a link card's URL in the browser; false when it couldn't be opened.
-  Future<bool> openUrl(String url) async =>
-      (await _linkLauncher.open(url)).fold((_) => true, (failure) {
-        _log.warning('present link open failed', failure);
-        return false;
-      });
+  /// The opener logs why it failed.
+  Future<bool> openUrl(String url) async => await _urls.open(url) is core.Ok;
 
   /// Play, pause or replay an audio card; [core.Err] when it didn't play.
   Future<core.Result<void, PlaybackFailure>> toggleAudio(

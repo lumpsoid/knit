@@ -5,13 +5,15 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/card_preview_text.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// A live linked collection, as its chip needs it.
 typedef LinkedCollection = ({String title, bool archived});
 
 /// A live linked card in a live collection, as its chip needs it: its `kind`
-/// tag, its preview ([CardLinkTile.previewOf]), its collection, and whether
+/// tag, its preview ([CardPreviewText.of]), its collection, and whether
 /// that collection is archived.
 typedef LinkedCard = ({
   String kind,

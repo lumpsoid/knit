@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/features/card_edit/domain/card_text_edit.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// What saving a card's text writes (§4.3), and the Connection card's blank
 /// label.

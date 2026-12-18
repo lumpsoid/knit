@@ -3,8 +3,11 @@ import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
-import 'package:knit/features/collection/domain/link_launcher.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
+import 'package:knit/shared/cards/models/shareable_card.dart';
+import 'package:knit/shared/cards/models/shareable_image.dart';
+import 'package:knit/core/result.dart' as core;
+import 'package:knit/shared/url_opener/url_opener.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_action.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_effect.dart';
@@ -19,15 +22,15 @@ class CollectionMediaShell
     required CollectionMediaReadRepository readRepository,
     required AttachmentReadRepository attachmentReadRepository,
     required AttachmentImageCache imageCache,
-    required CardShareRepository shareRepository,
-    required LinkLauncher linkLauncher,
+    required CardSharer sharer,
+    required UrlOpener urls,
     required EffectEmitter<CollectionMediaUiEffect> effectEmitter,
     required Logger logger,
   }) : _read = readRepository,
        _attachmentRead = attachmentReadRepository,
        _images = imageCache,
-       _share = shareRepository,
-       _links = linkLauncher,
+       _share = sharer,
+       _urls = urls,
        _effectEmitter = effectEmitter,
        _log = logger;
 
@@ -37,8 +40,8 @@ class CollectionMediaShell
   final CollectionMediaReadRepository _read;
   final AttachmentReadRepository _attachmentRead;
   final AttachmentImageCache _images;
-  final CardShareRepository _share;
-  final LinkLauncher _links;
+  final CardSharer _share;
+  final UrlOpener _urls;
   final EffectEmitter<CollectionMediaUiEffect> _effectEmitter;
   final Logger _log;
 
@@ -76,7 +79,8 @@ class CollectionMediaShell
           return;
         }
         final file = result.getOrThrow();
-        final shared = await _share.share(
+        // The sharer logs a failure; there is nothing to tell the user.
+        await _share.share(
           ShareableCard(
             text: caption,
             files: [
@@ -88,24 +92,16 @@ class CollectionMediaShell
             ],
           ),
         );
-        shared.onFailure(
-          (failure) => _log.severe(
-            'Share file failed',
-            failure.error,
-            failure.stackTrace,
-          ),
-        );
 
       case OpenLinkEffect(:final url):
-        final opened = await _links.open(url);
-        opened.onFailure((failure) {
-          _log.severe('Open link failed', failure.error, failure.stackTrace);
+        // The opener logs why it failed.
+        if (await _urls.open(url) case core.Err()) {
           _effectEmitter.push(
             const CollectionMediaShowMessageUiEffect(
               CollectionMediaMessage.linkOpenFailed,
             ),
           );
-        });
+        }
     }
   }
 }

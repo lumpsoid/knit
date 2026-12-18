@@ -4,7 +4,7 @@ import 'package:knit/core/attachments/domain/attachment_hashing.dart';
 import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
 import 'package:knit/core/relay/domain/publication_snapshot.dart';
 import 'package:knit/core/relay/domain/relay_failure.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/collection_read_repository.dart';
 import 'package:result_dart/result_dart.dart';
 

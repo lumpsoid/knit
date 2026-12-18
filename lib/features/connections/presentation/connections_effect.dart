@@ -1,4 +1,5 @@
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// Async-work descriptors for the Connections view (fcis.md §6.4).
 sealed class ConnectionsEffect {

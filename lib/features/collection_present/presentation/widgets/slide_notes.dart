@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:knit/core/emphasized/emphasized_palette.dart';
 import 'package:knit/shared/audio_playback/models/playback_source.dart';
 import 'package:knit/shared/audio_playback/models/playback_state.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/presentation/widgets/card_bubble.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/presentation/widgets/see_also_chips.dart';
+import 'package:knit/ui/audio_card_chip.dart';
+import 'package:knit/ui/file_card_chip.dart';
 
 /// A slide's notes (§4.9): its text, link, audio and file cards in feed order,
 /// readable at a distance. An emphasized card reads as a heading with a warm

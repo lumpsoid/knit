@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_present/domain/present_failure.dart';
 import 'package:knit/features/collection_present/domain/present_follow.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
@@ -18,6 +18,9 @@ import 'package:result_dart/result_dart.dart';
 
 import '../../fakes/fake_audio_player.dart';
 import 'present_fakes.dart';
+import 'package:knit/shared/url_opener/url_open_failure.dart';
+
+import '../../fakes/fake_url_opener.dart';
 
 PresentCard _card(
   String id,
@@ -104,7 +107,7 @@ void main() {
   late InMemoryPresentProgressRepository progress;
   late FakeAttachments attachments;
   late FakeAudioPlayer player;
-  late FakeLauncher launcher;
+  late FakeUrlOpener launcher;
   late FakeAwake awake;
   late InMemoryPresentRouteArgsStore carrier;
 
@@ -118,7 +121,7 @@ void main() {
         progressWriteRepository: progress,
         imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
         playback: AudioPlayback(player: player, attachments: attachments),
-        linkLauncher: launcher,
+        urls: launcher,
         screenAwake: awake,
         logger: Logger('test.present'),
       );
@@ -142,7 +145,7 @@ void main() {
     progress = InMemoryPresentProgressRepository();
     attachments = FakeAttachments();
     player = FakeAudioPlayer();
-    launcher = FakeLauncher();
+    launcher = FakeUrlOpener();
     awake = FakeAwake();
     carrier = InMemoryPresentRouteArgsStore();
   });
@@ -302,7 +305,7 @@ void main() {
         progressWriteRepository: progress,
         imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
         playback: AudioPlayback(player: player, attachments: attachments),
-        linkLauncher: launcher,
+        urls: launcher,
         screenAwake: shared,
       );
       final c = create();
@@ -323,7 +326,7 @@ void main() {
   test('openUrl reports whether the browser opened', () async {
     final c = controllerWith(Ok(_source));
     expect(await c.openUrl('https://example.com'), isTrue);
-    launcher.succeeds = false;
+    launcher.failure = UrlOpenFailure.declined;
     expect(await c.openUrl('nope'), isFalse);
     expect(launcher.opened, ['https://example.com', 'nope']);
   });

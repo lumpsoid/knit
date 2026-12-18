@@ -4,8 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/fcis_flutter/fcis_flutter.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
-import 'package:knit/features/collection/domain/link_launcher.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
+import 'package:knit/shared/url_opener/url_opener.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_action.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_controller.dart';
@@ -26,8 +26,8 @@ class CollectionMediaModule {
     required CollectionMediaReadRepository readRepository,
     required AttachmentReadRepository attachmentReadRepository,
     required AttachmentImageCache imageCache,
-    required CardShareRepository shareRepository,
-    required LinkLauncher linkLauncher,
+    required CardSharer sharer,
+    required UrlOpener urls,
     Logger? logger,
   }) {
     final stateHolder = ValueListenableStateHolder<CollectionMediaState>(
@@ -38,8 +38,8 @@ class CollectionMediaModule {
       readRepository: readRepository,
       attachmentReadRepository: attachmentReadRepository,
       imageCache: imageCache,
-      shareRepository: shareRepository,
-      linkLauncher: linkLauncher,
+      sharer: sharer,
+      urls: urls,
       effectEmitter: effectEmitter,
       logger: logger ?? Logger('knit.collection_media'),
     );

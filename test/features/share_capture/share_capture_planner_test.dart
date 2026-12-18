@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/ordering/fractional_index.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/share_capture/domain/share_capture_planner.dart';
 import 'package:knit/features/share_capture/domain/shared_item.dart';
 

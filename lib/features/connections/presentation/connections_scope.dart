@@ -1,5 +1,5 @@
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_controller.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
@@ -16,7 +16,7 @@ abstract final class ConnectionsScope {
   static ConnectionsRouteArgs? _routeArgs;
   static CollectionRouteArgsWriter? _collectionWriter;
   static AttachmentImageCacheState? _images;
-  static CardLinksController? _cardLinks;
+  static LinksRepository? _cardLinks;
 
   static void setFactory(ConnectionsController Function() factory) =>
       _factory = factory;
@@ -24,11 +24,10 @@ abstract final class ConnectionsScope {
   static void setCollectionRouteArgsWriter(CollectionRouteArgsWriter writer) =>
       _collectionWriter = writer;
   static void setImages(AttachmentImageCacheState images) => _images = images;
-  static void setCardLinks(CardLinksController cardLinks) =>
-      _cardLinks = cardLinks;
+  static void setCardLinks(LinksRepository cardLinks) => _cardLinks = cardLinks;
 
   /// The shared card links, for the empty view's "Make a link" picker.
-  static CardLinksController get cardLinks {
+  static LinksRepository get cardLinks {
     final cardLinks = _cardLinks;
     if (cardLinks == null) {
       throw StateError(

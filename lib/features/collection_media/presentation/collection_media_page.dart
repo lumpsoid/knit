@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_page.dart';
-import 'package:knit/features/collection/presentation/image_gallery_page.dart';
+import 'package:knit/ui/image_gallery_page.dart';
 import 'package:knit/features/collection_media/domain/collection_media_models.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_action.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_controller.dart';

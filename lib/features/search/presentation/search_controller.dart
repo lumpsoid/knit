@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:logging/logging.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/domain/search_models.dart';
@@ -35,7 +35,7 @@ class SearchController {
 
   /// The shared link picker the "Linked to…" chip opens (§4.4); null hides
   /// the chip.
-  final CardLinksController? links;
+  final LinksRepository? links;
 
   final SearchReadRepository _read;
   final CollectionRouteArgsWriter _routeArgs;

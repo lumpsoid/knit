@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/fcis_flutter/fcis_flutter.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
 import 'package:knit/features/connections/domain/mention_read_repository.dart';
 import 'package:knit/features/connections/presentation/connections_action.dart';
@@ -26,7 +26,7 @@ class ConnectionsController {
   ConnectionsController({
     required ConnectionsReadRepository readRepository,
     required MentionReadRepository mentionRepository,
-    required CardLinksController cardLinks,
+    required LinksRepository cardLinks,
     required AttachmentImageCache imageCache,
     Logger? logger,
   }) {

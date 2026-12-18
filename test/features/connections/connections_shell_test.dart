@@ -2,16 +2,15 @@ import 'dart:typed_data';
 
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
-import 'package:knit/core/recents/recents.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
-import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
 import 'package:knit/features/connections/domain/connections_failure.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
+import 'package:knit/shared/links/models/endpoint_preview.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
 import 'package:knit/features/connections/domain/mention_read_repository.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
@@ -21,12 +20,16 @@ import 'package:knit/features/connections/presentation/connections_shell.dart';
 import 'package:knit/features/connections/presentation/connections_state.dart';
 import 'package:knit/features/connections/presentation/connections_updater.dart';
 import 'package:knit/features/connections/presentation/connections_ui_effect.dart';
+import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 
-/// The Connections shell's "Mentioned in" half (§4.4, §8.6.5) over fake ports:
-/// the read corpus goes through the pure finder, and Link writes a
-/// card→collection link through the shared card links, then re-reads.
+import '../../support/links.dart';
+
+/// The Connections shell's "Mentioned in" half (§4.4, §8.6.5) over fake read
+/// ports: the read corpus goes through the pure finder, and Link writes a
+/// card→collection link through the shared links repository over an
+/// in-memory store, then re-reads.
 class _FakeRead implements ConnectionsReadRepository {
   _FakeRead([this.result]);
   final Result<ConnectionsData, ConnectionsFailure>? result;
@@ -70,87 +73,35 @@ class _FakeMentions implements MentionReadRepository {
   ) async => result;
 }
 
-class _UnusedTargets implements LinkTargetsReadRepository {
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCollections() =>
-      throw UnimplementedError();
-
-  @override
-  Future<Result<List<CardInCollection>, CardLinksFailure>> loadAllCards() =>
-      throw UnimplementedError();
-
-  @override
-  Future<Result<List<LinkTarget>, CardLinksFailure>> loadCards(
-    String collectionId,
-  ) => throw UnimplementedError();
-
-  @override
-  Future<Result<LinkedTargets, CardLinksFailure>> loadLinkedTargets(
-    String cardId,
-  ) => throw UnimplementedError();
-}
-
-class _FakeLinkWrite implements CardLinksWriteRepository {
-  _FakeLinkWrite({this.fail = false});
-
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinks({
-    required List<String> sourceIds,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) => throw UnimplementedError();
-
-  final madeCollections = <(List<String>, String)>[];
-
-  @override
-  Future<Result<LinksAdded, CardLinksFailure>> addLinksToNewCollection({
-    required List<String> sourceIds,
-    required String title,
-  }) async {
-    if (fail) return const Failure(CardLinksWriteFailure('disk full'));
-    madeCollections.add((sourceIds, title));
-    return const Ok(LinksAdded(targetId: 'new-col', count: 1));
-  }
-
-  final bool fail;
-  final added = <(String, ConnectedEntityKind, String)>[];
-  final sourceKinds = <ConnectedEntityKind>[];
-  final removed = <String>[];
-
-  @override
-  Future<Result<String, CardLinksFailure>> addLink({
-    required ConnectedEntityKind sourceKind,
-    required String sourceId,
-    required ConnectedEntityKind targetKind,
-    required String targetId,
-  }) async {
-    if (fail) return const Failure(CardLinksWriteFailure('disk full'));
-    added.add((sourceId, targetKind, targetId));
-    sourceKinds.add(sourceKind);
-    return const Ok('link-1');
-  }
-
-  @override
-  Future<Result<String, CardLinksFailure>> removeLink(String linkId) async {
-    if (fail) return const Failure(CardLinksWriteFailure('disk full'));
-    removed.add(linkId);
-    return Ok(linkId);
-  }
-}
-
 void main() {
   late List<ConnectionsUiEffect> uiEffects;
   late EffectEmitter<ConnectionsUiEffect> emitter;
+  late AppGraph graph;
+  late SyncStore store;
 
-  setUp(() {
+  setUp(() async {
     uiEffects = [];
     emitter = EffectEmitter<ConnectionsUiEffect>()..attach(uiEffects.add);
+    store = SyncStore.inMemory();
+    await store.open();
+    graph = AppGraph()..bindStore(store);
   });
+
+  /// The links out of [sourceId] as (source type, target type, target id).
+  Future<List<(String?, String?, String?)>> linksOutOf(String sourceId) async =>
+      [
+        for (final link in await store.linksOut(sourceId))
+          (
+            link.content['source_type'] as String?,
+            link.content['target_type'] as String?,
+            link.content['target_id'] as String?,
+          ),
+      ];
 
   ConnectionsShell shell({
     Result<MentionCorpus, ConnectionsFailure>? corpus,
     Result<ConnectionsData, ConnectionsFailure>? data,
-    _FakeLinkWrite? write,
+    bool failingLinks = false,
     _FakeImageCache? images,
   }) => ConnectionsShell(
     readRepository: _FakeRead(data),
@@ -158,12 +109,8 @@ void main() {
     mentionRepository: _FakeMentions(
       corpus ?? const Ok(MentionCorpus(cards: [], linkedCardIds: <String>{})),
     ),
-    cardLinks: CardLinksController(
-      readRepository: _UnusedTargets(),
-      writeRepository: write ?? _FakeLinkWrite(),
-      recentsReadRepository: InMemoryRecentTargetsRepository(),
-      recentsWriteRepository: InMemoryRecentTargetsRepository(),
-    ),
+    // No store bound behind failing links: every write is an Err.
+    cardLinks: linksOver(failingLinks ? AppGraph() : graph),
     effectEmitter: emitter,
     logger: Logger('test.connections'),
   );
@@ -326,9 +273,8 @@ void main() {
     test(
       'links the focused card through the card links, then re-reads',
       () async {
-        final write = _FakeLinkWrite();
         final dispatched = <ConnectionsAction>[];
-        await shell(write: write).run(
+        await shell().run(
           const MakeLinkEffect(
             cardId: 'card',
             targetKind: ConnectedEntityKind.card,
@@ -336,28 +282,27 @@ void main() {
           ),
           dispatch: dispatched.add,
         );
-        expect(write.added.single, ('card', ConnectedEntityKind.card, 'other'));
-        expect(write.sourceKinds.single, ConnectedEntityKind.card);
+        expect(await linksOutOf('card'), [('card', 'card', 'other')]);
         expect(dispatched.single, isA<ReloadRequested>());
         expect(uiEffects, isEmpty);
       },
     );
 
     test('a new collection is made with the link, then re-reads', () async {
-      final write = _FakeLinkWrite();
       final dispatched = <ConnectionsAction>[];
-      await shell(write: write).run(
+      await shell().run(
         const MakeLinkToNewCollectionEffect(cardId: 'card', title: 'Ideas'),
         dispatch: dispatched.add,
       );
-      expect(write.madeCollections.single.$1, ['card']);
-      expect(write.madeCollections.single.$2, 'Ideas');
+      final made = (await store.readAll(EntityType.collection)).single;
+      expect(made.content['title'], 'Ideas');
+      expect(await linksOutOf('card'), [('card', 'collection', made.id)]);
       expect(dispatched.single, isA<ReloadRequested>());
     });
 
     test('a failed write says so and still re-reads', () async {
       final dispatched = <ConnectionsAction>[];
-      await shell(write: _FakeLinkWrite(fail: true)).run(
+      await shell(failingLinks: true).run(
         const MakeLinkEffect(
           cardId: 'card',
           targetKind: ConnectedEntityKind.collection,
@@ -404,16 +349,9 @@ void main() {
             targetId: 'trips',
           ),
         );
-        final write = _FakeLinkWrite();
         final dispatched = <ConnectionsAction>[];
-        await shell(
-          write: write,
-        ).run(effects!.single, dispatch: dispatched.add);
-        expect(write.added.single, (
-          'card',
-          ConnectedEntityKind.collection,
-          'trips',
-        ));
+        await shell().run(effects!.single, dispatch: dispatched.add);
+        expect(await linksOutOf('card'), [('card', 'collection', 'trips')]);
         final (_, reload) = const ConnectionsUpdater().update(
           focused,
           dispatched.single,
@@ -424,24 +362,19 @@ void main() {
   });
 
   test('Link writes a card→collection link, then re-reads', () async {
-    final write = _FakeLinkWrite();
     final dispatched = <ConnectionsAction>[];
-    await shell(write: write).run(
+    await shell().run(
       const LinkMentionEffect(cardId: 'card', collectionId: 'kyoto'),
       dispatch: dispatched.add,
     );
-    expect(write.added.single, (
-      'card',
-      ConnectedEntityKind.collection,
-      'kyoto',
-    ));
+    expect(await linksOutOf('card'), [('card', 'collection', 'kyoto')]);
     expect(dispatched.single, isA<ReloadRequested>());
     expect(uiEffects, isEmpty);
   });
 
   test('a failed Link says so and re-reads', () async {
     final dispatched = <ConnectionsAction>[];
-    await shell(write: _FakeLinkWrite(fail: true)).run(
+    await shell(failingLinks: true).run(
       const LinkMentionEffect(cardId: 'card', collectionId: 'kyoto'),
       dispatch: dispatched.add,
     );
@@ -463,21 +396,30 @@ void main() {
       targetId: 'c9',
     );
 
+    /// Writes the link [ends] names and returns its id.
+    Future<String> existingLink() => store.createLink(
+      linkId: 'l1',
+      sourceType: EntityType.collection,
+      sourceId: 'hub',
+      targetType: EntityType.card,
+      targetId: 'c9',
+    );
+
     test('Remove deletes the link, offers Undo, then re-reads', () async {
-      final write = _FakeLinkWrite();
+      final linkId = await existingLink();
       final dispatched = <ConnectionsAction>[];
-      await shell(write: write).run(
-        const RemoveLinkEffect(linkId: 'l1', ends: ends),
+      await shell().run(
+        RemoveLinkEffect(linkId: linkId, ends: ends),
         dispatch: dispatched.add,
       );
-      expect(write.removed, ['l1']);
+      expect(await linksOutOf('hub'), isEmpty);
       expect((uiEffects.single as ConnectionsLinkRemovedUiEffect).ends, ends);
       expect(dispatched.single, isA<ReloadRequested>());
     });
 
     test('a failed Remove says so, offers no Undo, and re-reads', () async {
       final dispatched = <ConnectionsAction>[];
-      await shell(write: _FakeLinkWrite(fail: true)).run(
+      await shell(failingLinks: true).run(
         const RemoveLinkEffect(linkId: 'l1', ends: ends),
         dispatch: dispatched.add,
       );
@@ -489,32 +431,31 @@ void main() {
     });
 
     test('Undo links the same two ends again, then re-reads', () async {
-      final write = _FakeLinkWrite();
       final dispatched = <ConnectionsAction>[];
-      await shell(
-        write: write,
-      ).run(const RestoreLinkEffect(ends), dispatch: dispatched.add);
-      expect(write.added.single, ('hub', ConnectedEntityKind.card, 'c9'));
-      expect(write.sourceKinds.single, ConnectedEntityKind.collection);
+      await shell().run(
+        const RestoreLinkEffect(ends),
+        dispatch: dispatched.add,
+      );
+      expect(await linksOutOf('hub'), [('collection', 'card', 'c9')]);
       expect(uiEffects, isEmpty);
       expect(dispatched.single, isA<ReloadRequested>());
     });
 
     test('Clear deletes the broken link, offers Undo, then re-reads', () async {
-      final write = _FakeLinkWrite();
+      final linkId = await existingLink();
       final dispatched = <ConnectionsAction>[];
-      await shell(write: write).run(
-        const ClearLinkEffect(linkId: 'l1', ends: ends),
+      await shell().run(
+        ClearLinkEffect(linkId: linkId, ends: ends),
         dispatch: dispatched.add,
       );
-      expect(write.removed, ['l1']);
+      expect(await linksOutOf('hub'), isEmpty);
       expect((uiEffects.single as ConnectionsLinkClearedUiEffect).ends, ends);
       expect(dispatched.single, isA<ReloadRequested>());
     });
 
     test('a failed Clear says so, offers no Undo, and re-reads', () async {
       final dispatched = <ConnectionsAction>[];
-      await shell(write: _FakeLinkWrite(fail: true)).run(
+      await shell(failingLinks: true).run(
         const ClearLinkEffect(linkId: 'l1', ends: ends),
         dispatch: dispatched.add,
       );
@@ -528,7 +469,7 @@ void main() {
     test('a failed Undo says so', () async {
       final dispatched = <ConnectionsAction>[];
       await shell(
-        write: _FakeLinkWrite(fail: true),
+        failingLinks: true,
       ).run(const RestoreLinkEffect(ends), dispatch: dispatched.add);
       expect(
         (uiEffects.single as ConnectionsShowMessageUiEffect).message,

@@ -5,9 +5,9 @@ import 'package:fcis_core/fcis_core.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/core/result.dart' as core;
+import 'package:knit/shared/links/links_repository.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/connections/domain/connections_read_repository.dart';
 import 'package:knit/features/connections/domain/mention_read_repository.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
@@ -32,7 +32,7 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
   ConnectionsShell({
     required ConnectionsReadRepository readRepository,
     required MentionReadRepository mentionRepository,
-    required CardLinksController cardLinks,
+    required LinksRepository cardLinks,
     required AttachmentImageCache imageCache,
     required EffectEmitter<ConnectionsUiEffect> effectEmitter,
     required Logger logger,
@@ -45,7 +45,7 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
 
   final ConnectionsReadRepository _read;
   final MentionReadRepository _mentions;
-  final CardLinksController _cardLinks;
+  final LinksRepository _cardLinks;
   final AttachmentImageCache _images;
   final EffectEmitter<ConnectionsUiEffect> _effectEmitter;
   final Logger _log;
@@ -116,18 +116,14 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
           targetKind: ConnectedEntityKind.collection,
           targetId: collectionId,
         );
-        result.onTap((_) => dispatch(const ReloadRequested()), (failure) {
-          _log.severe(
-            'Connections link-mention failed',
-            failure.error,
-            failure.stackTrace,
-          );
+        // The links repository logs a failure's cause.
+        if (result is core.Err) {
           _effectEmitter.push(
             const ConnectionsShowMessageUiEffect(ConnectionsMessage.linkFailed),
           );
           dispatch(LinkMentionFailed(cardId));
-          dispatch(const ReloadRequested());
-        });
+        }
+        dispatch(const ReloadRequested());
 
       case MakeLinkEffect(:final cardId, :final targetKind, :final targetId):
         final result = await _cardLinks.link(
@@ -135,32 +131,23 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
           targetKind: targetKind,
           targetId: targetId,
         );
-        _afterMakeLink(result.error, dispatch);
+        _afterMakeLink(result, dispatch);
 
       case MakeLinkToNewCollectionEffect(:final cardId, :final title):
         final result = await _cardLinks.linkToNewCollection(
           sourceIds: [cardId],
           title: title,
         );
-        _afterMakeLink(result.error, dispatch);
+        _afterMakeLink(result, dispatch);
 
       case RemoveLinkEffect(:final linkId, :final ends):
         final result = await _cardLinks.unlink(linkId);
-        result.onTap(
-          (_) => _effectEmitter.push(ConnectionsLinkRemovedUiEffect(ends)),
-          (failure) {
-            _log.severe(
-              'Connections remove-link failed',
-              failure.error,
-              failure.stackTrace,
-            );
-            _effectEmitter.push(
-              const ConnectionsShowMessageUiEffect(
-                ConnectionsMessage.removeFailed,
-              ),
-            );
-          },
-        );
+        _effectEmitter.push(switch (result) {
+          core.Ok() => ConnectionsLinkRemovedUiEffect(ends),
+          core.Err() => const ConnectionsShowMessageUiEffect(
+            ConnectionsMessage.removeFailed,
+          ),
+        });
         dispatch(const ReloadRequested());
 
       case RestoreLinkEffect(:final ends):
@@ -170,51 +157,32 @@ class ConnectionsShell extends Shell<ConnectionsEffect, ConnectionsAction> {
           targetKind: ends.targetKind,
           targetId: ends.targetId,
         );
-        result.onFailure((failure) {
-          _log.severe(
-            'Connections undo-remove failed',
-            failure.error,
-            failure.stackTrace,
-          );
+        if (result is core.Err) {
           _effectEmitter.push(
             const ConnectionsShowMessageUiEffect(ConnectionsMessage.linkFailed),
           );
-        });
+        }
         dispatch(const ReloadRequested());
 
       case ClearLinkEffect(:final linkId, :final ends):
         final result = await _cardLinks.unlink(linkId);
-        result.onTap(
-          (_) => _effectEmitter.push(ConnectionsLinkClearedUiEffect(ends)),
-          (failure) {
-            _log.severe(
-              'Connections clear-link failed',
-              failure.error,
-              failure.stackTrace,
-            );
-            _effectEmitter.push(
-              const ConnectionsShowMessageUiEffect(
-                ConnectionsMessage.clearFailed,
-              ),
-            );
-          },
-        );
+        _effectEmitter.push(switch (result) {
+          core.Ok() => ConnectionsLinkClearedUiEffect(ends),
+          core.Err() => const ConnectionsShowMessageUiEffect(
+            ConnectionsMessage.clearFailed,
+          ),
+        });
         dispatch(const ReloadRequested());
     }
   }
 
   /// After "Make a link": re-read either way, so the projection shows what was
-  /// written; a failed write also says so.
+  /// written; a failed write also says so (the links repository logs why).
   void _afterMakeLink(
-    CardLinksFailure? failure,
+    core.Result<Object, Object> result,
     void Function(ConnectionsAction) dispatch,
   ) {
-    if (failure != null) {
-      _log.severe(
-        'Connections make-link failed',
-        failure.error,
-        failure.stackTrace,
-      );
+    if (result is core.Err) {
       _effectEmitter.push(
         const ConnectionsShowMessageUiEffect(ConnectionsMessage.linkFailed),
       );

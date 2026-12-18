@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/connection_card.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// Which cards the feed draws as a link tile, what it says, and where a tap
 /// goes (§4.2).
@@ -18,7 +20,7 @@ void main() {
     String? text = 'Trips',
     List<String> attachmentIds = const [],
     List<CardLinkOut> linksOut = const [toTrips],
-  }) => LinkTile.targetOf(
+  }) => ConnectionCard.targetOf(
     kind: kind,
     text: text,
     attachmentIds: attachmentIds,
@@ -49,8 +51,8 @@ void main() {
 
     test('a note is more than a link', () {
       expect(targetOf(text: 'line one\nline two'), isNull);
-      expect(targetOf(text: 'x' * (LinkTile.maxLabelLength + 1)), isNull);
-      expect(targetOf(text: 'x' * LinkTile.maxLabelLength), toTrips);
+      expect(targetOf(text: 'x' * (ConnectionCard.maxLabelLength + 1)), isNull);
+      expect(targetOf(text: 'x' * ConnectionCard.maxLabelLength), toTrips);
     });
 
     test('media cards, and cards with attachments, are not tiles', () {

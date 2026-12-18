@@ -1,13 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
-import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/links/links_repository.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/collection_opening.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_direction.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
+import 'package:knit/shared/links/models/endpoint_preview.dart';
 import 'package:knit/features/connections/infra/sync_store_connections_read_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
 import 'package:knit/sync/sync.dart';
+
+import '../../support/links.dart';
 
 /// Drives the §4.4 Connections view over a real in-memory [SyncStore]: a
 /// card→collection link is read back as a live links-out / backlink pair, and
@@ -19,7 +26,7 @@ void main() {
   late SyncStoreTimelineWriteRepository timelineWrite;
   late SyncStoreCollectionWriteRepository collectionWrite;
   late SyncStoreConnectionsReadRepository read;
-  late SyncStoreCardLinksWriteRepository links;
+  late LinksRepository links;
 
   setUp(() async {
     graph = AppGraph();
@@ -33,7 +40,7 @@ void main() {
       ids: ids,
     );
     read = SyncStoreConnectionsReadRepository(graph: graph);
-    links = SyncStoreCardLinksWriteRepository(graph: graph, ids: ids);
+    links = linksOver(graph, ids: ids);
   });
 
   Future<String> createCollection(String title) async =>
@@ -54,7 +61,7 @@ void main() {
       position: 'a0',
       text: 'see recipes',
     )).getOrThrow();
-    await links.addLink(
+    await links.relink(
       sourceKind: ConnectedEntityKind.card,
       sourceId: card,
       targetKind: ConnectedEntityKind.collection,
@@ -171,7 +178,7 @@ void main() {
     final g = await linkedGraph();
     await collectionWrite.deleteCard(g.card);
 
-    (await links.removeLink(g.link)).getOrThrow();
+    valueOf(await links.unlink(g.link));
 
     final data = await connections(ConnectedEntityKind.collection, g.b);
     expect(data.isEmpty, isTrue, reason: 'the link is gone');
@@ -213,12 +220,14 @@ void main() {
 
     test('linking a pair twice is one link, read once', () async {
       final g = await linkedGraph();
-      final again = (await links.addLink(
-        sourceKind: ConnectedEntityKind.card,
-        sourceId: g.card,
-        targetKind: ConnectedEntityKind.collection,
-        targetId: g.b,
-      )).getOrThrow();
+      final again = valueOf(
+        await links.relink(
+          sourceKind: ConnectedEntityKind.card,
+          sourceId: g.card,
+          targetKind: ConnectedEntityKind.collection,
+          targetId: g.b,
+        ),
+      );
       expect(again, g.link);
       expect((await connections(ConnectedEntityKind.card, g.card)).outgoing, [
         isA<ConnectionItem>(),
@@ -242,7 +251,7 @@ void main() {
         attachmentId: 'img-1',
         moreAttachmentIds: ['img-2'],
       )).getOrThrow();
-      await links.addLink(
+      await links.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: photo,
         targetKind: ConnectedEntityKind.collection,
@@ -272,7 +281,7 @@ void main() {
         position: 'a1',
         attachmentId: 'file-1',
       )).getOrThrow();
-      await links.addLink(
+      await links.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: file,
         targetKind: ConnectedEntityKind.collection,
@@ -348,7 +357,7 @@ void main() {
         position: 'a1',
         text: 'their tips',
       )).getOrThrow();
-      await links.addLink(
+      await links.relink(
         sourceKind: ConnectedEntityKind.card,
         sourceId: own,
         targetKind: ConnectedEntityKind.collection,
@@ -379,13 +388,13 @@ void main() {
       () async {
         final g = await linkedGraph();
         final other = await createCollection('Trips');
-        await links.addLink(
+        await links.relink(
           sourceKind: ConnectedEntityKind.card,
           sourceId: g.card,
           targetKind: ConnectedEntityKind.collection,
           targetId: other,
         );
-        await links.addLink(
+        await links.relink(
           sourceKind: ConnectedEntityKind.collection,
           sourceId: other,
           targetKind: ConnectedEntityKind.collection,

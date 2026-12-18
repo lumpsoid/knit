@@ -1,5 +1,7 @@
 import 'package:knit/features/connections/domain/connections_filter.dart';
 import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/connection_item.dart';
 import 'package:knit/features/connections/domain/unlinked_mentions.dart';
 
 /// Intents + async-result deliveries for the Connections view (fcis.md §6.4).

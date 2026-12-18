@@ -6,8 +6,6 @@ import 'dart:typed_data';
 import 'package:knit/core/attachments/domain/attachment_failure.dart';
 import 'package:knit/core/attachments/domain/attachment_models.dart';
 import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
-import 'package:knit/features/collection/domain/collection_failure.dart';
-import 'package:knit/features/collection/domain/link_launcher.dart';
 import 'package:knit/features/collection_present/domain/present_failure.dart';
 import 'package:knit/features/collection_present/domain/present_models.dart';
 import 'package:knit/features/collection_present/domain/present_read_repository.dart';
@@ -48,19 +46,6 @@ class FakeAttachments implements AttachmentReadRepository {
   Future<Result<AttachmentBytes, AttachmentFailure>> bytesOf(String id) async {
     reads.add(id);
     return Ok(AttachmentBytes(bytes: Uint8List(4), mime: 'image/png'));
-  }
-}
-
-class FakeLauncher implements LinkLauncher {
-  bool succeeds = true;
-  final List<String> opened = [];
-
-  @override
-  Future<Result<void, CollectionFailure>> open(String url) async {
-    opened.add(url);
-    return succeeds
-        ? const Ok<void, CollectionFailure>(null)
-        : const Failure(CollectionLinkOpenFailure('no handler'));
   }
 }
 

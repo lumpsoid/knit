@@ -1,15 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/connection_card_text.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/connection_card.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// "+" → Connection with text in the composer (§4.2): the text becomes the
 /// card's label, unless it is blank or a bare URL.
 void main() {
   const link = (targetKind: ConnectedEntityKind.collection, targetId: 'x');
 
-  CardLinkOut? tileOf(ConnectionCardText text) => LinkTile.targetOf(
+  CardLinkOut? tileOf(ConnectionCardText text) => ConnectionCard.targetOf(
     kind: text.kind,
     text: text.label,
     attachmentIds: const [],
@@ -45,7 +46,9 @@ void main() {
   });
 
   test('a long or multi-line text is still used: a plain card then', () {
-    final long = ConnectionCardText.of('x' * (LinkTile.maxLabelLength + 1));
+    final long = ConnectionCardText.of(
+      'x' * (ConnectionCard.maxLabelLength + 1),
+    );
     expect(long.usesInput, isTrue);
     expect(tileOf(long), isNull);
 

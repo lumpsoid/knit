@@ -1,6 +1,7 @@
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/collection_outline_read_repository.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';

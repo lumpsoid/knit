@@ -7,7 +7,7 @@ import 'package:knit/core/attachments/domain/picked_image.dart';
 import 'package:knit/core/attachments/infra/in_memory_attachment_blob_store.dart';
 import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';

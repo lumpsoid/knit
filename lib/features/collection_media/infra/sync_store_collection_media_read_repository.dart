@@ -1,5 +1,5 @@
 import 'package:knit/app/app_graph.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection_media/domain/collection_media_failure.dart';
 import 'package:knit/features/collection_media/domain/collection_media_models.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';

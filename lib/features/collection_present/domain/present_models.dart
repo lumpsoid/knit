@@ -3,9 +3,9 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
-import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/connection_card.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 /// What a "See also" chip points at: the far end of a link touching a card.
 enum PresentLinkKind { card, collection }
@@ -80,13 +80,13 @@ class PresentCard {
   final List<PresentLink> links;
 
   /// The link this card exists to point at — a Connection card (§4.2), by the
-  /// feed's [LinkTile.targetOf] rule — or null for any other card.
+  /// feed's [ConnectionCard.targetOf] rule — or null for any other card.
   PresentLink? get connection {
     final out = [
       for (final l in links)
         if (l.outgoing) l,
     ];
-    final target = LinkTile.targetOf(
+    final target = ConnectionCard.targetOf(
       kind: kind,
       text: text,
       attachmentIds: [?attachmentId, ...moreAttachmentIds],

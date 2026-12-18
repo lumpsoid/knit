@@ -1,4 +1,4 @@
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 
 /// One attachment of a card. [available] is false when its bytes are missing
 /// on this device, so it renders as a placeholder.

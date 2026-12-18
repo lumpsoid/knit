@@ -5,7 +5,11 @@ import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/features/collection/domain/collection_read_repository.dart';
 import 'package:knit/features/collection/domain/link_chip.dart';
 import 'package:knit/features/collection/domain/link_tile.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/cards/card_preview_text.dart';
+import 'package:knit/shared/cards/connection_card.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
+import 'package:knit/shared/links/models/card_link_out.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
 
@@ -222,7 +226,7 @@ class SyncStoreCollectionReadRepository implements CollectionReadRepository {
     if (linked.isEmpty) return _noLinkViews;
     final targets = <String, CardLinkOut>{
       for (final card in linked)
-        card.id: ?LinkTile.targetOf(
+        card.id: ?ConnectionCard.targetOf(
           kind: CardKind.fromTag(card.content['kind'] as String?),
           text: card.content['text'] as String?,
           attachmentIds: CardSchema.attachmentIdsOf(card.content),
@@ -260,7 +264,7 @@ class SyncStoreCollectionReadRepository implements CollectionReadRepository {
       for (final (row, collection, fileName) in cardTargets.values)
         row.id: (
           kind: CardKind.fromTag(row.content['kind'] as String?).tag,
-          preview: CardLinkTile.previewOf(
+          preview: CardPreviewText.of(
             CardKind.fromTag(row.content['kind'] as String?),
             row.content['text'] as String?,
             fileName,

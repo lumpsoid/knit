@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide SearchController;
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/card_links/presentation/link_picker_sheet.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/shared/links/links_repository.dart';
+import 'package:knit/ui/link_picker/link_picker_sheet.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/collection/presentation/collection_page.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/domain/search_models.dart';
@@ -74,7 +75,7 @@ class _SearchPageState extends State<SearchPage> {
 
   /// The "Linked to…" chip: pick a collection or a card in the shared link
   /// picker, the chosen ones checked; a tap toggles it in the filter.
-  Future<void> _pickLinkedTo(CardLinksController links) async {
+  Future<void> _pickLinkedTo(LinksRepository links) async {
     final choice = await LinkPickerSheet.show(
       context,
       links: links,

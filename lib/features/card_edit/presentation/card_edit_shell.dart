@@ -18,9 +18,10 @@ import 'package:knit/features/card_edit/domain/card_edit_write_repository.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_action.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_effect.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/core/result.dart' as core;
+import 'package:knit/shared/links/links_failure.dart';
+import 'package:knit/shared/links/links_repository.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 
 /// Imperative shell for the Card Edit page (fcis.md §6.6). Unwraps each
@@ -34,7 +35,7 @@ class CardEditShell extends Shell<CardEditEffect, CardEditAction> {
     required CardEditLinksReadRepository linksReadRepository,
     required CardEditTimelinePreviewReadRepository timelinePreviewRepository,
     required TimelineChannelEmitter timelineChannel,
-    required CardLinksController cardLinks,
+    required LinksRepository cardLinks,
     required AttachmentImageCache imageCache,
     required AttachmentReadRepository attachmentReadRepository,
     required AttachmentWriteRepository attachmentWriteRepository,
@@ -61,7 +62,7 @@ class CardEditShell extends Shell<CardEditEffect, CardEditAction> {
   final CardEditLinksReadRepository _linksRead;
   final CardEditTimelinePreviewReadRepository _timelinePreview;
   final TimelineChannelEmitter _timelineChannel;
-  final CardLinksController _cardLinks;
+  final LinksRepository _cardLinks;
   final AttachmentImageCache _images;
   final AttachmentReadRepository _attachmentRead;
   final AttachmentWriteRepository _attachmentWrite;
@@ -172,7 +173,7 @@ class CardEditShell extends Shell<CardEditEffect, CardEditAction> {
           targetKind: targetKind,
           targetId: targetId,
         );
-        _afterLinkWrite(result, 'add link', dispatch);
+        _afterLinkWrite(result, dispatch);
 
       case AddLinkToNewCollectionEffect(:final cardId, :final title):
         final result = await _cardLinks.linkToNewCollection(
@@ -180,14 +181,14 @@ class CardEditShell extends Shell<CardEditEffect, CardEditAction> {
           title: title,
         );
         // Home lists the new collection.
-        if (result.isSuccess) {
+        if (result is core.Ok) {
           _timelineChannel.emit(const RefreshChannelEvent());
         }
-        _afterLinkWrite(result, 'add link to a new collection', dispatch);
+        _afterLinkWrite(result, dispatch);
 
       case RemoveLinkEffect(:final linkId):
         final result = await _cardLinks.unlink(linkId);
-        _afterLinkWrite(result, 'remove link', dispatch);
+        _afterLinkWrite(result, dispatch);
 
       // --- attachment -----------------------------------------------------
 
@@ -269,18 +270,17 @@ class CardEditShell extends Shell<CardEditEffect, CardEditAction> {
 
   /// Resync the link list whether the write succeeded or failed (a failure also
   /// surfaces a message); the reload clears the in-flight spinner either way.
+  /// The links repository logs the cause.
   void _afterLinkWrite(
-    Result<Object, CardLinksFailure> result,
-    String label,
+    core.Result<Object, LinksFailure> result,
     void Function(CardEditAction) dispatch,
   ) {
-    result.onTap((_) => dispatch(const LinksChanged()), (failure) {
-      _log.severe('Card $label failed', failure.error, failure.stackTrace);
+    if (result is core.Err) {
       _effectEmitter.push(
         const CardEditShowMessageUiEffect(CardEditMessage.saveFailed),
       );
-      dispatch(const LinksChanged());
-    });
+    }
+    dispatch(const LinksChanged());
   }
 
   /// Pick photos → store each → make the card an image card holding

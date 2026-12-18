@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:effect_emitter/effect_emitter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/attachments.dart';
-import 'package:knit/core/recents/recents.dart';
 import 'package:knit/features/card_edit/domain/card_edit_failure.dart';
 import 'package:knit/features/card_edit/domain/card_edit_links_read_repository.dart';
 import 'package:knit/features/card_edit/domain/card_edit_timeline_preview_read_repository.dart';
@@ -12,11 +12,9 @@ import 'package:knit/features/card_edit/presentation/card_edit_action.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_effect.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_shell.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
-import 'package:knit/features/card_links/domain/card_links_write_repository.dart';
-import 'package:knit/features/card_links/domain/link_targets_read_repository.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
+import '../../support/links.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
 
@@ -32,10 +30,6 @@ class _UnusedLinksRead with _Unused implements CardEditLinksReadRepository {}
 class _UnusedPreview
     with _Unused
     implements CardEditTimelinePreviewReadRepository {}
-
-class _UnusedTargets with _Unused implements LinkTargetsReadRepository {}
-
-class _UnusedLinksWrite with _Unused implements CardLinksWriteRepository {}
 
 class _ImagePicker with _Unused implements ImagePickerPort {
   List<PickedImage> next = const [];
@@ -165,12 +159,7 @@ void main() {
       linksReadRepository: _UnusedLinksRead(),
       timelinePreviewRepository: _UnusedPreview(),
       timelineChannel: _Channel(),
-      cardLinks: CardLinksController(
-        readRepository: _UnusedTargets(),
-        writeRepository: _UnusedLinksWrite(),
-        recentsReadRepository: InMemoryRecentTargetsRepository(),
-        recentsWriteRepository: InMemoryRecentTargetsRepository(),
-      ),
+      cardLinks: linksOver(AppGraph()),
       imageCache: images,
       attachmentReadRepository: read,
       attachmentWriteRepository: attachmentWrite,

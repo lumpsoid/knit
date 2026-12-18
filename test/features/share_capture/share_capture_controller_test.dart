@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/share_capture/domain/share_capture_failure.dart';
 import 'package:knit/features/share_capture/domain/share_capture_models.dart';
 import 'package:knit/features/share_capture/domain/share_capture_read_repository.dart';

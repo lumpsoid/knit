@@ -19,7 +19,7 @@ import 'package:knit/features/card_edit/presentation/card_edit_shell.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_updater.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 
 /// Composition root for the Card Edit page (fcis.md §6.8): wires
@@ -34,7 +34,7 @@ class CardEditModule {
     required CardEditLinksReadRepository linksReadRepository,
     required CardEditTimelinePreviewReadRepository timelinePreviewRepository,
     required TimelineChannelEmitter timelineChannel,
-    required CardLinksController cardLinks,
+    required LinksRepository cardLinks,
     required AttachmentImageCache imageCache,
     required AttachmentReadRepository attachmentReadRepository,
     required AttachmentWriteRepository attachmentWriteRepository,

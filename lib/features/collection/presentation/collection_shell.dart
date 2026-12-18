@@ -13,19 +13,23 @@ import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/recents/domain/recent_targets.dart';
 import 'package:knit/core/recents/domain/recent_targets_repository.dart';
 import 'package:knit/features/collection/domain/card_move_read_repository.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
+import 'package:knit/shared/cards/models/shareable_card.dart';
+import 'package:knit/shared/cards/models/shareable_image.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
+import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/collection_outline_read_repository.dart';
 import 'package:knit/features/collection/domain/collection_read_repository.dart';
 import 'package:knit/features/collection/domain/collection_write_repository.dart';
 import 'package:knit/features/collection/domain/connection_card_text.dart';
 import 'package:knit/features/collection/domain/link_launcher.dart';
-import 'package:knit/features/card_links/domain/card_links_failure.dart';
-import 'package:knit/features/card_links/domain/card_links_models.dart';
-import 'package:knit/features/card_links/presentation/card_links_controller.dart';
+import 'package:knit/core/result.dart' as core;
+import 'package:knit/shared/links/links_failure.dart';
+import 'package:knit/shared/links/models/links_added.dart';
+import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
-import 'package:knit/features/connections/domain/connections_models.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 import 'package:knit/features/timeline/domain/timeline_channel.dart';
 import 'package:knit/features/collection/presentation/collection_action.dart';
 import 'package:knit/features/collection/presentation/collection_effect.dart';
@@ -48,10 +52,10 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     required AttachmentReadRepository attachmentReadRepository,
     required AttachmentWriteRepository attachmentWriteRepository,
     required AttachmentImageCache imageCache,
-    required CardShareRepository shareRepository,
+    required CardSharer sharer,
     required LinkLauncher linkLauncher,
     required CollectionsRepository collections,
-    required CardLinksController cardLinks,
+    required LinksRepository cardLinks,
     required EffectEmitter<CollectionUiEffect> effectEmitter,
     required TimelineChannelEmitter timelineChannel,
     required Logger logger,
@@ -64,7 +68,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
        _attachmentRead = attachmentReadRepository,
        _attachmentWrite = attachmentWriteRepository,
        _images = imageCache,
-       _share = shareRepository,
+       _share = sharer,
        _links = linkLauncher,
        _collections = collections,
        _cardLinks = cardLinks,
@@ -81,10 +85,10 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
   final AttachmentReadRepository _attachmentRead;
   final AttachmentWriteRepository _attachmentWrite;
   final AttachmentImageCache _images;
-  final CardShareRepository _share;
+  final CardSharer _share;
   final LinkLauncher _links;
   final CollectionsRepository _collections;
-  final CardLinksController _cardLinks;
+  final LinksRepository _cardLinks;
   final EffectEmitter<CollectionUiEffect> _effectEmitter;
   final TimelineChannelEmitter _timelineChannel;
   final Logger _log;
@@ -358,15 +362,13 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
 
       case LinkEffect(:final cardId, :final targetKind, :final targetId):
         await _runWrite(
-          () async =>
-              (await _cardLinks.link(
-                sourceId: cardId,
-                targetKind: targetKind,
-                targetId: targetId,
-              )).fold(
-                Ok.new,
-                (f) => Failure(CollectionWriteFailure(f.error, f.stackTrace)),
-              ),
+          () async => _fromLinks(
+            await _cardLinks.link(
+              sourceId: cardId,
+              targetKind: targetKind,
+              targetId: targetId,
+            ),
+          ),
           'create link',
           dispatch,
         );
@@ -403,10 +405,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
 
       case UnlinkEffect(:final linkId):
         await _runWrite(
-          () async => (await _cardLinks.unlink(linkId)).fold(
-            Ok.new,
-            (f) => Failure(CollectionWriteFailure(f.error, f.stackTrace)),
-          ),
+          () async => _fromLinks(await _cardLinks.unlink(linkId)),
           'remove link',
           dispatch,
         );
@@ -626,12 +625,12 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     );
   }
 
-  /// Share a card through the [CardShareRepository] (§4.2). For an image or file
+  /// Share a card through the [CardSharer] (§4.2). For an image or file
   /// card, resolve its bytes via the attachment read port: a file shares under
   /// its stored [fileName]; an image builds a date-stamped name from
   /// [imageBaseName] + the mime the blob store recorded. If the bytes are gone,
   /// fall back to sharing the caption alone. Sharing is a read-only side-effect —
-  /// it triggers no resync; a failure is logged only.
+  /// it triggers no resync; a failure is logged (by the sharer) only.
   Future<void> _shareCard(
     String? text,
     List<String> attachmentIds,
@@ -666,11 +665,8 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     // The attachments may have vanished from a text-less card — nothing to
     // share.
     if (text == null && files.isEmpty) return;
-    final shared = await _share.share(ShareableCard(text: text, files: files));
-    shared.onFailure(
-      (failure) =>
-          _log.severe('Share card failed', failure.error, failure.stackTrace),
-    );
+    // The sharer logs a failure; there is nothing to tell the user.
+    await _share.share(ShareableCard(text: text, files: files));
   }
 
   /// Open [url] in the browser through the [LinkLauncher] port. Opening is a
@@ -732,17 +728,18 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
   /// [_runWrite]. With [announceTitle], a success confirms how many links
   /// were written to that target (§4.2).
   Future<void> _linkCards(
-    Future<Result<LinksAdded, CardLinksFailure>> Function() op,
+    Future<core.Result<LinksAdded, LinksFailure>> Function() op,
     String label,
     void Function(CollectionAction) dispatch, {
     String? announceTitle,
   }) async {
     LinksAdded? added;
     await _runWrite(
-      () async => (await op()).fold((links) {
-        added = links;
-        return Ok(links.targetId);
-      }, (f) => Failure(CollectionWriteFailure(f.error, f.stackTrace))),
+      () async {
+        final result = await op();
+        if (result case core.Ok(:final value)) added = value;
+        return _fromLinks(result).map((links) => links.targetId);
+      },
       label,
       dispatch,
       onSuccess: announceTitle == null
@@ -755,6 +752,17 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
             ),
     );
   }
+
+  /// A links write as this shell's result; the links repository has logged
+  /// the cause of a failure already.
+  static Result<T, CollectionFailure> _fromLinks<T extends Object>(
+    core.Result<T, LinksFailure> result,
+  ) => switch (result) {
+    core.Ok(:final value) => Ok(value),
+    core.Err(:final failure) => Failure(
+      CollectionWriteFailure('link write failed: ${failure.name}'),
+    ),
+  };
 
   /// The composer's text became the saved card's label: let the page clear
   /// the input. Nothing when the card took no text from it.
