@@ -13,7 +13,9 @@ import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/recents/domain/recent_targets.dart';
 import 'package:knit/core/recents/domain/recent_targets_repository.dart';
 import 'package:knit/features/collection/domain/card_move_read_repository.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
+import 'package:knit/shared/cards/models/shareable_card.dart';
+import 'package:knit/shared/cards/models/shareable_image.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
@@ -49,7 +51,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     required AttachmentReadRepository attachmentReadRepository,
     required AttachmentWriteRepository attachmentWriteRepository,
     required AttachmentImageCache imageCache,
-    required CardShareRepository shareRepository,
+    required CardSharer sharer,
     required LinkLauncher linkLauncher,
     required CollectionsRepository collections,
     required CardLinksController cardLinks,
@@ -65,7 +67,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
        _attachmentRead = attachmentReadRepository,
        _attachmentWrite = attachmentWriteRepository,
        _images = imageCache,
-       _share = shareRepository,
+       _share = sharer,
        _links = linkLauncher,
        _collections = collections,
        _cardLinks = cardLinks,
@@ -82,7 +84,7 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
   final AttachmentReadRepository _attachmentRead;
   final AttachmentWriteRepository _attachmentWrite;
   final AttachmentImageCache _images;
-  final CardShareRepository _share;
+  final CardSharer _share;
   final LinkLauncher _links;
   final CollectionsRepository _collections;
   final CardLinksController _cardLinks;
@@ -627,12 +629,12 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     );
   }
 
-  /// Share a card through the [CardShareRepository] (§4.2). For an image or file
+  /// Share a card through the [CardSharer] (§4.2). For an image or file
   /// card, resolve its bytes via the attachment read port: a file shares under
   /// its stored [fileName]; an image builds a date-stamped name from
   /// [imageBaseName] + the mime the blob store recorded. If the bytes are gone,
   /// fall back to sharing the caption alone. Sharing is a read-only side-effect —
-  /// it triggers no resync; a failure is logged only.
+  /// it triggers no resync; a failure is logged (by the sharer) only.
   Future<void> _shareCard(
     String? text,
     List<String> attachmentIds,
@@ -667,11 +669,8 @@ class CollectionShell extends Shell<CollectionEffect, CollectionAction> {
     // The attachments may have vanished from a text-less card — nothing to
     // share.
     if (text == null && files.isEmpty) return;
-    final shared = await _share.share(ShareableCard(text: text, files: files));
-    shared.onFailure(
-      (failure) =>
-          _log.severe('Share card failed', failure.error, failure.stackTrace),
-    );
+    // The sharer logs a failure; there is nothing to tell the user.
+    await _share.share(ShareableCard(text: text, files: files));
   }
 
   /// Open [url] in the browser through the [LinkLauncher] port. Opening is a

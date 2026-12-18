@@ -15,6 +15,8 @@ import 'package:knit/l10n/app_localizations.dart';
 import '../../fakes/fake_audio_player.dart';
 import 'present_fakes.dart';
 
+import '../../fakes/fake_url_opener.dart';
+
 /// A smoke test of the presentation page: the title slide, the resume offer,
 /// turning slides with the keyboard, the overlay's position, and following a
 /// "See also" chip into another presentation on top.
@@ -76,7 +78,7 @@ void main() {
         player: FakeAudioPlayer(),
         attachments: attachments,
       ),
-      linkLauncher: FakeLauncher(),
+      urls: FakeUrlOpener(),
       screenAwake: FakeAwake(),
     );
     await tester.pumpWidget(

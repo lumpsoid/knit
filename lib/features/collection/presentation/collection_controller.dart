@@ -14,7 +14,7 @@ import 'package:knit/core/fcis_flutter/fcis_flutter.dart';
 import 'package:knit/core/recents/domain/recent_targets_repository.dart';
 import 'package:knit/features/collection/domain/recent_files_read_repository.dart';
 import 'package:knit/features/collection/domain/card_move_read_repository.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
 import 'package:knit/features/collection/domain/collection_outline_read_repository.dart';
 import 'package:knit/features/collection/domain/collection_read_repository.dart';
 import 'package:knit/features/collection/domain/collection_write_repository.dart';
@@ -56,7 +56,7 @@ class CollectionController {
     required FilePickerPort filePicker,
     required GalleryPort gallery,
     required RecentFilesReadRepository recentFilesReadRepository,
-    required CardShareRepository shareRepository,
+    required CardSharer sharer,
     required LinkLauncher linkLauncher,
     required CollectionsRepository collections,
     required CardLinksController cardLinks,
@@ -78,7 +78,7 @@ class CollectionController {
       attachmentReadRepository: attachmentReadRepository,
       attachmentWriteRepository: attachmentWriteRepository,
       imageCache: imageCache,
-      shareRepository: shareRepository,
+      sharer: sharer,
       linkLauncher: linkLauncher,
       collections: collections,
       cardLinks: cardLinks,

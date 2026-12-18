@@ -606,7 +606,9 @@ a migrated one opens gets a route too (the Media overview,
   distinct terms). Search, card_links, connections' mentions and the finder use it.
 - `lib/shared/cards/` is what every feature knows of a card: `models/card_kind.dart`
   (`CardKind`, its tag, `forText` / `forFileMime`, `namedByFile`), the Connection-card rule
-  `ConnectionCard.targetOf` and the linked-card `CardPreviewText.of`. The feed's own view
+  `ConnectionCard.targetOf`, the linked-card `CardPreviewText.of`, `TextLinks` (URL runs
+  in card text) and the share-sheet boundary `CardSharer` (`SharePlusCardSharer`, logs what
+  it catches) over `models/` `ShareableCard` / `ShareableImage`. The feed's own view
   models (`FeedCard`, `LinkTile`, `LinkChip`) stay in `collection`.
 - `lib/shared/links/` is a link seen from one end: `models/` (`ConnectedEntityKind`,
   `ConnectionDirection`, the sealed `EndpointPreview`, `ConnectionItem`, `CollectionOpening`,
@@ -621,7 +623,8 @@ a migrated one opens gets a route too (the Media overview,
   A long card's feed "Read more" (`CollapsibleCardText`, `CardBubble.onReadMore`) opens it too.
 - `lib/shared/url_opener/` is the one browser boundary: `UrlOpener.open(url)` →
   `Result<void, UrlOpenFailure>`, realized by `UrlLauncherUrlOpener` (`package:url_launcher`).
-  The unmigrated features' `LinkLauncher` is a `result_dart` adapter over it.
+  Collection's `LinkLauncher` is a `result_dart` adapter over it; Present and Media take
+  the `UrlOpener` itself.
 - `collection_share` (lightweight; design `docs/collection_share.md`, spec
   §10.8) sends one collection as a `.knitc` file. Export: Collection ⋮ →
   "Share as file" → `CollectionShareExportSheet` (size, Include media) →

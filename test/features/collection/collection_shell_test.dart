@@ -6,7 +6,7 @@ import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/recents.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/features/collection/domain/collection_models.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
@@ -34,16 +34,16 @@ import 'package:knit/features/timeline/infra/sync_store_timeline_write_repositor
 import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';
 import 'package:result_dart/result_dart.dart';
+import 'package:knit/shared/cards/models/shareable_card.dart';
 
 /// Drives the real [CollectionShell] over real in-memory storage for the
 /// delete-then-GC path: deleting an image card must reclaim its uniquely-owned
 /// attachment record + blob, but a legacy shared record (one record reused by
 /// two cards) must survive while a sibling still references it. The ports the
 /// delete path never touches are [UnimplementedError] fakes.
-class _UnusedShare implements CardShareRepository {
+class _UnusedShare implements CardSharer {
   @override
-  Future<Result<void, CollectionFailure>> share(ShareableCard card) =>
-      throw UnimplementedError();
+  Future<Never> share(ShareableCard card) => throw UnimplementedError();
 }
 
 class _UnusedLinkLauncher implements LinkLauncher {
@@ -135,7 +135,7 @@ void main() {
       imageCache: AttachmentImageCache(
         attachmentReadRepository: attachmentRead,
       ),
-      shareRepository: _UnusedShare(),
+      sharer: _UnusedShare(),
       linkLauncher: _UnusedLinkLauncher(),
       collections: CollectionsRepository(
         graph: graph,

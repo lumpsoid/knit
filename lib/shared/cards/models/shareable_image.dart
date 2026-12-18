@@ -1,18 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:knit/features/collection/domain/collection_failure.dart';
-import 'package:result_dart/result_dart.dart';
-
-/// A card's shareable payload — primitives only (widgets.md §1), never a sync
-/// domain type. [text] is the card body / caption (null ⇒ no text); [files]
-/// are its photos (or its one file), those whose bytes were available.
-class ShareableCard {
-  const ShareableCard({this.text, this.files = const []});
-
-  final String? text;
-  final List<ShareableImage> files;
-}
-
 /// A file of a [ShareableCard]: the decoded [bytes], the [mime] the blob store
 /// recorded, and the [fileName] the share sheet should present.
 class ShareableImage {
@@ -46,12 +33,4 @@ class ShareableImage {
     'image/heif' => 'heif',
     _ => 'jpg',
   };
-}
-
-/// Narrow port for handing a card to the platform share sheet (§4.2,
-/// business_logic.md §5). The shell builds the [ShareableCard] (resolving image
-/// bytes through the attachment read port) and delegates the platform call here,
-/// so the system-share dependency never leaks into the page or the shell.
-abstract interface class CardShareRepository {
-  Future<Result<void, CollectionFailure>> share(ShareableCard card);
 }

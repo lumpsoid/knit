@@ -10,7 +10,7 @@ import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/ordering/fractional_index.dart';
 import 'package:knit/core/recents/recents.dart';
-import 'package:knit/features/collection/domain/card_share_repository.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
 import 'package:knit/features/collection/domain/collection_failure.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/domain/link_launcher.dart';
@@ -40,6 +40,7 @@ import 'package:knit/sync/sync.dart';
 import 'package:result_dart/result_dart.dart';
 
 import '../../fakes/fake_audio_player.dart';
+import 'package:knit/shared/cards/models/shareable_card.dart';
 
 /// Opening a collection with a focus card (a search hit) must scroll that card
 /// into view, even when it sits far above the newest card the feed starts at.
@@ -92,10 +93,9 @@ class _UnusedFilePicker implements FilePickerPort {
       throw UnimplementedError();
 }
 
-class _UnusedShare implements CardShareRepository {
+class _UnusedShare implements CardSharer {
   @override
-  Future<Result<void, CollectionFailure>> share(ShareableCard card) =>
-      throw UnimplementedError();
+  Future<Never> share(ShareableCard card) => throw UnimplementedError();
 }
 
 class _RecordingLinkLauncher implements LinkLauncher {
@@ -206,7 +206,7 @@ void main() {
           graph: graph,
         ),
         filePicker: _UnusedFilePicker(),
-        shareRepository: _UnusedShare(),
+        sharer: _UnusedShare(),
         linkLauncher: linkLauncher,
         collections: collections,
         cardLinks: CardLinksController(

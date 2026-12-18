@@ -30,7 +30,7 @@ import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';
 import 'package:knit/features/card_links/infra/sync_store_card_links_write_repository.dart';
 import 'package:knit/features/card_links/infra/sync_store_link_targets_read_repository.dart';
 import 'package:knit/features/card_links/presentation/card_links_controller.dart';
-import 'package:knit/features/collection/infra/share_plus_card_share_repository.dart';
+import 'package:knit/shared/cards/share_plus_card_sharer.dart';
 import 'package:knit/features/collection/infra/sync_store_card_move_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_outline_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_recent_files_read_repository.dart';
@@ -362,7 +362,7 @@ void bootstrap(AppConfig config) {
       recentFilesReadRepository: SyncStoreRecentFilesReadRepository(
         graph: graph,
       ),
-      shareRepository: const SharePlusCardShareRepository(),
+      sharer: SharePlusCardSharer(),
       linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
       collections: collections,
       cardLinks: cardLinks,
@@ -394,7 +394,7 @@ void bootstrap(AppConfig config) {
     progressWriteRepository: presentProgress,
     imageCache: imageCache,
     playback: playback,
-    linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
+    urls: dependencies.urls,
     screenAwake: presentAwake,
   );
   CollectionScope.setPresentRouteArgsWriter(presentRouteArgs);
@@ -461,8 +461,8 @@ void bootstrap(AppConfig config) {
       readRepository: SyncStoreCollectionMediaReadRepository(graph: graph),
       attachmentReadRepository: SyncStoreAttachmentReadRepository(graph: graph),
       imageCache: imageCache,
-      shareRepository: const SharePlusCardShareRepository(),
-      linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
+      sharer: SharePlusCardSharer(),
+      urls: dependencies.urls,
     ).controller,
   );
 
