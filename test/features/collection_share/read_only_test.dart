@@ -15,11 +15,16 @@ import 'package:knit/features/collection/presentation/collection_effect.dart';
 import 'package:knit/features/collection/presentation/collection_state.dart';
 import 'package:knit/features/collection/presentation/collection_updater.dart';
 import 'package:knit/features/collection_share/infra/infra.dart';
-import 'package:knit/features/collection_widget/domain/collection_widget_models.dart';
-import 'package:knit/features/collection_widget/domain/collection_widget_tile_planner.dart';
-import 'package:knit/features/collection_widget/infra/sync_store_collection_widget_read_repository.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
-import 'package:knit/features/share_capture/infra/sync_store_share_capture_read_repository.dart';
+import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
+import 'package:knit/core/ids/uuid_id_generator.dart';
+import 'package:knit/features/share_capture/share_capture_repository.dart';
+import 'package:knit/shared/collection_widgets/models/collection_widget_binding.dart';
+import 'package:knit/shared/collection_widgets/models/collection_widget_tile.dart';
+import 'package:knit/shared/collection_widgets/collection_widgets.dart';
+import 'package:knit/shared/collection_widgets/models/collection_widget_tap.dart';
+import 'package:knit/shared/collection_widgets/models/collection_widget_request.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
 import 'package:knit/features/timeline/domain/timeline_order.dart';
 import 'package:knit/features/timeline/domain/timeline_sections.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_owner_repository.dart';
@@ -29,6 +34,7 @@ import 'package:knit/features/timeline/presentation/timeline_state.dart';
 import 'package:knit/features/timeline/presentation/timeline_updater.dart';
 import 'package:knit/sync/sync.dart';
 
+import '../../fakes/fake_collection_widget_host.dart';
 import '../../support/links.dart';
 
 import 'share_fixture.dart';
@@ -133,9 +139,14 @@ void main() {
   });
 
   test('share capture offers only own collections', () async {
-    final targets = (await SyncStoreShareCaptureReadRepository(
-      graph: graph,
-    ).loadTargets()).getOrThrow();
+    const ids = UuidIdGenerator();
+    final targets = valueOf(
+      await ShareCaptureRepository(
+        graph: graph,
+        ids: ids,
+        attachments: SyncStoreAttachmentWriteRepository(graph: graph, ids: ids),
+      ).targets(),
+    );
     expect(targets.map((t) => t.collectionId), ['mine']);
   });
 
@@ -258,27 +269,40 @@ void main() {
   });
 
   group('Home-screen widget', () {
-    test('an imported collection\'s tile has no quick input', () async {
-      final read = SyncStoreCollectionWidgetReadRepository(graph: graph);
-      final readOnly = (await read.readOnlyIds({'trip', 'mine'})).getOrThrow();
-      expect(readOnly, {'trip'});
-
-      final tiles = const CollectionWidgetTilePlanner().plan(
-        const [
-          CollectionWidgetBinding(widgetId: 1, collectionId: 'trip'),
-          CollectionWidgetBinding(widgetId: 2, collectionId: 'mine'),
+    test('an imported collection\'s tile has no quick input, and its widget '
+        'still opens it', () async {
+      final host = FakeCollectionWidgetHost(
+        placed: [
+          const CollectionWidgetBinding(widgetId: 1, collectionId: 'trip'),
+          const CollectionWidgetBinding(widgetId: 2, collectionId: 'mine'),
         ],
-        const {'trip': 'Trip', 'mine': 'Mine'},
-        readOnlyIds: readOnly,
       );
-      expect(tiles, const [
-        CollectionWidgetTile.live(
+      final widgets = CollectionWidgets(
+        host: host,
+        graph: graph,
+        collections: CollectionsRepository(
+          graph: graph,
+          attachments: SyncStoreAttachmentWriteRepository(
+            graph: graph,
+            ids: const UuidIdGenerator(),
+          ),
+        ),
+      );
+      final tiles = widgets.keepTilesCurrent();
+      await pumpEventQueue();
+      tiles.stop();
+      expect(host.published.single, const [
+        LiveCollectionWidgetTile(
           widgetId: 1,
-          title: 'Trip',
+          title: 'Trip to Kyoto',
           quickInput: false,
         ),
-        CollectionWidgetTile.live(widgetId: 2, title: 'Mine'),
+        LiveCollectionWidgetTile(widgetId: 2, title: 'Mine'),
       ]);
+      expect(
+        await widgets.resolve(const OpenCollectionRequest('trip')),
+        isA<OpenBoundCollection>(),
+      );
     });
   });
 }

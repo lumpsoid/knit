@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
@@ -11,14 +13,24 @@ import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
 import 'package:knit/features/card_reader/card_reader_repository.dart';
+import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
+import 'package:knit/features/collection_widget/collection_widget_targets_repository.dart';
 import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/features/share_capture/share_capture_repository.dart';
+import 'package:knit/features/timeline/infra/timeline_channel_notifier.dart';
 import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
+import 'package:knit/shared/collection_widgets/collection_widget_host.dart';
+import 'package:knit/shared/collection_widgets/collection_widgets.dart';
+import 'package:knit/shared/collection_widgets/method_channel_collection_widget_host.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/shared/incoming_share/incoming_share_source.dart';
+import 'package:knit/shared/incoming_share/incoming_shares.dart';
+import 'package:knit/shared/incoming_share/receive_sharing_intent_share_source.dart';
 import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/shared/sync_status/sync_status_mirror.dart';
 import 'package:knit/shared/sync_status/sync_status_repository.dart';
@@ -49,6 +61,12 @@ final class Dependencies {
     required this.syncStatus,
     required this.syncStatusState,
     required this.links,
+    required this.incomingShares,
+    required this.collectionWidgets,
+    required this.shareCapture,
+    required this.collectionWidgetTargets,
+    required this.collectionRouteArgs,
+    required this.timelineChannel,
   });
 
   /// The production graph. Which store backs it (in-memory or sqflite) is
@@ -70,6 +88,11 @@ final class Dependencies {
     );
     final syncStatus = SyncStatusRepository(graph: graph);
     const recents = SharedPreferencesRecentTargetsRepository();
+    // Only Android has a share target and home-screen widgets (§4.7).
+    final android = Platform.isAndroid;
+    final CollectionWidgetHost widgetHost = android
+        ? MethodChannelCollectionWidgetHost()
+        : const NoCollectionWidgetHost();
     return Dependencies(
       graph: graph,
       startup: AppStartup(
@@ -95,6 +118,24 @@ final class Dependencies {
         recentsRead: recents,
         recentsWrite: recents,
       ),
+      incomingShares: IncomingShares(
+        source: android
+            ? ReceiveSharingIntentShareSource()
+            : const NoIncomingShareSource(),
+      ),
+      collectionWidgets: CollectionWidgets(
+        host: widgetHost,
+        graph: graph,
+        collections: collections,
+      ),
+      shareCapture: ShareCaptureRepository(
+        graph: graph,
+        ids: const UuidIdGenerator(),
+        attachments: attachments,
+      ),
+      collectionWidgetTargets: CollectionWidgetTargetsRepository(graph: graph),
+      collectionRouteArgs: InMemoryCollectionRouteArgsStore(),
+      timelineChannel: TimelineChannelNotifier(),
     );
   }
 
@@ -145,4 +186,22 @@ final class Dependencies {
 
   /// Card links (§4.4): every link write and the link picker's reads.
   final LinksRepository links;
+
+  /// Shares from other apps waiting to be handled (§4.7).
+  final IncomingShares incomingShares;
+
+  /// The home-screen collection widgets: their taps and their tiles.
+  final CollectionWidgets collectionWidgets;
+
+  /// What share capture reads and writes.
+  final ShareCaptureRepository shareCapture;
+
+  /// The collections a home-screen widget can be bound to.
+  final CollectionWidgetTargetsRepository collectionWidgetTargets;
+
+  /// The Collection page's carrier, until it migrates (vc-arch 18).
+  final InMemoryCollectionRouteArgsStore collectionRouteArgs;
+
+  /// The Timeline's input channel, until it migrates (vc-arch 15).
+  final TimelineChannelNotifier timelineChannel;
 }
