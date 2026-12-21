@@ -1,12 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:knit/core/emphasized/emphasized_palette.dart';
 import 'package:knit/shared/audio_playback/models/playback_source.dart';
-import 'package:knit/shared/audio_playback/models/playback_state.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/presentation/widgets/see_also_chips.dart';
+import 'package:knit/features/collection_present/models/present_card.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/widgets/see_also_chips.dart';
 import 'package:knit/ui/audio_card_chip.dart';
+import 'package:knit/ui/clip_phase_builder.dart';
 import 'package:knit/ui/file_card_chip.dart';
 
 /// A slide's notes (§4.9): its text, link, audio and file cards in feed order,
@@ -29,7 +30,7 @@ class SlideNotes extends StatelessWidget {
 
   /// The links of the slide's photo cards.
   final List<PresentLink> photoLinks;
-  final ValueListenable<PlaybackState> playback;
+  final AudioPlayback playback;
   final ValueChanged<String> onOpenUrl;
   final ValueChanged<PresentCard> onToggleAudio;
   final ValueChanged<PresentLink> onOpenLink;
@@ -66,19 +67,18 @@ class SlideNotes extends StatelessWidget {
         url: text,
         onTap: () => onOpenUrl(text),
       ),
-      CardKind.audio => _withCaption(
-        AudioCardChip(
-          name: card.fileName,
-          playback: switch (card.attachmentId) {
-            final id? => (state: playback, clip: AttachmentClip(id)),
-            null => null,
-          },
-          onToggle: card.attachmentId == null
-              ? null
-              : () => onToggleAudio(card),
+      CardKind.audio => _withCaption(switch (card.attachmentId) {
+        final id? => ClipPhaseBuilder(
+          playback: playback,
+          clip: AttachmentClip(id),
+          builder: (phase) => AudioCardChip(
+            name: card.fileName,
+            phase: phase,
+            onToggle: () => onToggleAudio(card),
+          ),
         ),
-        caption,
-      ),
+        null => AudioCardChip(name: card.fileName, phase: null, onToggle: null),
+      }, caption),
       CardKind.file => _withCaption(
         FileCardChip(name: card.fileName, size: null, onTap: null),
         caption,

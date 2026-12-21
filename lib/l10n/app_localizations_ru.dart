@@ -1622,6 +1622,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get presentLoadFailed => 'Не удалось открыть коллекцию';
 
   @override
+  String get presentLinkOpenFailed => 'Не удалось открыть ссылку';
+
+  @override
   String get presentSeeAlso => 'См. также';
 
   @override

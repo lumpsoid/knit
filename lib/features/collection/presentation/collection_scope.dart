@@ -6,10 +6,8 @@ import 'package:knit/shared/links/links_repository.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/shared/collections/collection_headers_mirror.dart';
-import 'package:knit/features/collection_present/presentation/present_controller.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
 import 'package:knit/features/collection_share/presentation/imported_collection_controller.dart';
-import 'package:knit/features/collection_present/presentation/present_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
@@ -34,10 +32,8 @@ abstract final class CollectionScope {
   static CollectionHeadersMirror? _collectionDetails;
   static AttachmentImageCacheState? _images;
   static LinksRepository? _cardLinks;
-  static PresentController Function()? _presentFactory;
   static SearchController Function({SearchScope? scope, SearchFilter? filter})?
   _searchFactory;
-  static PresentRouteArgsWriter? _presentWriter;
   static CollectionShareExportController Function(String collectionId)?
   _shareExportFactory;
   static ImportedCollectionController? _importedActions;
@@ -56,8 +52,6 @@ abstract final class CollectionScope {
       _collectionDetails = details;
   static void setImages(AttachmentImageCacheState images) => _images = images;
   static void setCardLinks(LinksRepository links) => _cardLinks = links;
-  static void setPresentFactory(PresentController Function() factory) =>
-      _presentFactory = factory;
   static void setSearchFactory(
     SearchController Function({SearchScope? scope, SearchFilter? filter})
     factory,
@@ -67,8 +61,6 @@ abstract final class CollectionScope {
   static void setShareExportFactory(
     CollectionShareExportController Function(String collectionId) factory,
   ) => _shareExportFactory = factory;
-  static void setPresentRouteArgsWriter(PresentRouteArgsWriter writer) =>
-      _presentWriter = writer;
   static void setConnectionsRouteArgsWriter(
     ConnectionsRouteArgsWriter writer,
   ) => _connectionsWriter = writer;
@@ -199,19 +191,6 @@ abstract final class CollectionScope {
     return writer;
   }
 
-  /// Build a presentation controller (§4.9) for one page instance; the
-  /// presentation page owns and disposes it.
-  static PresentController createPresent() {
-    final factory = _presentFactory;
-    if (factory == null) {
-      throw StateError(
-        'CollectionScope is not initialized.\n'
-        'Call CollectionScope.setPresentFactory() before createPresent().',
-      );
-    }
-    return factory();
-  }
-
   /// A new Search controller — narrowed to [scope] (the ⋮ menu's search in
   /// this collection, §4.2) or pre-filtered by [filter] (its "Find linked
   /// cards": what links to it, §4.1); the Search page owns and disposes it.
@@ -255,17 +234,5 @@ abstract final class CollectionScope {
       );
     }
     return controller;
-  }
-
-  /// The write side of the presentation carrier — the collection to present.
-  static PresentRouteArgsWriter get presentRouteArgsWriter {
-    final writer = _presentWriter;
-    if (writer == null) {
-      throw StateError(
-        'CollectionScope.presentRouteArgsWriter is not initialized.\n'
-        'Call CollectionScope.setPresentRouteArgsWriter() during composition.',
-      );
-    }
-    return writer;
   }
 }

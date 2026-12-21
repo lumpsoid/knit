@@ -1,198 +1,223 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_failure.dart';
-import 'package:knit/features/collection_present/domain/present_follow.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/domain/present_read_repository.dart';
-import 'package:knit/features/collection_present/infra/in_memory_present_progress_repository.dart';
-import 'package:knit/features/collection_present/infra/shared_screen_awake.dart';
-import 'package:knit/features/collection_present/presentation/present_controller.dart';
-import 'package:knit/features/collection_present/presentation/present_route_args.dart';
-import 'package:knit/features/collection_present/presentation/present_state.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/slide.dart';
+import 'package:knit/features/collection_present/present_controller.dart';
+import 'package:knit/features/collection_present/present_follow.dart';
+import 'package:knit/features/collection_present/present_message.dart';
+import 'package:knit/features/collection_present/present_repository.dart';
+import 'package:knit/features/collection_present/present_state.dart';
 import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/audio_playback/models/playback_source.dart';
 import 'package:knit/shared/audio_playback/models/playback_state.dart';
+import 'package:knit/shared/url_opener/url_open_failure.dart';
+import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';
-import 'package:result_dart/result_dart.dart';
 
 import '../../fakes/fake_audio_player.dart';
-import 'present_fakes.dart';
-import 'package:knit/shared/url_opener/url_open_failure.dart';
-
+import '../../fakes/fake_present_progress_store.dart';
 import '../../fakes/fake_url_opener.dart';
+import 'present_support.dart';
 
-PresentCard _card(
-  String id,
-  CardKind kind, {
-  String? attachmentId,
-  List<PresentLink> links = const [],
-}) => PresentCard(id: id, kind: kind, attachmentId: attachmentId, links: links);
-
-/// Title, then [gate + built], [square + market], [museum].
-final _source = PresentSource(
-  collectionId: 'col',
-  title: 'Old town',
-  coverAttachmentId: 'cover-att',
-  cards: [
-    _card('gate', CardKind.image, attachmentId: 'gate-att'),
-    _card(
-      'built',
-      CardKind.text,
-      links: const [
-        PresentLink(
-          kind: PresentLinkKind.card,
-          id: 'museum',
-          label: 'museum',
-          collectionId: 'col',
-        ),
-        PresentLink(
-          kind: PresentLinkKind.collection,
-          id: 'other',
-          label: 'Museums',
-          collectionId: 'other',
-        ),
-      ],
-    ),
-    _card('square', CardKind.image, attachmentId: 'square-att'),
-    _card('market', CardKind.audio, attachmentId: 'market-att'),
-    _card('museum', CardKind.image, attachmentId: 'museum-att'),
-  ],
-);
-
-/// Title, then [m1], [m2 + back] — `back` links to the first collection and
-/// to one of its cards.
-final _other = PresentSource(
-  collectionId: 'other',
-  title: 'Museums',
-  cards: [
-    _card('m1', CardKind.text),
-    _card('m2', CardKind.image, attachmentId: 'm2-att'),
-    _card(
-      'back',
-      CardKind.text,
-      links: const [
-        PresentLink(
-          kind: PresentLinkKind.collection,
-          id: 'col',
-          label: 'Old town',
-          collectionId: 'col',
-        ),
-        PresentLink(
-          kind: PresentLinkKind.card,
-          id: 'square',
-          label: 'square',
-          collectionId: 'col',
-        ),
-      ],
-    ),
-  ],
-);
-
-const _toOther = PresentLink(
-  kind: PresentLinkKind.collection,
-  id: 'other',
-  label: 'Museums',
-  collectionId: 'other',
-);
-
-const _toM2 = PresentLink(
-  kind: PresentLinkKind.card,
-  id: 'm2',
-  label: 'm2',
-  collectionId: 'other',
-);
-
+/// The presentation controller over the real read on an in-memory
+/// [SyncStore], with the preferences, the player and the browser faked.
+///
+/// 'col': title, [gate + built], [square + market], [museum]; `built` links
+/// to the card `museum` and to the collection 'other'.
+/// 'other': title, [m1], [m2 + back]; `back` links to 'col' and to `square`.
 void main() {
-  late InMemoryPresentProgressRepository progress;
-  late FakeAttachments attachments;
+  late AppGraph graph;
+  late FakePresentProgressStore progress;
+  late CountingAttachments attachments;
   late FakeAudioPlayer player;
-  late FakeUrlOpener launcher;
-  late FakeAwake awake;
-  late InMemoryPresentRouteArgsStore carrier;
+  late AudioPlayback playback;
+  late FakeUrlOpener urls;
+  final controllers = <PresentController>[];
 
-  PresentController controllerOver(PresentReadRepository read) =>
-      PresentController(
-        routeArgs: carrier,
-        routeArgsWriter: carrier,
-        createOnTop: () => controllerOver(read),
-        readRepository: read,
-        progressReadRepository: progress,
-        progressWriteRepository: progress,
-        imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
-        playback: AudioPlayback(player: player, attachments: attachments),
-        urls: launcher,
-        screenAwake: awake,
-        logger: Logger('test.present'),
-      );
-
-  PresentController controllerWith(Result<PresentSource, PresentFailure> read) {
-    carrier.open('col');
-    return controllerOver(FakePresentRead(read));
-  }
-
-  /// Presents 'col' over both sources, loaded.
-  Future<PresentController> presentCol() async {
-    carrier.open('col');
-    final c = controllerOver(
-      FakePresentSources({'col': _source, 'other': _other}),
+  setUp(() async {
+    final opened = await openGraph();
+    final store = opened.store;
+    graph = opened.graph;
+    await addCollection(store, 'col', 'Old town', coverAttachmentId: 'cover');
+    await addCard(
+      store,
+      'gate',
+      'col',
+      'a1',
+      kind: 'image',
+      attachmentId: 'gate-att',
     );
-    await c.load();
+    await addCard(store, 'built', 'col', 'a2', text: 'Built in 1400');
+    await addCard(
+      store,
+      'square',
+      'col',
+      'a3',
+      kind: 'image',
+      attachmentId: 'square-att',
+    );
+    await addCard(
+      store,
+      'market',
+      'col',
+      'a4',
+      kind: 'audio',
+      attachmentId: 'market-att',
+    );
+    await addCard(
+      store,
+      'museum',
+      'col',
+      'a5',
+      kind: 'image',
+      attachmentId: 'museum-att',
+    );
+    await addCollection(store, 'other', 'Museums');
+    await addCard(store, 'm1', 'other', 'b1', text: 'The city museum');
+    await addCard(
+      store,
+      'm2',
+      'other',
+      'b2',
+      kind: 'image',
+      attachmentId: 'm2-att',
+    );
+    await addCard(
+      store,
+      'back',
+      'other',
+      'b3',
+      text: 'Back to town, see the square',
+    );
+    await addLink(store, 'l1', 'built', 'card', 'museum');
+    await addLink(store, 'l2', 'built', 'collection', 'other');
+    await addLink(store, 'l3', 'back', 'collection', 'col');
+    await addLink(store, 'l4', 'back', 'card', 'square');
+
+    progress = FakePresentProgressStore();
+    attachments = CountingAttachments();
+    player = FakeAudioPlayer();
+    playback = AudioPlayback(player: player, attachments: attachments);
+    urls = FakeUrlOpener();
+  });
+
+  tearDown(() {
+    for (final c in controllers) {
+      c.dispose();
+    }
+    controllers.clear();
+  });
+
+  PresentController present(
+    String collectionId, {
+    String? focusCardId,
+    List<String> presentedBelow = const [],
+  }) {
+    final c = PresentController(
+      collectionId: collectionId,
+      focusCardId: focusCardId,
+      presentedBelow: presentedBelow,
+      presentations: PresentRepository(graph: graph, logger: Logger('test')),
+      progress: progress,
+      images: AttachmentImageCache(attachmentReadRepository: attachments),
+      playback: playback,
+      urls: urls,
+    );
+    controllers.add(c);
     return c;
   }
 
-  setUp(() {
-    progress = InMemoryPresentProgressRepository();
-    attachments = FakeAttachments();
-    player = FakeAudioPlayer();
-    launcher = FakeUrlOpener();
-    awake = FakeAwake();
-    carrier = InMemoryPresentRouteArgsStore();
-  });
+  PresentReady ready(PresentController c) => switch (c.state) {
+    final PresentReady r => r,
+    final other => throw StateError('not ready: $other'),
+  };
 
-  test('load plans the slides, keeps the screen on and loads the first '
-      'images', () async {
-    final c = controllerWith(Ok(_source));
-    expect(c.state.status, PresentStatus.loading);
+  CardSlide slide(PresentController c, int index) =>
+      ready(c).deck.slides[index] as CardSlide;
+
+  PresentLink linkTo(CardSlide slide, String id) =>
+      slide.notes.expand((n) => n.links).firstWhere((l) => l.id == id);
+
+  /// Follows [link] from [from] and presents its target on top, loaded.
+  Future<(PresentFollow, PresentController?)> follow(
+    PresentController from,
+    PresentLink link,
+  ) async {
+    final where = from.followLink(link);
+    if (where case PresentOnTop(
+      :final collectionId,
+      :final focusCardId,
+      :final presentedBelow,
+    )) {
+      final top = present(
+        collectionId,
+        focusCardId: focusCardId,
+        presentedBelow: presentedBelow,
+      );
+      await top.load();
+      return (where, top);
+    }
+    return (where, null);
+  }
+
+  test('load plans the slides and loads the first images', () async {
+    final c = present('col');
+    expect(c.state, isA<PresentLoading>());
     await c.load();
     await pumpEventQueue();
 
-    expect(c.state.status, PresentStatus.ready);
-    expect(c.state.deck!.length, 4);
-    expect(c.state.index, 0);
-    expect(c.state.resumeIndex, isNull);
-    expect(awake.calls, [true]);
+    final r = ready(c);
+    expect(r.deck.length, 4);
+    expect(r.index, 0);
+    expect(r.resumeIndex, isNull);
+    expect(r.overlayVisible, isTrue);
     // The title slide and the one after it.
-    expect(attachments.reads, unorderedEquals(['cover-att', 'gate-att']));
-    expect(c.images.of('gate-att'), isNotNull);
+    expect(attachments.reads, unorderedEquals(['cover', 'gate-att']));
   });
 
-  test('a failed read shows the failure', () async {
-    final c = controllerWith(const Failure(PresentLoadFailure('gone')));
+  test('a collection that is gone shows the failure', () async {
+    final c = present('nope');
     await c.load();
-    expect(c.state.status, PresentStatus.failed);
+    expect(c.state, isA<PresentFailed>());
+  });
+
+  test('a second load reads nothing again', () async {
+    final c = present('col');
+    await Future.wait([c.load(), c.load()]);
+    await pumpEventQueue();
+    expect(attachments.reads, hasLength(2));
   });
 
   test('offers the slide it was left on until the viewer moves', () async {
-    await progress.saveAnchor('col', 'square');
-    final c = controllerWith(Ok(_source));
+    progress.anchors['col'] = 'square';
+    final c = present('col');
     await c.load();
-    expect(c.state.resumeIndex, 2);
+    expect(ready(c).resumeIndex, 2);
 
     c.pageChanged(2);
-    expect(c.state.resumeIndex, isNull);
-    expect(c.state.overlayVisible, isFalse);
+    expect(ready(c).resumeIndex, isNull);
+    expect(ready(c).overlayVisible, isFalse);
   });
 
   test('a slide that no longer exists offers nothing', () async {
-    await progress.saveAnchor('col', 'deleted-card');
-    final c = controllerWith(Ok(_source));
+    progress.anchors['col'] = 'deleted-card';
+    final c = present('col');
     await c.load();
-    expect(c.state.resumeIndex, isNull);
+    expect(ready(c).resumeIndex, isNull);
+  });
+
+  test('a failing preferences store still presents, from the title', () async {
+    progress.failing = true;
+    final c = present('col');
+    await c.load();
+    expect(ready(c).index, 0);
+    expect(ready(c).resumeIndex, isNull);
   });
 
   test('turning a slide remembers it; the title slide forgets', () async {
-    final c = controllerWith(Ok(_source));
+    final c = present('col');
     await c.load();
 
     c.pageChanged(3);
@@ -205,59 +230,49 @@ void main() {
     expect(progress.anchors.containsKey('col'), isFalse);
   });
 
+  test('a tap toggles the overlay', () async {
+    final c = present('col');
+    await c.load();
+    c.toggleOverlay();
+    expect(ready(c).overlayVisible, isFalse);
+    c.toggleOverlay();
+    expect(ready(c).overlayVisible, isTrue);
+  });
+
   group('following links', () {
     test('a card in this collection turns the deck to its slide', () async {
-      final c = await presentCol();
-      final links = (c.state.deck!.slides[1] as CardSlide).notes.single.links;
-
-      expect(c.followLink(links[0]), const JumpToSlide(3));
-      expect(carrier.collectionId, 'col');
+      final c = present('col');
+      await c.load();
+      final (where, top) = await follow(c, linkTo(slide(c, 1), 'museum'));
+      expect(where, const JumpToSlide(3));
+      expect(top, isNull);
     });
 
     test('another collection is presented on top, over this stack', () async {
-      final c = await presentCol();
+      final c = present('col');
+      await c.load();
+      final (where, top) = await follow(c, linkTo(slide(c, 1), 'other'));
 
-      expect(c.followLink(_toOther), const PresentOnTop('other'));
-      expect(carrier.collectionId, 'other');
-      expect(carrier.focusCardId, isNull);
-      expect(carrier.presentedBelow, ['col']);
-
-      final top = c.presentOnTop();
-      await top.load();
-      expect(top.state.deck!.slides[0], isA<TitleSlide>());
-      expect(top.state.index, 0);
-    });
-
-    test("a card elsewhere opens its collection at the card's slide", () async {
-      final c = await presentCol();
-
-      expect(
-        c.followLink(_toM2),
-        const PresentOnTop('other', focusCardId: 'm2'),
-      );
-      final top = c.presentOnTop();
-      await top.load();
-      expect(top.state.index, 2);
+      expect(where, const PresentOnTop('other', presentedBelow: ['col']));
+      expect(ready(top!).deck.slides[0], isA<TitleSlide>());
+      expect(ready(top).index, 0);
     });
 
     test(
       'a collection further down is gone back to, not pushed again',
       () async {
-        final c = await presentCol();
-        c.followLink(_toOther);
-        final top = c.presentOnTop();
-        await top.load();
-        final links = (top.state.deck!.slides[2] as CardSlide).notes.last.links;
+        final c = present('col');
+        await c.load();
+        final (_, top) = await follow(c, linkTo(slide(c, 1), 'other'));
+        final back = slide(top!, 2);
 
-        final toCol = top.followLink(links[0]);
+        final toCol = top.followLink(linkTo(back, 'col'));
         expect(toCol, const ReturnToPresentation('col'));
-        final toSquare = top.followLink(links[1]);
+        final toSquare = top.followLink(linkTo(back, 'square'));
         expect(
           toSquare,
           const ReturnToPresentation('col', focusCardId: 'square'),
         );
-        // Nothing new was written for a presentation on top.
-        expect(carrier.collectionId, 'other');
 
         // The one below stays on its slide, or turns to the card's.
         c.pageChanged(1);
@@ -271,15 +286,17 @@ void main() {
     test(
       'opening at a linked slide leaves the remembered slide alone',
       () async {
-        await progress.saveAnchor('other', 'm1');
-        final c = await presentCol();
-        c.followLink(_toM2);
-        final top = c.presentOnTop();
+        progress.anchors['other'] = 'm1';
+        final top = present(
+          'other',
+          focusCardId: 'm2',
+          presentedBelow: ['col'],
+        );
         await top.load();
         await pumpEventQueue();
 
-        expect(top.state.index, 2);
-        expect(top.state.resumeIndex, isNull);
+        expect(ready(top).index, 2);
+        expect(ready(top).resumeIndex, isNull);
         expect(progress.anchors['other'], 'm1');
 
         // The viewer's own turns count as usual.
@@ -291,70 +308,62 @@ void main() {
         expect(progress.anchors['other'], 'm2');
       },
     );
-
-    test('closing the top presentation keeps the screen on below', () async {
-      final shared = SharedScreenAwake(awake);
-      carrier.open('col');
-      final read = FakePresentSources({'col': _source, 'other': _other});
-      PresentController create() => PresentController(
-        routeArgs: carrier,
-        routeArgsWriter: carrier,
-        createOnTop: create,
-        readRepository: read,
-        progressReadRepository: progress,
-        progressWriteRepository: progress,
-        imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
-        playback: AudioPlayback(player: player, attachments: attachments),
-        urls: launcher,
-        screenAwake: shared,
-      );
-      final c = create();
-      await c.load();
-      c.followLink(_toOther);
-      final top = c.presentOnTop();
-      await top.load();
-
-      top.dispose();
-      await pumpEventQueue();
-      expect(awake.calls, [true]);
-      c.dispose();
-      await pumpEventQueue();
-      expect(awake.calls, [true, false]);
-    });
   });
 
-  test('openUrl reports whether the browser opened', () async {
-    final c = controllerWith(Ok(_source));
-    expect(await c.openUrl('https://example.com'), isTrue);
-    launcher.failure = UrlOpenFailure.declined;
-    expect(await c.openUrl('nope'), isFalse);
-    expect(launcher.opened, ['https://example.com', 'nope']);
-  });
-
-  test('an audio card plays through the shared player', () async {
-    final c = controllerWith(Ok(_source));
-    await c.load();
-    final audio = (c.state.deck!.slides[2] as CardSlide).notes.single;
-    final attachmentId = audio.attachmentId;
-    expect(attachmentId, isNotNull);
-    await c.toggleAudio(audio);
+  test('openUrl reports a browser that refused', () async {
+    final c = present('col');
     expect(
-      c.playback.value,
+      await c.openUrl('https://example.com'),
+      isA<Ok<void, PresentMessage>>(),
+    );
+    urls.failure = UrlOpenFailure.declined;
+    expect(
+      await c.openUrl('nope'),
+      isA<Err<void, PresentMessage>>().having(
+        (e) => e.failure,
+        'failure',
+        PresentMessage.linkOpenFailed,
+      ),
+    );
+    expect(urls.opened, ['https://example.com', 'nope']);
+  });
+
+  test('an audio card plays through the shared player, and stops when the '
+      'presentation closes', () async {
+    final c = present('col');
+    await c.load();
+    final audio = slide(c, 2).notes.single;
+    await c.toggleAudio(audio);
+    final states = <PlaybackState>[];
+    final sub = playback.watch().listen(states.add);
+    await pumpEventQueue();
+    expect(
+      states.last,
       isA<PlaybackActive>().having(
         (s) => s.source,
         'source',
-        AttachmentClip(attachmentId ?? ''),
+        const AttachmentClip('market-att'),
       ),
     );
     expect(player.calls, ['play']);
-  });
 
-  test('dispose lets the screen sleep and stops playback', () async {
-    final c = controllerWith(Ok(_source));
-    await c.load();
+    controllers.remove(c);
     c.dispose();
     await pumpEventQueue();
-    expect(awake.calls, [true, false]);
     expect(player.calls, contains('stop'));
+    expect(states.last, isA<PlaybackIdle>());
+    await sub.cancel();
   });
+
+  test(
+    'closing a presentation that played nothing leaves the player alone',
+    () async {
+      final c = present('col');
+      await c.load();
+      controllers.remove(c);
+      c.dispose();
+      await pumpEventQueue();
+      expect(player.calls, isNot(contains('stop')));
+    },
+  );
 }

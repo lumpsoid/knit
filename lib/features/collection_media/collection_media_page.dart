@@ -19,7 +19,6 @@ import 'package:knit/features/collection_media/widgets/media_month_header.dart';
 import 'package:knit/features/collection_media/widgets/media_photo_tile.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/shared/audio_playback/audio_playback.dart';
-import 'package:knit/shared/audio_playback/models/playback_phase.dart';
 import 'package:knit/shared/audio_playback/models/playback_source.dart';
 import 'package:knit/shared/audio_playback/models/playback_state.dart';
 import 'package:knit/shared/audio_playback/playback_failure.dart';
@@ -31,6 +30,7 @@ import 'package:knit/shared/media/models/media_photo.dart';
 import 'package:knit/shared/url_opener/url_opener.dart';
 import 'package:knit/ui/audio_mini_player.dart';
 import 'package:knit/ui/image_gallery_page.dart';
+import 'package:knit/ui/clip_phase_builder.dart';
 import 'package:knit/ui/playback_failure_text.dart';
 
 /// The Collection Media page (§4.2): a read-only overview of a collection's
@@ -266,7 +266,7 @@ class _CollectionMediaPageState extends State<CollectionMediaPage> {
     void openCard() => unawaited(_openCard(item));
     return switch (item.kind) {
       MediaKind.audio => switch (item.attachmentId) {
-        final id? => _ClipPhase(
+        final id? => ClipPhaseBuilder(
           key: ValueKey(id),
           playback: widget.playback,
           clip: AttachmentClip(id),
@@ -321,37 +321,6 @@ class _CollectionMediaPageState extends State<CollectionMediaPage> {
 /// Collection feed's tags so the two routes never collide.
 Object _photoHeroTag(MediaPhoto photo) =>
     'media-photo-${photo.item.cardId}-${photo.index}';
-
-/// Builds with [clip]'s phase in the player, rebuilding only when it changes
-/// (not on every position tick).
-class _ClipPhase extends StatefulWidget {
-  const _ClipPhase({
-    super.key,
-    required this.playback,
-    required this.clip,
-    required this.builder,
-  });
-
-  final AudioPlayback playback;
-  final PlaybackSource clip;
-  final Widget Function(PlaybackPhase? phase) builder;
-
-  @override
-  State<_ClipPhase> createState() => _ClipPhaseState();
-}
-
-class _ClipPhaseState extends State<_ClipPhase> {
-  late final Stream<PlaybackPhase?> _phases = widget.playback
-      .watch()
-      .map((state) => state.phaseOf(widget.clip))
-      .distinct();
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<PlaybackPhase?>(
-    stream: _phases,
-    builder: (context, snapshot) => widget.builder(snapshot.data),
-  );
-}
 
 class _EmptyTab extends StatelessWidget {
   const _EmptyTab();

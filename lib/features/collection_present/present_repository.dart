@@ -1,34 +1,41 @@
 import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/features/collection_present/models/present_card.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
+import 'package:knit/features/collection_present/models/present_source.dart';
+import 'package:knit/features/collection_present/present_load_failure.dart';
 import 'package:knit/shared/cards/card_preview_text.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_failure.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/domain/present_read_repository.dart';
 import 'package:knit/sync/sync.dart';
-import 'package:result_dart/result_dart.dart';
+import 'package:logging/logging.dart';
 
-/// [PresentReadRepository] over the graph's [SyncStore]: the header, the whole
-/// live feed (§8.7), the audio/file names in one batched read, and each linked
-/// card's live links both ways (§4.4) with their far end's label, collection
-/// and picture. Broken links (§8.6.1) — a card in a deleted collection too —
-/// are left out.
-class SyncStorePresentReadRepository implements PresentReadRepository {
-  SyncStorePresentReadRepository({required AppGraph graph}) : _graph = graph;
+/// What a presentation is planned from, read from the graph's [SyncStore]:
+/// the header, the whole live feed (§8.7), the audio/file names in one
+/// batched read, and each linked card's live links both ways (§4.4) with
+/// their far end's label, collection and picture. Broken links (§8.6.1), a
+/// card in a deleted collection too, are left out.
+final class PresentRepository {
+  PresentRepository({required AppGraph graph, Logger? logger})
+    : _graph = graph,
+      _log = logger ?? Logger('knit.present');
 
   final AppGraph _graph;
+  final Logger _log;
 
   /// How much of a card's text labels a "See also" chip.
   static const int _labelLength = 60;
 
-  @override
-  Future<Result<PresentSource, PresentFailure>> loadSource(
+  /// [collectionId]'s header and every live card in feed order, each with
+  /// its live links. Never throws.
+  Future<Result<PresentSource, PresentLoadFailure>> read(
     String collectionId,
   ) async {
     try {
       final store = _graph.store;
       final header = await store.get(EntityType.collection, collectionId);
       if (header == null || header.deleted) {
-        return const Failure(PresentLoadFailure('collection not found'));
+        return const Err(PresentLoadFailure.missing);
       }
       final rows = await store.feed(collectionId);
 
@@ -64,7 +71,8 @@ class SyncStorePresentReadRepository implements PresentReadRepository {
         ),
       );
     } catch (e, st) {
-      return Failure(PresentLoadFailure(e, st));
+      _log.severe('present read failed', e, st);
+      return const Err(PresentLoadFailure.storage);
     }
   }
 

@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:knit/shared/audio_playback/models/playback_state.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_notes.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_photos.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_scroll.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/features/collection_present/models/present_card.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/widgets/slide_notes.dart';
+import 'package:knit/features/collection_present/widgets/slide_photos.dart';
+import 'package:knit/features/collection_present/widgets/slide_scroll.dart';
 
 /// A card slide (§4.9): its photos pinned — on top in portrait, on the left in
 /// landscape — and its notes beside them on their own panel, scrolling when
@@ -27,7 +27,7 @@ class CardSlideView extends StatelessWidget {
   final List<SlidePhoto> photos;
   final List<PresentCard> notes;
   final List<PresentLink> photoLinks;
-  final ValueListenable<PlaybackState> playback;
+  final AudioPlayback playback;
   final ValueChanged<int> onOpenPhoto;
   final ValueChanged<String> onOpenUrl;
   final ValueChanged<PresentCard> onToggleAudio;

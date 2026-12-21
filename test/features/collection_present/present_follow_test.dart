@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_follow.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/domain/slide_planner.dart';
+import 'package:knit/features/collection_present/present_follow.dart';
+import 'package:knit/features/collection_present/models/present_card.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
+import 'package:knit/features/collection_present/models/present_source.dart';
+import 'package:knit/features/collection_present/slide_planner.dart';
 
 PresentLink _toCollection(String id) => PresentLink(
   kind: PresentLinkKind.collection,
@@ -57,10 +60,13 @@ void main() {
   });
 
   test('anything else is presented on top', () {
-    expect(follow(_toCollection('new')), const PresentOnTop('new'));
+    expect(
+      follow(_toCollection('new')),
+      const PresentOnTop('new', presentedBelow: presented),
+    );
     expect(
       follow(_toCard('x', 'new')),
-      const PresentOnTop('new', focusCardId: 'x'),
+      const PresentOnTop('new', focusCardId: 'x', presentedBelow: presented),
     );
   });
 }

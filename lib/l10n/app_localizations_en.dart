@@ -1584,6 +1584,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get presentLoadFailed => 'Couldn\'t open this collection';
 
   @override
+  String get presentLinkOpenFailed => 'Couldn\'t open this link';
+
+  @override
   String get presentSeeAlso => 'See also';
 
   @override

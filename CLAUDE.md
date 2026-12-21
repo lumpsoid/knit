@@ -696,12 +696,12 @@ page still writes to its carrier, until Card Edit reads its own (vc-arch 17).
   object); `state.phaseOf(source)` is that clip's phase, or null. The
   boundary is `AudioPlayerPort` (`AudioPlayersAudioPlayer`, which catches
   and logs). The Collection page reads it through the temporary
-  `AudioPlaybackMirror` (`Dependencies.playbackState`); a `PresentController`
-  holds its own, and the Media page watches it directly (one `StreamBuilder`
-  for the mini player, and one per audio row that rebuilds only on its clip's
-  phase). `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`,
-  `PlaybackFailureText`, the feed's `AudioCardChip` / `FileCardChip` (slides draw them
-  too), `CardSelectableText` (links in card text via `shared/cards`' `TextLinks`; the
+  `AudioPlaybackMirror` (`Dependencies.playbackState`); the Media and Present
+  pages watch it directly (a `StreamBuilder` for Media's mini player, and
+  `lib/ui/clip_phase_builder.dart`'s `ClipPhaseBuilder` per audio row or chip,
+  which rebuilds only on its clip's phase). `lib/ui/` holds the shared view
+  pieces: `AudioMiniPlayer`, `PlaybackFailureText`, `AudioCardChip` (takes a
+  plain `PlaybackPhase?`) / `FileCardChip` (feed and slides), `CardSelectableText` (links in card text via `shared/cards`' `TextLinks`; the
   feed passes a `CardTextSelection` so a tap first clears a showing selection,
   `TextSelectionTap`; the card reader passes none) and `ImageGalleryPage`.
 - `lib/shared/collections/` is the first shared module: `CollectionsRepository`
@@ -814,26 +814,31 @@ page still writes to its carrier, until Card Edit reads its own (vc-arch 17).
   Collection shell records a target after a successful move and
   `LinksRepository` after a successful collection link.
 
-- `collection_present` (§4.9, lightweight) presents a collection as slides. The
-  Collection app bar's ⋮ sheet (`CollectionMenuSheet`: Present, Reorder) writes
-  the `PresentRouteArgs` carrier and pushes `PresentPage` over a
-  `PresentController` from `CollectionScope.createPresent()`. The pure
-  `SlidePlanner` makes the `SlideDeck`: a title slide, then an image run or an
-  emphasized heading opens each slide, settled cards left out.
-  `SyncStorePresentReadRepository` reads the whole feed with each card's live
-  links. The resume slide is device-local (`shared_preferences`, keyed by
-  the slide's first card id). `SlideScroll` turns the vertical `PageView` when long
-  notes overscroll. `ScreenAwakePort` (`wakelock_plus`) keeps the screen on.
-  A Connection card is a `LinkSlide` (`PresentCard.connection`, the feed's
-  `ConnectionCard.targetOf` rule). Links are followed through the pure `PresentFollow`:
-  jump in this deck (`SlideDeck.slideOfCard`, settled → nearest earlier
-  card), go back to a collection further down, or present on top. The
-  carrier holds `focusCardId` + `presentedBelow` (the stack), and
-  `PresentController.createOnTop` makes the next controller. Going back pops
-  with a `ReturnToPresentation` that each page takes or passes on.
-  A deep-linked open doesn't save the resume slide until the viewer turns.
-  `SharedScreenAwake` refcounts the wakelock, and the page counts its stacked
-  instances before it restores the system bars.
+- `collection_present` (§4.9, migrated, flat) presents a collection as slides at
+  `/collections/:id/present` (`PresentRoute`; query `card` = the card to open at,
+  `below` = the collections presented under it, bottom first). The Collection
+  ⋮ sheet (`CollectionMenuSheet`: Present, Reorder) pushes the path. The page
+  builds a `PresentController` (sealed `PresentLoading | PresentFailed |
+  PresentReady(deck, index, resumeIndex, overlayVisible)`) over the concrete
+  `PresentRepository` (the whole feed with each card's live links;
+  `PresentLoadFailure { missing, storage }`). The pure `SlidePlanner` makes the
+  `SlideDeck` (`models/`): a title slide, then an image run or an emphasized
+  heading opens each slide, settled cards left out; `CardSlide.photos` lists
+  each image (`SlideImage`), `SlideDeck.imagesNear` the images kept decoded.
+  The resume slide is device-local behind the `PresentProgressStore` boundary
+  (`shared_preferences`, keyed by the slide's first card id). `SlideScroll` turns
+  the vertical `PageView` when long notes overscroll. A Connection card is a
+  `LinkSlide` (`PresentCard.connection`, the feed's `ConnectionCard.targetOf`
+  rule). Links are followed through the pure `PresentFollow`: jump in this deck
+  (`SlideDeck.slideOfCard`, settled → nearest earlier card), go back to a
+  collection further down, or present on top (`PresentOnTop` carries the stack,
+  and the page pushes its path). Going back pops with a `ReturnToPresentation`
+  that each page takes or passes on. A deep-linked open doesn't save the resume
+  slide until the viewer turns. The app-scope `PresentScreenHold` (in
+  `Dependencies`) refcounts the stacked pages over the `PresentScreenPort`
+  boundary (`PlatformPresentScreen`: wakelock on + system bars hidden, then
+  back once the last closes). Closing a presentation stops only the clip it
+  played; a refused link is `PresentMessage.linkOpenFailed`.
 
 - `collection_widget` (migrated, **Android only**) is the home-screen widget
   that opens Knit on one collection. Native side (`android/.../knit/`):

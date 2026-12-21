@@ -1,53 +1,34 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/shared/audio_playback/models/playback_phase.dart';
-import 'package:knit/shared/audio_playback/models/playback_source.dart';
-import 'package:knit/shared/audio_playback/models/playback_state.dart';
 
-/// The shared player's [state] and the [clip] an audio chip plays.
-typedef AudioChipPlayback = ({
-  ValueListenable<PlaybackState> state,
-  PlaybackSource clip,
-});
-
-/// An audio card's in-feed chip. Tapping its icon starts/toggles playback in the
-/// shared player; when this card is the one playing it flips — a primary-tinted
-/// pause/play icon and a "Now playing" label — so the user can scroll back and
-/// find it. [playback] null ⇒ no attachment to play: a plain, static mic chip.
+/// An audio card's chip. Tapping its icon starts/toggles playback in the
+/// shared player; when this card is the one playing it flips (a
+/// primary-tinted pause/play icon and a "Now playing" label) so the user can
+/// find it again. [onToggle] null ⇒ no attachment to play: a static mic chip.
 class AudioCardChip extends StatelessWidget {
   const AudioCardChip({
     super.key,
     required this.name,
-    required this.playback,
+    required this.phase,
     required this.onToggle,
   });
 
   /// The picked file's name, shown in place of the generic "Audio" label; null
   /// or empty for an in-app recording.
   final String? name;
-  final AudioChipPlayback? playback;
+
+  /// This card's clip's phase in the player; null when it isn't loaded.
+  final PlaybackPhase? phase;
   final VoidCallback? onToggle;
 
   @override
-  Widget build(BuildContext context) {
-    final playback = this.playback;
-    if (playback == null) {
-      return _chip(context, active: false, playing: false, loading: false);
-    }
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: playback.state,
-      builder: (context, state, _) {
-        final phase = state.phaseOf(playback.clip);
-        return _chip(
-          context,
-          active: phase != null,
-          playing: phase == PlaybackPhase.playing,
-          loading: phase == PlaybackPhase.loading,
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => _chip(
+    context,
+    active: phase != null,
+    playing: phase == PlaybackPhase.playing,
+    loading: phase == PlaybackPhase.loading,
+  );
 
   Widget _chip(
     BuildContext context, {

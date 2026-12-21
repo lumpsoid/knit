@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
+import 'package:knit/features/collection_present/models/slide_deck.dart';
 
 /// Where following a link from a presentation goes (§4.9). Pure.
 ///
@@ -31,7 +33,11 @@ sealed class PresentFollow {
     if (presented.contains(collectionId)) {
       return ReturnToPresentation(collectionId, focusCardId: focusCardId);
     }
-    return PresentOnTop(collectionId, focusCardId: focusCardId);
+    return PresentOnTop(
+      collectionId,
+      focusCardId: focusCardId,
+      presentedBelow: presented,
+    );
   }
 }
 
@@ -49,20 +55,27 @@ final class JumpToSlide extends PresentFollow {
 }
 
 /// Present [collectionId] over this presentation, opening at [focusCardId]'s
-/// slide when set.
+/// slide when set; [presentedBelow] is the stack it goes on, bottom first.
 final class PresentOnTop extends PresentFollow {
-  const PresentOnTop(this.collectionId, {this.focusCardId});
+  const PresentOnTop(
+    this.collectionId, {
+    this.focusCardId,
+    this.presentedBelow = const [],
+  });
   final String collectionId;
   final String? focusCardId;
+  final List<String> presentedBelow;
 
   @override
   bool operator ==(Object other) =>
       other is PresentOnTop &&
       other.collectionId == collectionId &&
-      other.focusCardId == focusCardId;
+      other.focusCardId == focusCardId &&
+      listEquals(other.presentedBelow, presentedBelow);
 
   @override
-  int get hashCode => Object.hash(collectionId, focusCardId);
+  int get hashCode =>
+      Object.hash(collectionId, focusCardId, Object.hashAll(presentedBelow));
 }
 
 /// Close the presentations above [collectionId]'s and turn it to

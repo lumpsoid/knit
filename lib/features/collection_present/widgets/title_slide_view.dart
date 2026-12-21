@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_photos.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_scroll.dart';
+import 'package:knit/features/collection_present/widgets/slide_photos.dart';
+import 'package:knit/features/collection_present/widgets/slide_scroll.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// Slide 0 (§4.9): the collection's cover, title and description, the offer

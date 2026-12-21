@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/presentation/widgets/see_also_chips.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_photos.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_scroll.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
+import 'package:knit/features/collection_present/widgets/see_also_chips.dart';
+import 'package:knit/features/collection_present/widgets/slide_photos.dart';
+import 'package:knit/features/collection_present/widgets/slide_scroll.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// A Connection card's slide (§4.9): the target's picture (a collection's

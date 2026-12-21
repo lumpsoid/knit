@@ -2714,6 +2714,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t open this collection'**
   String get presentLoadFailed;
 
+  /// No description provided for @presentLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this link'**
+  String get presentLinkOpenFailed;
+
   /// No description provided for @presentSeeAlso.
   ///
   /// In en, this message translates to:
