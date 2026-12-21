@@ -6,16 +6,12 @@ import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/dependencies.dart';
 import 'package:knit/app/router.dart';
-import 'package:knit/app/device_eraser.dart';
-import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
 import 'package:knit/shared/backup/backup_export_repository.dart';
-import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/core/attachments/attachments.dart';
 import 'package:knit/core/files/domain/domain.dart';
 import 'package:knit/core/files/infra/infra.dart';
@@ -59,10 +55,6 @@ import 'package:knit/features/connections/infra/sync_store_mention_read_reposito
 import 'package:knit/features/connections/presentation/connections_controller.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_scope.dart';
-import 'package:knit/features/onboard/infra/sync_store_onboard_identity_read_repository.dart';
-import 'package:knit/features/onboard/infra/sync_store_onboard_repository.dart';
-import 'package:knit/features/onboard/presentation/onboard_module.dart';
-import 'package:knit/features/onboard/presentation/onboard_scope.dart';
 import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/infra/sync_store_search_read_repository.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
@@ -128,7 +120,7 @@ void bootstrap(AppConfig config) {
   // the router's redirect guarantees.
   // The temp files the backup and collection-share exports write before they
   // are shared or saved: one scratch space for both.
-  final scratch = DirectoryScratchSpace(getTemporaryDirectory);
+  final scratch = dependencies.scratch;
   // Leftovers of earlier runs (a shared export, a crash); off the first frame.
   unawaited(scratch.sweep());
   // Saving an export: on Android the native streaming save (the system dialog
@@ -145,26 +137,8 @@ void bootstrap(AppConfig config) {
       : const FilePickerFileSavePort();
   // A backup bundle carries the keypair sealed under a passphrase (§5): one
   // cipher for the export (Settings) and both restores (Settings, onboarding).
-  final identityCipher = Argon2IdentityKeyCipher();
-  final backupImportRepository = BackupImportRepository(
-    graph: graph,
-    eraser: DeviceEraser(graph: graph),
-    cipher: identityCipher,
-    scratch: scratch,
-  );
-
-  OnboardScope.setFactory(
-    () => OnboardModule(
-      repository: SyncStoreOnboardRepository(graph: graph),
-      identityReadRepository: SyncStoreOnboardIdentityReadRepository(
-        graph: graph,
-      ),
-      // "Restore from backup" on the welcome step: pick a bundle, unseal its
-      // keypair with the passphrase, replay it.
-      backupSourcePort: const FilePickerFileSourcePort(),
-      backupImportRepository: backupImportRepository,
-    ).controller,
-  );
+  final identityCipher = dependencies.identityCipher;
+  final backupImportRepository = dependencies.backupImport;
 
   // App-wide UI preferences (theme + language, §4 settings): one shared, lazily
   // built controller the root [KnitApp] observes and every settings page uses.

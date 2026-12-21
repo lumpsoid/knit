@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/result.dart';
-import 'package:knit/features/profile/models/profile.dart';
+import 'package:knit/shared/identity/models/profile.dart';
 import 'package:knit/features/profile/profile_controller.dart';
 import 'package:knit/features/profile/profile_message.dart';
 import 'package:knit/features/profile/profile_outcomes.dart';
-import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/profile/profile_state.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';

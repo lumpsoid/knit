@@ -6,10 +6,6 @@ import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
 import 'package:knit/core/files/infra/in_memory_file_ports.dart';
 import 'package:knit/shared/backup/backup_export_repository.dart';
 import 'package:knit/shared/backup/backup_import_repository.dart';
-import 'package:knit/features/onboard/infra/sync_store_onboard_identity_read_repository.dart';
-import 'package:knit/features/onboard/infra/sync_store_onboard_repository.dart';
-import 'package:knit/features/onboard/presentation/onboard_module.dart';
-import 'package:knit/features/onboard/presentation/onboard_scope.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/settings/infra/shared_preferences_settings_repository.dart';
@@ -35,20 +31,6 @@ void main() {
   Dependencies wire() {
     final dependencies = Dependencies.production(AppConfig.dev);
     final graph = dependencies.graph;
-    OnboardScope.setFactory(
-      () => OnboardModule(
-        repository: SyncStoreOnboardRepository(graph: graph),
-        identityReadRepository: SyncStoreOnboardIdentityReadRepository(
-          graph: graph,
-        ),
-        backupSourcePort: StubFileSourcePort(),
-        backupImportRepository: BackupImportRepository(
-          graph: graph,
-          eraser: DeviceEraser(graph: graph),
-          cipher: Argon2IdentityKeyCipher(),
-        ),
-      ).controller,
-    );
     TimelineScope.setRouteArgsWriter(InMemoryCollectionRouteArgsStore());
     TimelineScope.setCollectionDetails(dependencies.collectionHeaders);
     TimelineScope.setFactory(
@@ -104,7 +86,6 @@ void main() {
   }
 
   tearDown(() {
-    OnboardScope.reset();
     TimelineScope.reset();
     SettingsScope.reset();
   });

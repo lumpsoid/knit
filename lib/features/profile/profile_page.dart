@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:knit/core/result.dart';
-import 'package:knit/features/profile/models/nickname.dart';
-import 'package:knit/features/profile/models/profile.dart';
+import 'package:knit/shared/identity/models/nickname.dart';
+import 'package:knit/shared/identity/models/profile.dart';
 import 'package:knit/features/profile/profile_controller.dart';
 import 'package:knit/features/profile/profile_message.dart';
 import 'package:knit/features/profile/profile_message_text.dart';
 import 'package:knit/features/profile/profile_outcomes.dart';
-import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/profile/profile_state.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
@@ -229,6 +229,7 @@ final class _RenameDialogState extends State<_RenameDialog> {
       content: TextField(
         controller: _field,
         autofocus: true,
+        maxLength: Nickname.maxLength,
         decoration: InputDecoration(hintText: l10n.profileRenameHint),
         onSubmitted: (_) => _save(),
       ),

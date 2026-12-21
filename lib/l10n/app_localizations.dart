@@ -1808,6 +1808,12 @@ abstract class AppLocalizations {
   /// **'A nickname can\'t be blank.'**
   String get profileNicknameBlank;
 
+  /// No description provided for @nicknameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'A nickname can be at most {max} characters.'**
+  String nicknameTooLong(int max);
+
   /// No description provided for @profilePublicKeyLabel.
   ///
   /// In en, this message translates to:

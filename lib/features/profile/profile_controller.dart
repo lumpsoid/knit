@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:knit/core/result.dart';
-import 'package:knit/features/profile/models/nickname.dart';
+import 'package:knit/shared/identity/models/nickname.dart';
 import 'package:knit/features/profile/profile_message.dart';
 import 'package:knit/features/profile/profile_outcomes.dart';
-import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/profile/profile_state.dart';
 
 /// The Profile screen: this device's identity and its nickname.
@@ -57,6 +57,8 @@ final class ProfileController extends ChangeNotifier {
         nickname = value;
       case Err(failure: NicknameError.blank):
         return const RenameInvalid(ProfileMessage.nicknameBlank);
+      case Err(failure: NicknameError.tooLong):
+        return const RenameInvalid(ProfileMessage.nicknameTooLong);
     }
     if (nickname.value == current.profile.nickname) {
       return const RenameUnchanged();

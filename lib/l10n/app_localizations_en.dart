@@ -1027,6 +1027,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileNicknameBlank => 'A nickname can\'t be blank.';
 
   @override
+  String nicknameTooLong(int max) {
+    return 'A nickname can be at most $max characters.';
+  }
+
+  @override
   String get profilePublicKeyLabel => 'Public key';
 
   @override

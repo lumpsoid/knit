@@ -4,7 +4,7 @@ import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/shared/backup/models/import_summary.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_import_sheet.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_scope.dart';
-import 'package:knit/features/onboard/presentation/onboard_route.dart';
+import 'package:knit/features/onboard/onboard_route.dart';
 import 'package:knit/features/settings/presentation/settings_action.dart';
 import 'package:knit/features/settings/presentation/settings_controller.dart';
 import 'package:knit/features/settings/presentation/settings_scope.dart';

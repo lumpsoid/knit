@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:knit/app/app_config.dart';
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
+import 'package:knit/app/device_eraser.dart';
 import 'package:knit/app/startup/app_startup.dart';
 import 'package:knit/core/attachments/domain/attachment_write_repository.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
@@ -10,6 +11,8 @@ import 'package:knit/core/attachments/infra/image_picker_adapter.dart';
 import 'package:knit/core/attachments/infra/sync_store_attachment_read_repository.dart';
 import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
+import 'package:knit/core/files/domain/domain.dart';
+import 'package:knit/core/files/infra/infra.dart';
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
 import 'package:knit/features/card_reader/card_reader_repository.dart';
@@ -17,12 +20,15 @@ import 'package:knit/features/collection/presentation/collection_route_args.dart
 import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/collection_widget/collection_widget_targets_repository.dart';
-import 'package:knit/features/profile/profile_repository.dart';
+import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/share_capture/share_capture_repository.dart';
 import 'package:knit/features/timeline/infra/timeline_channel_notifier.dart';
 import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
+import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
+import 'package:knit/shared/backup/identity_key_cipher.dart';
 import 'package:knit/shared/collection_widgets/collection_widget_host.dart';
 import 'package:knit/shared/collection_widgets/collection_widgets.dart';
 import 'package:knit/shared/collection_widgets/method_channel_collection_widget_host.dart';
@@ -36,6 +42,7 @@ import 'package:knit/shared/sync_status/sync_status_mirror.dart';
 import 'package:knit/shared/sync_status/sync_status_repository.dart';
 import 'package:knit/shared/url_opener/url_launcher_url_opener.dart';
 import 'package:knit/shared/url_opener/url_opener.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Every app-scope shared module, built once in `main` and handed to the
 /// router, which passes each page what it needs. Tests build it with fakes
@@ -48,6 +55,10 @@ final class Dependencies {
     required this.graph,
     required this.startup,
     required this.profiles,
+    required this.scratch,
+    required this.identityCipher,
+    required this.backupImport,
+    required this.backupSource,
     required this.collections,
     required this.collectionHeaders,
     required this.images,
@@ -87,6 +98,8 @@ final class Dependencies {
       attachments: attachmentReads,
     );
     final syncStatus = SyncStatusRepository(graph: graph);
+    final scratch = DirectoryScratchSpace(getTemporaryDirectory);
+    final identityCipher = Argon2IdentityKeyCipher();
     const recents = SharedPreferencesRecentTargetsRepository();
     // Only Android has a share target and home-screen widgets (§4.7).
     final android = Platform.isAndroid;
@@ -100,6 +113,15 @@ final class Dependencies {
         initializer: resolveGraphInitializer(config, graph),
       ),
       profiles: ProfileRepository(graph: graph),
+      scratch: scratch,
+      identityCipher: identityCipher,
+      backupImport: BackupImportRepository(
+        graph: graph,
+        eraser: DeviceEraser(graph: graph),
+        cipher: identityCipher,
+        scratch: scratch,
+      ),
+      backupSource: const FilePickerFileSourcePort(),
       collections: collections,
       collectionHeaders: CollectionHeadersMirror(collections),
       images: AttachmentImageCache(attachmentReadRepository: attachmentReads),
@@ -147,6 +169,18 @@ final class Dependencies {
 
   /// This device's identity and nickname.
   final ProfileRepository profiles;
+
+  /// The temp dirs exports and restores stage files in.
+  final ScratchSpace scratch;
+
+  /// Seals the keypair in a backup and opens it again (§5).
+  final IdentityKeyCipher identityCipher;
+
+  /// Reads a picked backup and restores it.
+  final BackupImportRepository backupImport;
+
+  /// The platform file picker, for backups.
+  final FileSourcePort backupSource;
 
   /// Every collection's header (title, description, cover) and its writes.
   final CollectionsRepository collections;

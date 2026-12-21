@@ -195,15 +195,17 @@ New UI code follows the architecture the rules block imports
 (`CODE-PRINCIPLES.md`, `ARCH-VIEW-CONTROLLER.md` + its Flutter binding).
 
 **Reference feature: none yet.** The existing features predate the
-architecture: `onboard`, `timeline`, `collection`, `connections` and
+architecture: `timeline`, `collection`, `connections` and
 `card_edit` use an FCIS contract (`package:fcis_core`,
 described in `docs/architecture/*.md`), and the rest use an earlier lightweight
 controller + `ChangeNotifier` pattern. Neither is a model for new code. The
 git-task track `vc-arch` (meta `61e7c0`) migrates them feature by feature. No
 feature is named the reference yet, not even a migrated one, until the code
 is up to the principles. `profile` moved first (`lib/features/profile/`:
-flat files, `models/`, a concrete `ProfileRepository` over the `AppGraph`,
+flat files, a concrete `ProfileRepository` over the `AppGraph`,
 controller tests over `SyncStore.inMemory()`); later migrations build on it.
+`onboard` then moved `Profile`, `Nickname` and `ProfileRepository` (with its
+`create`) to `lib/shared/identity/`, which both use.
 `collection_edit` followed, with the first shared module, `lib/shared/collections/`
 (`CollectionsRepository`, below). `share_capture` and `collection_widget`
 moved their processes to `lib/shared/incoming_share/` and
@@ -217,7 +219,7 @@ sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
 `lib/app/dependencies.dart` (`Dependencies`, built once in `main.dart`),
 `lib/app/router.dart` (go_router, behind `MaterialApp.router`) and
 `test/fakes/`. go_router is adopted gradually: the router maps `/` to the
-launch page, `/onboard` and `/timeline` (the roots, not migrated) and each migrated
+launch page, `/onboard`, `/timeline` (a root, not migrated) and each migrated
 page; unmigrated pages keep `Navigator.push` on top until their turn. Until
 `AppStartup` is ready the router redirects every path to `/`, then `/` to the
 first page; nothing goes back to `/` after launch. Every other
@@ -368,7 +370,7 @@ a migrated one opens gets a route too (the Media overview,
   `<feature>_controller.dart` · `<feature>_state.dart` (ChangeNotifier) ·
   `<feature>_page.dart`. In FCIS features (fcis.md §4–6.8), it holds state · action · effect ·
   ui_effect · updater · shell · loop · controller · module · scope · page.
-  FCIS-built: `onboard`, `timeline`, `collection`, `connections`, `card_edit`.
+  FCIS-built: `timeline`, `collection`, `connections`, `card_edit`.
   Per-feature **narrow** ports return
   `Result` (result.md §9). `collection` adds a `*_route_args.dart` carrier
   (cross_feature §2) the Timeline writes and the Collection page reads;
@@ -734,7 +736,16 @@ a migrated one opens gets a route too (the Media overview,
   Settings "Reset identity" (the user types their nickname to confirm) and
   replace both go through `DeviceEraser` (`lib/app/`, injected), which runs
   `SyncStore.resetDevice` and deletes the blobs.
-  Onboarding offers "Restore from backup" on its welcome step.
+  Onboarding offers "Restore from backup" on its welcome step
+  (`Dependencies.backupImport` / `backupSource`, the one import repository
+  Settings uses too).
+- `lib/shared/identity/` is this device's identity: `Profile` (nickname, public
+  key, fingerprint, `handle`), the `Nickname` value type (trimmed, not blank,
+  at most `Nickname.maxLength` = 40 characters as graphemes) and the concrete
+  `ProfileRepository` (`load` / `create` = provision the keypair + sign the
+  `profile` record / `rename`). `onboard` (flat: `OnboardController` over a
+  sealed per-step `OnboardState`, errors as `OnboardMessage` in the step's
+  state) creates it or restores it from a backup; `profile` renames it.
 - Archived collections (§3.4): a nullable, synced `collection.archived_at` (v6
   migration), written by `SyncStore.setCollectionArchived` on the content
   clock. `homeTimeline()` keeps archived collections, flagged by

@@ -1,69 +1,75 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:knit/l10n/app_localizations.dart';
-import 'package:knit/features/onboard/domain/identity_card.dart';
-import 'package:knit/features/onboard/presentation/onboard_action.dart';
-import 'package:knit/features/onboard/presentation/onboard_controller.dart';
-import 'package:knit/features/onboard/presentation/onboard_scope.dart';
-import 'package:knit/features/onboard/presentation/onboard_state.dart';
-import 'package:knit/features/onboard/presentation/onboard_ui_effect.dart';
+import 'package:knit/core/files/domain/file_ports.dart';
+import 'package:knit/features/onboard/onboard_controller.dart';
+import 'package:knit/features/onboard/onboard_message_text.dart';
+import 'package:knit/features/onboard/onboard_state.dart';
 import 'package:knit/features/timeline/presentation/timeline_route.dart';
+import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/backup/backup_import_repository.dart';
+import 'package:knit/shared/identity/models/nickname.dart';
+import 'package:knit/shared/identity/models/profile.dart';
+import 'package:knit/shared/identity/profile_repository.dart';
 
 /// The first-run identity ceremony (spec §5): welcome → nickname → explain →
 /// generate (with a visible "minting" moment) → reveal → into the timeline.
 /// The welcome also restores a backup: pick it → passphrase → restoring →
 /// the same reveal, as a "welcome back".
-class OnboardPage extends StatefulWidget {
-  const OnboardPage({super.key});
+final class OnboardPage extends StatefulWidget {
+  const OnboardPage({
+    super.key,
+    required this.profiles,
+    required this.backupSource,
+    required this.backups,
+  });
+
+  final ProfileRepository profiles;
+  final FileSourcePort backupSource;
+  final BackupImportRepository backups;
 
   @override
   State<OnboardPage> createState() => _OnboardPageState();
 }
 
-class _OnboardPageState extends State<OnboardPage> {
-  OnboardController get _controller => OnboardScope.controller;
+final class _OnboardPageState extends State<OnboardPage> {
+  late final OnboardController _onboard;
   final TextEditingController _nicknameField = TextEditingController();
   final TextEditingController _passphraseField = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _controller
-      ..onAttach(_onUiEffect)
-      ..dispatch(const ViewAttached());
+    _onboard = OnboardController(
+      profiles: widget.profiles,
+      backupSource: widget.backupSource,
+      backups: widget.backups,
+    );
   }
 
   @override
   void dispose() {
-    _controller
-      ..dispatch(const DeactivateFeature())
-      ..onDetach();
+    _onboard.dispose();
     _nicknameField.dispose();
     _passphraseField.dispose();
     super.dispose();
-  }
-
-  void _onUiEffect(OnboardUiEffect effect) {
-    if (!mounted) return;
-    switch (effect) {
-      case OnboardEnterAppUiEffect():
-        context.go(TimelineRoute.path);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: ValueListenableBuilder<OnboardState>(
-          valueListenable: _controller.stateHolder,
-          builder: (context, state, _) {
+        child: ListenableBuilder(
+          listenable: _onboard,
+          builder: (context, _) {
+            final state = _onboard.state;
             return AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               child: KeyedSubtree(
-                key: ValueKey(state.step),
+                key: ValueKey(state.runtimeType),
                 child: _stepView(state),
               ),
             );
@@ -74,74 +80,69 @@ class _OnboardPageState extends State<OnboardPage> {
   }
 
   Widget _stepView(OnboardState state) {
-    switch (state.step) {
-      case OnboardStep.welcome:
-        return _WelcomeView(
-          restoreError: state.restoreError,
-          onGetStarted: () => _controller.dispatch(const GetStartedTapped()),
-          onRestore: () => _controller.dispatch(const RestoreTapped()),
-        );
-      case OnboardStep.nickname:
-        return _NicknameView(
-          field: _nicknameField,
-          canContinue: state.canContinueFromNickname,
-          onChanged: (v) => _controller.dispatch(NicknameChanged(v)),
-          onContinue: () => _controller.dispatch(const NicknameSubmitted()),
-          onBack: () => _controller.dispatch(const BackTapped()),
-        );
-      case OnboardStep.explainIdentity:
-        return _ExplainView(
-          nickname: state.nickname.trim(),
-          hasError: state.hasError,
-          onGenerate: () =>
-              _controller.dispatch(const GenerateIdentityTapped()),
-          onBack: () => _controller.dispatch(const BackTapped()),
-        );
-      case OnboardStep.generating:
-        final l10n = AppLocalizations.of(context);
-        return _GeneratingView(
-          title: l10n.onboardGeneratingTitle,
-          body: l10n.onboardGeneratingBody,
-        );
-      case OnboardStep.restorePassphrase:
-        return _RestorePassphraseView(
-          field: _passphraseField,
-          createdAtMs: state.restoreBackup?.createdAtMs ?? 0,
-          wrongPassphrase:
-              state.restoreError == OnboardRestoreError.wrongPassphrase,
-          onRestore: () => _controller.dispatch(
-            RestorePassphraseSubmitted(_passphraseField.text),
-          ),
-          onBack: () {
-            _passphraseField.clear();
-            _controller.dispatch(const BackTapped());
-          },
-        );
-      case OnboardStep.restoring:
-        final l10n = AppLocalizations.of(context);
-        return _GeneratingView(
-          title: l10n.onboardRestoringTitle,
-          body: l10n.onboardRestoringBody,
-        );
-      case OnboardStep.reveal:
-        return _RevealView(
-          identity: state.identity!,
-          restored: state.restored,
-          onEnter: () => _controller.dispatch(const EnterAppTapped()),
-        );
-    }
+    final l10n = AppLocalizations.of(context);
+    return switch (state) {
+      OnboardWelcome(:final picking, :final error) => _WelcomeView(
+        error: error?.text(context),
+        picking: picking,
+        onGetStarted: _onboard.getStarted,
+        onRestore: () => unawaited(_onboard.pickBackup()),
+      ),
+      OnboardNaming(:final canContinue) => _NicknameView(
+        field: _nicknameField,
+        canContinue: canContinue,
+        onChanged: _onboard.typeNickname,
+        onContinue: _onboard.submitNickname,
+        onBack: () => unawaited(_onboard.back()),
+      ),
+      OnboardExplaining(:final nickname, :final error) => _ExplainView(
+        nickname: nickname.value,
+        error: error?.text(context),
+        onGenerate: () => unawaited(_onboard.generate()),
+        onBack: () => unawaited(_onboard.back()),
+      ),
+      OnboardGenerating() => _GeneratingView(
+        title: l10n.onboardGeneratingTitle,
+        body: l10n.onboardGeneratingBody,
+      ),
+      OnboardPassphrase(:final backup, :final error) => _RestorePassphraseView(
+        field: _passphraseField,
+        createdAtMs: backup.createdAtMs,
+        error: error?.text(context),
+        onRestore: () => unawaited(_onboard.restore(_passphraseField.text)),
+        onBack: () {
+          _passphraseField.clear();
+          unawaited(_onboard.back());
+        },
+      ),
+      OnboardRestoring() => _GeneratingView(
+        title: l10n.onboardRestoringTitle,
+        body: l10n.onboardRestoringBody,
+      ),
+      OnboardRevealed(:final profile, :final restored) => _RevealView(
+        profile: profile,
+        restored: restored,
+        onEnter: () => context.go(TimelineRoute.path),
+      ),
+    };
   }
 }
 
 // --- Steps -----------------------------------------------------------------
 
-class _WelcomeView extends StatelessWidget {
+final class _WelcomeView extends StatelessWidget {
   const _WelcomeView({
-    required this.restoreError,
+    required this.error,
+    required this.picking,
     required this.onGetStarted,
     required this.onRestore,
   });
-  final OnboardRestoreError? restoreError;
+
+  /// Why the last restore didn't go through.
+  final String? error;
+
+  /// While the backup picker is open: both actions wait for it.
+  final bool picking;
   final VoidCallback onGetStarted;
   final VoidCallback onRestore;
 
@@ -170,7 +171,7 @@ class _WelcomeView extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         const Spacer(),
-        if (_errorText(l10n) case final error?) ...[
+        if (error case final error?) ...[
           Text(
             error,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -181,36 +182,32 @@ class _WelcomeView extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         FilledButton(
-          onPressed: onGetStarted,
+          onPressed: picking ? null : onGetStarted,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: Text(l10n.onboardGetStarted),
         ),
         const SizedBox(height: 8),
-        TextButton(onPressed: onRestore, child: Text(l10n.onboardRestore)),
+        TextButton(
+          onPressed: picking ? null : onRestore,
+          child: Text(l10n.onboardRestore),
+        ),
       ],
     );
   }
-
-  String? _errorText(AppLocalizations l10n) => switch (restoreError) {
-    OnboardRestoreError.unreadable => l10n.onboardRestoreUnreadable,
-    OnboardRestoreError.noIdentity => l10n.onboardRestoreNoIdentity,
-    OnboardRestoreError.failed => l10n.onboardRestoreFailed,
-    OnboardRestoreError.wrongPassphrase || null => null,
-  };
 }
 
-class _RestorePassphraseView extends StatelessWidget {
+final class _RestorePassphraseView extends StatelessWidget {
   const _RestorePassphraseView({
     required this.field,
     required this.createdAtMs,
-    required this.wrongPassphrase,
+    required this.error,
     required this.onRestore,
     required this.onBack,
   });
 
   final TextEditingController field;
   final int createdAtMs;
-  final bool wrongPassphrase;
+  final String? error;
   final VoidCallback onRestore;
   final VoidCallback onBack;
 
@@ -252,9 +249,7 @@ class _RestorePassphraseView extends StatelessWidget {
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             labelText: l10n.settingsPassphraseLabel,
-            errorText: wrongPassphrase
-                ? l10n.onboardRestoreWrongPassphrase
-                : null,
+            errorText: error,
             border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => onRestore(),
@@ -270,7 +265,7 @@ class _RestorePassphraseView extends StatelessWidget {
   }
 }
 
-class _NicknameView extends StatelessWidget {
+final class _NicknameView extends StatelessWidget {
   const _NicknameView({
     required this.field,
     required this.canContinue,
@@ -311,7 +306,7 @@ class _NicknameView extends StatelessWidget {
           controller: field,
           autofocus: true,
           textInputAction: TextInputAction.done,
-          maxLength: 40,
+          maxLength: Nickname.maxLength,
           decoration: InputDecoration(
             labelText: l10n.onboardNicknameLabel,
             hintText: l10n.onboardNicknameHint,
@@ -333,16 +328,16 @@ class _NicknameView extends StatelessWidget {
   }
 }
 
-class _ExplainView extends StatelessWidget {
+final class _ExplainView extends StatelessWidget {
   const _ExplainView({
     required this.nickname,
-    required this.hasError,
+    required this.error,
     required this.onGenerate,
     required this.onBack,
   });
 
   final String nickname;
-  final bool hasError;
+  final String? error;
   final VoidCallback onGenerate;
   final VoidCallback onBack;
 
@@ -374,9 +369,9 @@ class _ExplainView extends StatelessWidget {
           Icons.badge_outlined,
           l10n.onboardExplainNickname(nickname),
         ),
-        if (hasError) ...[
+        if (error case final error?) ...[
           const SizedBox(height: 16),
-          _ErrorBanner(message: l10n.onboardIdentityError),
+          _ErrorBanner(message: error),
         ],
         const Spacer(),
         FilledButton.icon(
@@ -402,7 +397,7 @@ class _ExplainView extends StatelessWidget {
   );
 }
 
-class _GeneratingView extends StatefulWidget {
+final class _GeneratingView extends StatefulWidget {
   const _GeneratingView({required this.title, required this.body});
   final String title;
   final String body;
@@ -411,7 +406,7 @@ class _GeneratingView extends StatefulWidget {
   State<_GeneratingView> createState() => _GeneratingViewState();
 }
 
-class _GeneratingViewState extends State<_GeneratingView>
+final class _GeneratingViewState extends State<_GeneratingView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(
     vsync: this,
@@ -479,13 +474,13 @@ class _GeneratingViewState extends State<_GeneratingView>
   }
 }
 
-class _RevealView extends StatelessWidget {
+final class _RevealView extends StatelessWidget {
   const _RevealView({
-    required this.identity,
+    required this.profile,
     required this.restored,
     required this.onEnter,
   });
-  final IdentityCard identity;
+  final Profile profile;
   final bool restored;
   final VoidCallback onEnter;
 
@@ -493,7 +488,7 @@ class _RevealView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final avatarColor = _avatarColor(identity.fingerprint);
+    final avatarColor = _avatarColor(profile.fingerprint);
     return _Frame(
       children: [
         const SizedBox(height: 16),
@@ -508,9 +503,9 @@ class _RevealView extends StatelessWidget {
           radius: 44,
           backgroundColor: avatarColor,
           child: Text(
-            identity.nickname.isEmpty
+            profile.nickname.isEmpty
                 ? '?'
-                : identity.nickname.substring(0, 1).toUpperCase(),
+                : profile.nickname.characters.first.toUpperCase(),
             style: theme.textTheme.headlineMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w700,
@@ -519,7 +514,7 @@ class _RevealView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          identity.handle,
+          profile.handle,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -532,7 +527,7 @@ class _RevealView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        _PubkeyBox(publicKeyHex: identity.publicKeyHex),
+        _PubkeyBox(publicKeyHex: profile.publicKeyHex),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -570,7 +565,7 @@ class _RevealView extends StatelessWidget {
 // --- Shared bits -----------------------------------------------------------
 
 /// A consistent padded column frame with an optional back button.
-class _Frame extends StatelessWidget {
+final class _Frame extends StatelessWidget {
   const _Frame({required this.children, this.onBack});
   final List<Widget> children;
   final VoidCallback? onBack;
@@ -606,7 +601,7 @@ class _Frame extends StatelessWidget {
   }
 }
 
-class _PubkeyBox extends StatelessWidget {
+final class _PubkeyBox extends StatelessWidget {
   const _PubkeyBox({required this.publicKeyHex});
   final String publicKeyHex;
 
@@ -652,7 +647,7 @@ class _PubkeyBox extends StatelessWidget {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
+final class _ErrorBanner extends StatelessWidget {
   const _ErrorBanner({required this.message});
   final String message;
 

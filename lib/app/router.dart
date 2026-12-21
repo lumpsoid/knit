@@ -11,8 +11,8 @@ import 'package:knit/features/collection_edit/collection_edit_page.dart';
 import 'package:knit/features/collection_edit/collection_edit_route.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_page.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_route.dart';
-import 'package:knit/features/onboard/presentation/onboard_page.dart';
-import 'package:knit/features/onboard/presentation/onboard_route.dart';
+import 'package:knit/features/onboard/onboard_page.dart';
+import 'package:knit/features/onboard/onboard_route.dart';
 import 'package:knit/features/profile/profile_page.dart';
 import 'package:knit/features/profile/profile_route.dart';
 import 'package:knit/features/timeline/presentation/timeline_page.dart';
@@ -53,7 +53,11 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
       builder: (context, state) => OnboardRequestsGate(
         shares: dependencies.incomingShares,
         widgets: dependencies.collectionWidgets,
-        child: const OnboardPage(),
+        child: OnboardPage(
+          profiles: dependencies.profiles,
+          backupSource: dependencies.backupSource,
+          backups: dependencies.backupImport,
+        ),
       ),
     ),
     GoRoute(
