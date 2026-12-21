@@ -231,7 +231,10 @@ migrated page through its `<Feature>Route.path` file only. An unmigrated page
 a migrated one opens gets a route too, taking its id from the path: Card
 Edit's `/cards/:id/edit` (`CardEditRoute`, which the Media overview opens) reads
 the card through `CardEditTargetRepository` into the same input the Collection
-page still writes to its carrier, until Card Edit reads its own (vc-arch 17).
+page still writes to its carrier, until Card Edit reads its own (vc-arch 17);
+the Collection's `/collections/:id?card=` (`CollectionRoute`, which Search
+opens) is `CollectionByIdPage`, which writes the carrier, then shows the page
+(vc-arch 18).
 
 ## Conventions
 
@@ -579,29 +582,28 @@ page still writes to its carrier, until Card Edit reads its own (vc-arch 17).
   points as settle; the bubble gets a warm-amber frame and a blur-free halo from
   `EmphasizedPalette` (`lib/core/emphasized/`). Feed only: home and search
   ignore it.
-- `search` (§3.2/§4.1) is the first **lightweight** feature (controller +
-  `SearchState` ChangeNotifier + page). The Timeline app bar opens it; it
-  runs on submit. `SearchReadRepository` flattens live collections and cards into
-  `SearchDocument`s, and the pure `SearchRanker` ranks them: phrase > all words >
-  some words, then title > card text > description/label/file name, then
-  word-start, then recency. A tapped hit writes `CollectionRouteArgs` with an
-  optional `focusCardId`, which the Collection page scrolls to and highlights.
-  Filter chips (type, kind, settled, archived, linked to) are a pure
-  `SearchFilter` (`domain/search_filter.dart`) that narrows the documents
-  before ranking; a
-  chip change re-ranks the documents the controller holds, no reload. The
-  Collection ⋮ sheet's "Search in collection" builds the controller with a
-  `SearchScope` (`CollectionScope.createSearch`): "In: <title>" chip, only
-  that collection's cards, ✕ widens. `SearchDestination` decides a tap: a hit
-  in the origin collection pops back with the card id and the page dispatches
-  `CardRevealRequested` (the Outline's reveal); any other opens its collection.
+- `search` (§3.2/§4.1, migrated, flat; `/search`, `SearchRoute`) runs on submit.
+  `SearchController` (sealed `SearchState`: `SearchIdle | SearchLoading | SearchFailed |
+  SearchReady(documents, hits)`, each carrying the session's filter and scope) over the
+  concrete `SearchRepository`, which flattens live collections and cards into
+  `SearchDocument`s afresh on every submit (no cache: nothing tells it about writes), and
+  the pure `SearchRanker` ranks them: phrase > all words > some words, then title > card
+  text > description/label/file name, then word-start, then recency. Filter chips (type,
+  kind, settled, archived, linked to) are the pure `SearchFilter` (`models/`), which
+  narrows the documents before ranking; a chip change re-ranks the `SearchReady.documents`
+  already read. The route carries ids only: `in=<collection>` (the Collection ⋮ sheet's
+  "Search in collection": "In: <title>" chip, only that collection's cards, ✕ widens) and
+  `linked=<collection>` ("Find linked cards": lists what links to it at once); the
+  controller labels both from `CollectionsRepository.watchAll`. `SearchDestination`
+  decides a tap: a hit in the origin collection pops back with the card id (the Collection
+  page, which pushed `context.push<String>`, dispatches `CardRevealRequested`); any other
+  pushes `CollectionRoute.path(id, focusCardId:)`.
   "Linked to…" (tags via links, §4.1): `SearchFilter.linkedTo` holds
   `SearchLinkTarget`s a document must link out to, all of them (AND), over
   `SearchDocument.linksOut` (one batched `SyncStore.linksOutOf` read). With a
   target and no query, `SearchRanker.browse` lists the matches newest first.
-  The chip opens the `LinkPickerSheet` with a `LinkFilterPick`
-  (chosen targets ✓, a tap toggles). The Collection ⋮ sheet's "Find linked
-  cards" opens search pre-filtered to that collection (`createSearch(filter:)`).
+  The chip opens the `LinkPickerSheet` with `SearchFilter.linkPick` (chosen
+  targets ✓), and `SearchController.toggleLinkedTo(choice)` applies what it pops.
 - The new-collection line (§4.1) is a shared view piece, `lib/ui/new_collection_bar.dart`:
   `showNewCollectionBar` grows the tapped button (the Timeline FAB, or share
   capture's "New collection" row) into a composer-style title line docked

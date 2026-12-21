@@ -24,6 +24,7 @@ import 'package:knit/features/collection_present/present_progress_store.dart';
 import 'package:knit/features/collection_present/present_repository.dart';
 import 'package:knit/features/collection_present/present_screen_hold.dart';
 import 'package:knit/features/collection_present/shared_preferences_present_progress_store.dart';
+import 'package:knit/features/search/search_repository.dart';
 import 'package:knit/features/collection_widget/collection_widget_targets_repository.dart';
 import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/share_capture/share_capture_repository.dart';
@@ -83,6 +84,7 @@ final class Dependencies {
     required this.playbackState,
     required this.urls,
     required this.cardReader,
+    required this.search,
     required this.syncStatus,
     required this.syncStatusState,
     required this.links,
@@ -152,6 +154,7 @@ final class Dependencies {
       playbackState: AudioPlaybackMirror(playback),
       urls: UrlLauncherUrlOpener(),
       cardReader: CardReaderRepository(graph: graph),
+      search: SearchRepository(graph: graph),
       syncStatus: syncStatus,
       syncStatusState: SyncStatusMirror(syncStatus),
       links: LinksRepository(
@@ -250,6 +253,9 @@ final class Dependencies {
 
   /// One card for the full-screen reader.
   final CardReaderRepository cardReader;
+
+  /// Every live collection and card as searchable documents (§3.2).
+  final SearchRepository search;
 
   /// Whether this device's changes are shared (§6.6).
   final SyncStatusRepository syncStatus;

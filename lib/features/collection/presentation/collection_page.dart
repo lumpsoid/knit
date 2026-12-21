@@ -55,9 +55,7 @@ import 'package:knit/features/collection/presentation/widgets/card_link_tile_vie
 import 'package:knit/features/collection/presentation/widgets/collection_link_tile_view.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_menu_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_outline_sheet.dart';
-import 'package:knit/features/search/domain/search_filter.dart';
-import 'package:knit/features/search/domain/search_models.dart';
-import 'package:knit/features/search/presentation/search_page.dart';
+import 'package:knit/features/search/search_route.dart';
 import 'package:knit/features/collection/presentation/widgets/read_only_footer.dart';
 import 'package:knit/features/collection/presentation/widgets/collection_title_card.dart';
 import 'package:knit/features/collection/presentation/widgets/move_target_sheet.dart';
@@ -697,36 +695,19 @@ class _CollectionPageState extends State<CollectionPage> {
   /// the card to reveal; a hit elsewhere (once the scope is widened) opens its
   /// own collection from the Search page.
   Future<void> _openSearch(String collectionId) async {
-    final scope = SearchScope(
-      collectionId: collectionId,
-      title: CollectionScope.collectionDetails.of(collectionId)?.title ?? '',
+    final cardId = await context.push<String>(
+      SearchRoute.path(inCollection: collectionId),
     );
-    final cardId = await Navigator.of(
-      context,
-    ).push(SearchPage.route(CollectionScope.createSearch(scope: scope)));
     if (cardId == null || !mounted) return;
     _controller.dispatch(CardRevealRequested(cardId));
   }
 
-  /// "Find linked cards" (§4.1): everything that links to this collection —
-  /// the members of a collection used as a tag — listed at once, newest
+  /// "Find linked cards" (§4.1): everything that links to this collection
+  /// (the members of a collection used as a tag) listed at once, newest
   /// first, in a global search whose "Linked to…" filter names it. A query
   /// or more targets narrow it there; a hit opens its own collection.
-  Future<void> _openFindLinked(String collectionId) async {
-    final filter = SearchFilter(
-      linkedTo: {
-        SearchLinkTarget(
-          kind: SearchHitKind.collection,
-          id: collectionId,
-          label:
-              CollectionScope.collectionDetails.of(collectionId)?.title ?? '',
-        ),
-      },
-    );
-    await Navigator.of(
-      context,
-    ).push(SearchPage.route(CollectionScope.createSearch(filter: filter)));
-  }
+  Future<void> _openFindLinked(String collectionId) =>
+      context.push(SearchRoute.path(linkedTo: collectionId));
 
   /// "Save a copy" of an imported collection (§10.5 fork): the copy opens in
   /// place of this page; the imported one stays.

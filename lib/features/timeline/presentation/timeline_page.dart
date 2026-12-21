@@ -9,7 +9,7 @@ import 'package:knit/shared/collections/similar_collection_finder.dart';
 import 'package:knit/ui/new_collection_bar.dart';
 import 'package:knit/ui/new_collection_choice.dart';
 import 'package:knit/features/profile/profile_route.dart';
-import 'package:knit/features/search/presentation/search_page.dart';
+import 'package:knit/features/search/search_route.dart';
 import 'package:knit/features/settings/presentation/settings_page.dart';
 import 'package:knit/features/timeline/presentation/timeline_action.dart';
 import 'package:knit/features/timeline/presentation/timeline_archive_page.dart';
@@ -175,9 +175,7 @@ class _TimelinePageState extends State<TimelinePage> {
                       IconButton(
                         tooltip: l10n.searchOpen,
                         icon: const Icon(Icons.search),
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).push(SearchPage.route(TimelineScope.createSearch())),
+                        onPressed: () => context.push(SearchRoute.path()),
                       ),
                       IconButton(
                         tooltip: l10n.profileOpen,

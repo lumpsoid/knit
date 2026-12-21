@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/search/domain/search_models.dart';
-import 'package:knit/features/search/domain/search_ranker.dart';
+import 'package:knit/features/search/models/match_range.dart';
+import 'package:knit/features/search/models/search_document.dart';
+import 'package:knit/features/search/models/search_field.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/models/search_text.dart';
+import 'package:knit/features/search/search_ranker.dart';
 import 'package:knit/shared/text/text_folding.dart';
 
 SearchDocument card(

@@ -9,6 +9,8 @@ import 'package:knit/features/card_edit/presentation/card_edit_by_id_page.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_route.dart';
 import 'package:knit/features/card_reader/card_reader_page.dart';
 import 'package:knit/features/card_reader/card_reader_route.dart';
+import 'package:knit/features/collection/presentation/collection_by_id_page.dart';
+import 'package:knit/features/collection/presentation/collection_route.dart';
 import 'package:knit/features/collection_edit/collection_edit_page.dart';
 import 'package:knit/features/collection_edit/collection_edit_route.dart';
 import 'package:knit/features/collection_media/collection_media_page.dart';
@@ -19,6 +21,8 @@ import 'package:knit/features/onboard/onboard_page.dart';
 import 'package:knit/features/onboard/onboard_route.dart';
 import 'package:knit/features/profile/profile_page.dart';
 import 'package:knit/features/profile/profile_route.dart';
+import 'package:knit/features/search/search_page.dart';
+import 'package:knit/features/search/search_route.dart';
 import 'package:knit/features/timeline/presentation/timeline_page.dart';
 import 'package:knit/features/timeline/presentation/timeline_route.dart';
 
@@ -80,6 +84,24 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
     GoRoute(
       path: ProfileRoute.path,
       builder: (context, state) => ProfilePage(profiles: dependencies.profiles),
+    ),
+    GoRoute(
+      path: CollectionRoute.pattern,
+      builder: (context, state) => CollectionByIdPage(
+        collectionId: state.pathParameters['id'] ?? '',
+        focusCardId: CollectionRoute.focusCardOf(state.uri.queryParameters),
+        routeArgs: dependencies.collectionRouteArgs,
+      ),
+    ),
+    GoRoute(
+      path: SearchRoute.pattern,
+      builder: (context, state) => SearchPage(
+        scopeCollectionId: SearchRoute.scopeOf(state.uri.queryParameters),
+        linkedCollectionId: SearchRoute.linkedToOf(state.uri.queryParameters),
+        search: dependencies.search,
+        collections: dependencies.collections,
+        links: dependencies.links,
+      ),
     ),
     GoRoute(
       path: CollectionEditRoute.pattern,

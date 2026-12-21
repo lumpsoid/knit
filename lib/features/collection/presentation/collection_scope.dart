@@ -9,8 +9,6 @@ import 'package:knit/shared/collections/collection_headers_mirror.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
 import 'package:knit/features/collection_share/presentation/imported_collection_controller.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
-import 'package:knit/features/search/domain/search_filter.dart';
-import 'package:knit/features/search/presentation/search_controller.dart';
 
 /// Composition cell for the Collection screen (fcis.md §4). Provides a
 /// page-scoped [CollectionController] (built fresh per page via [create], owned
@@ -32,8 +30,6 @@ abstract final class CollectionScope {
   static CollectionHeadersMirror? _collectionDetails;
   static AttachmentImageCacheState? _images;
   static LinksRepository? _cardLinks;
-  static SearchController Function({SearchScope? scope, SearchFilter? filter})?
-  _searchFactory;
   static CollectionShareExportController Function(String collectionId)?
   _shareExportFactory;
   static ImportedCollectionController? _importedActions;
@@ -52,10 +48,6 @@ abstract final class CollectionScope {
       _collectionDetails = details;
   static void setImages(AttachmentImageCacheState images) => _images = images;
   static void setCardLinks(LinksRepository links) => _cardLinks = links;
-  static void setSearchFactory(
-    SearchController Function({SearchScope? scope, SearchFilter? filter})
-    factory,
-  ) => _searchFactory = factory;
   static void setImportedActions(ImportedCollectionController controller) =>
       _importedActions = controller;
   static void setShareExportFactory(
@@ -189,23 +181,6 @@ abstract final class CollectionScope {
       );
     }
     return writer;
-  }
-
-  /// A new Search controller — narrowed to [scope] (the ⋮ menu's search in
-  /// this collection, §4.2) or pre-filtered by [filter] (its "Find linked
-  /// cards": what links to it, §4.1); the Search page owns and disposes it.
-  static SearchController createSearch({
-    SearchScope? scope,
-    SearchFilter? filter,
-  }) {
-    final factory = _searchFactory;
-    if (factory == null) {
-      throw StateError(
-        'CollectionScope is not initialized.\n'
-        'Call CollectionScope.setSearchFactory() before createSearch().',
-      );
-    }
-    return factory(scope: scope, filter: filter);
   }
 
   /// Build the "Share as file" controller for [collectionId]; the sheet owns

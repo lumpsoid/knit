@@ -1,23 +1,34 @@
 import 'package:knit/app/app_graph.dart';
-import 'package:knit/features/search/domain/search_failure.dart';
-import 'package:knit/features/search/domain/search_models.dart';
-import 'package:knit/features/search/domain/search_read_repository.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/features/search/models/search_document.dart';
+import 'package:knit/features/search/models/search_field.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/models/search_text.dart';
+import 'package:knit/features/search/search_failure.dart';
 import 'package:knit/sync/sync.dart';
-import 'package:result_dart/result_dart.dart';
+import 'package:logging/logging.dart';
 
-/// [SearchReadRepository] over the graph's [SyncStore]: flattens every live
+/// Search's documents (§3.2/§4.1), read from the graph's [SyncStore]: flattens every live
 /// collection (title, description) and every live card of a live collection
 /// (text, attachment file name) into a [SearchDocument]. A live link's label is
 /// searchable on its *source* entity — the card or collection it was made from
 /// — and its target is among the source's [SearchDocument.linksOut]; all links
 /// come from one batched read. Tombstoned rows never surface; archived ones
 /// do, flagged (§3.4).
-class SyncStoreSearchReadRepository implements SearchReadRepository {
-  SyncStoreSearchReadRepository({required AppGraph graph}) : _graph = graph;
+///
+/// Every call reads the store afresh, so a search run after a write finds it.
+/// Matching and ranking happen in the pure `SearchRanker`, so a faster backing
+/// (an FTS index) can replace this read without touching the ranking rules.
+final class SearchRepository {
+  SearchRepository({required AppGraph graph, Logger? logger})
+    : _graph = graph,
+      _log = logger ?? Logger('knit.search');
 
   final AppGraph _graph;
+  final Logger _log;
 
-  @override
+  /// Every live collection and card of a live collection, as documents.
+  /// Never throws.
   Future<Result<List<SearchDocument>, SearchFailure>> loadDocuments() async {
     try {
       final store = _graph.store;
@@ -106,7 +117,8 @@ class SyncStoreSearchReadRepository implements SearchReadRepository {
       }
       return Ok(documents);
     } catch (e, st) {
-      return Failure(SearchLoadFailure(e, st));
+      _log.severe('Reading the search documents failed', e, st);
+      return const Err(SearchFailure.storage);
     }
   }
 

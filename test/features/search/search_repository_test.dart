@@ -1,24 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knit/features/search/models/search_document.dart';
+import 'package:knit/features/search/models/search_field.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/search_repository.dart';
+import '../../support/links.dart';
 import 'package:knit/app/app_graph.dart';
-import 'package:knit/features/search/domain/search_models.dart';
-import 'package:knit/features/search/infra/sync_store_search_read_repository.dart';
 import 'package:knit/sync/sync.dart';
 
-/// [SyncStoreSearchReadRepository] over a real in-memory [SyncStore]: which
+/// [SearchRepository] over a real in-memory [SyncStore]: which
 /// entities become documents, and which texts they are searchable by.
 void main() {
   late SyncStore store;
-  late SyncStoreSearchReadRepository repo;
+  late SearchRepository repo;
 
   setUp(() async {
     store = SyncStore.inMemory();
     await store.open();
     final graph = AppGraph()..bindStore(store);
-    repo = SyncStoreSearchReadRepository(graph: graph);
+    repo = SearchRepository(graph: graph);
   });
 
   Future<Map<String, SearchDocument>> load() async => {
-    for (final d in (await repo.loadDocuments()).getOrThrow()) d.id: d,
+    for (final d in valueOf(await repo.loadDocuments())) d.id: d,
   };
 
   Map<SearchField, List<String>> textsOf(SearchDocument d) {

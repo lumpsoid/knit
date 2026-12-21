@@ -1,6 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:knit/features/search/domain/search_models.dart';
+import 'package:knit/features/search/models/match_range.dart';
+import 'package:knit/features/search/models/search_document.dart';
+import 'package:knit/features/search/models/search_field.dart';
+import 'package:knit/features/search/models/search_hit.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/models/search_text.dart';
 import 'package:knit/shared/text/folded_phrase.dart';
 import 'package:knit/shared/text/text_folding.dart';
 
@@ -44,7 +49,7 @@ class _FieldMatch {
 /// query, keeps each document's best-matching text, and orders the documents:
 /// match quality → field tier → word-start → most recently updated. Documents
 /// that match nothing are dropped.
-class SearchRanker {
+final class SearchRanker {
   const SearchRanker();
 
   /// Characters of context kept before the first match in a snippet.

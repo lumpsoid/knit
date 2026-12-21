@@ -1,78 +1,11 @@
-import 'package:flutter/foundation.dart';
-import 'package:knit/features/search/domain/search_models.dart';
-
-/// A card kind the Kind chips filter on (§3.1). [tag] is the card's `kind`.
-enum SearchCardKind {
-  text('text'),
-  image('image'),
-  link('link'),
-  file('file'),
-  audio('audio');
-
-  const SearchCardKind(this.tag);
-
-  final String tag;
-
-  /// The kind a card's `kind` tag names; an unknown or missing tag reads as
-  /// text (the plain bubble the feed draws for it).
-  static SearchCardKind fromTag(String? tag) {
-    for (final kind in values) {
-      if (kind.tag == tag) return kind;
-    }
-    return text;
-  }
-}
-
-/// The Settled choice (§3.3): every card, only live ones, or only settled ones.
-enum SettledFilter {
-  any,
-  live,
-  settled;
-
-  /// The next choice the cycling chip moves to.
-  SettledFilter get next => values[(index + 1) % values.length];
-}
-
-/// The result-type chips: everything, only collections, or only cards.
-enum SearchResultType { all, collections, cards }
-
-/// The collection a search is narrowed to (§4.2: search opened from a
-/// collection's ⋮ menu): only its cards are searched, never collection hits.
-class SearchScope {
-  const SearchScope({required this.collectionId, required this.title});
-
-  final String collectionId;
-
-  /// Shown on the "In: <title>" chip.
-  final String title;
-
-  bool admits(SearchDocument doc) =>
-      doc.kind == SearchHitKind.card && doc.collectionId == collectionId;
-}
-
-/// A collection or a card the "Linked to…" filter asks for (§3.2/§4.1):
-/// documents that link out to it. Collections and cards used as tags or
-/// categories are such targets. Equal by [kind] and [id]; [label] is the
-/// chip's text.
-@immutable
-class SearchLinkTarget {
-  const SearchLinkTarget({
-    required this.kind,
-    required this.id,
-    required this.label,
-  });
-
-  final SearchHitKind kind;
-  final String id;
-  final String label;
-
-  @override
-  bool operator ==(Object other) =>
-      other is SearchLinkTarget && other.kind == kind && other.id == id;
-
-  @override
-  int get hashCode => Object.hash(kind, id);
-}
+import 'package:knit/features/search/models/search_card_kind.dart';
+import 'package:knit/features/search/models/search_document.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/models/search_link_target.dart';
+import 'package:knit/features/search/models/search_result_type.dart';
+import 'package:knit/features/search/models/search_scope.dart';
+import 'package:knit/features/search/models/settled_filter.dart';
+import 'package:knit/shared/links/models/link_pick.dart';
 
 /// One search session's filters (§3.2/§4.1), applied to the documents before
 /// they are ranked. Not persisted. The defaults admit everything: all result
@@ -82,7 +15,7 @@ class SearchLinkTarget {
 /// A collection document obeys only [type], [includeArchived] and
 /// [linkedTo], and is hidden while any kind chip is on (a collection has no
 /// card kind).
-class SearchFilter {
+final class SearchFilter {
   const SearchFilter({
     this.type = SearchResultType.all,
     this.kinds = const {},
@@ -136,6 +69,23 @@ class SearchFilter {
         : {...linkedTo, target},
   );
 
+  /// What the link picker opens with: the chosen targets checked, a tap
+  /// toggling one.
+  LinkFilterPick get linkPick =>
+      LinkFilterPick(chosen: {for (final t in linkedTo) (t.kind, t.id)});
+
+  /// This filter with each collection target labelled by its title in
+  /// [titles] (by collection id); a target not in it keeps its label.
+  SearchFilter withCollectionTitles(Map<String, String> titles) => copyWith(
+    linkedTo: {
+      for (final t in linkedTo)
+        switch (titles[t.id]) {
+          final title? when t.isCollection => t.withLabel(title),
+          _ => t,
+        },
+    },
+  );
+
   bool admits(SearchDocument doc) {
     if (!includeArchived && doc.archived) return false;
     if (!linkedTo.every((t) => doc.linksOut.contains(t.id))) return false;
@@ -165,30 +115,4 @@ class SearchFilter {
     for (final d in documents)
       if ((scope == null || scope.admits(d)) && admits(d)) d,
   ];
-}
-
-/// Where a tapped hit leads (§4.2). A search opened from a collection
-/// ([origin]) returns to that page for a hit inside it — revealing the card,
-/// if any — instead of stacking a second page of the same collection; every
-/// other hit opens its collection anew.
-sealed class SearchDestination {
-  const SearchDestination();
-
-  static SearchDestination of(SearchHit hit, {SearchScope? origin}) =>
-      origin != null && hit.collectionId == origin.collectionId
-      ? ReturnToOrigin(hit.focusCardId)
-      : const OpenCollection();
-}
-
-/// Pop back to the collection the search was opened from, revealing
-/// [focusCardId] (null for the collection's own hit: nothing to reveal).
-class ReturnToOrigin extends SearchDestination {
-  const ReturnToOrigin(this.focusCardId);
-
-  final String? focusCardId;
-}
-
-/// Push the hit's collection; the Collection carrier has been written.
-class OpenCollection extends SearchDestination {
-  const OpenCollection();
 }

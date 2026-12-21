@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 
-import 'package:flutter/material.dart' hide SearchController;
+import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
@@ -45,9 +45,6 @@ import 'package:knit/features/connections/infra/sync_store_mention_read_reposito
 import 'package:knit/features/connections/presentation/connections_controller.dart';
 import 'package:knit/features/connections/presentation/connections_route_args.dart';
 import 'package:knit/features/connections/presentation/connections_scope.dart';
-import 'package:knit/features/search/domain/search_filter.dart';
-import 'package:knit/features/search/infra/sync_store_search_read_repository.dart';
-import 'package:knit/features/search/presentation/search_controller.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
 import 'package:knit/features/settings/infra/shared_preferences_settings_repository.dart';
 import 'package:knit/features/settings/infra/sync_store_settings_identity_repository.dart';
@@ -234,21 +231,6 @@ void bootstrap(AppConfig config) {
   CollectionScope.setCardLinks(cardLinks);
   CardEditScope.setCardLinks(cardLinks);
   ConnectionsScope.setCardLinks(cardLinks);
-  // Search (§3.2/§4.1), opened from the Timeline app bar, or from a
-  // collection's ⋮ menu narrowed to it (§4.2) or pre-filtered to what links to
-  // it ("Find linked cards"): a fresh controller per page; a tapped hit writes
-  // the same carrier (with the card to reveal). Its "Linked to…" chip opens
-  // the shared link picker.
-  SearchController newSearch({SearchScope? scope, SearchFilter? filter}) =>
-      SearchController(
-        readRepository: SyncStoreSearchReadRepository(graph: graph),
-        collectionRouteArgs: routeArgs,
-        links: cardLinks,
-        scope: scope,
-        filter: filter ?? const SearchFilter(),
-      );
-  TimelineScope.setSearchFactory(newSearch);
-  CollectionScope.setSearchFactory(newSearch);
 
   // Pinned collections (§4.1): a device-local view preference, persisted in
   // shared_preferences like Settings — never synced or signed.

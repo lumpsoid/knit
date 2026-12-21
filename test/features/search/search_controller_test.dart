@@ -1,427 +1,374 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/features/search/domain/search_failure.dart';
-import 'package:knit/features/search/domain/search_filter.dart';
-import 'package:knit/features/search/domain/search_models.dart';
-import 'package:knit/features/search/domain/search_read_repository.dart';
-import 'package:knit/features/search/presentation/search_controller.dart';
-import 'package:knit/features/search/presentation/search_state.dart';
+import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/attachments/infra/in_memory_attachment_blob_store.dart';
+import 'package:knit/core/attachments/infra/sync_store_attachment_write_repository.dart';
+import 'package:knit/core/ids/uuid_id_generator.dart';
+import 'package:knit/features/search/models/search_card_kind.dart';
+import 'package:knit/features/search/models/search_field.dart';
+import 'package:knit/features/search/models/search_hit.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/models/search_link_target.dart';
+import 'package:knit/features/search/models/search_result_type.dart';
+import 'package:knit/features/search/models/settled_filter.dart';
+import 'package:knit/features/search/search_controller.dart';
+import 'package:knit/features/search/search_destination.dart';
+import 'package:knit/features/search/search_repository.dart';
+import 'package:knit/features/search/search_state.dart';
+import 'package:knit/shared/collections/collections_repository.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
+import 'package:knit/shared/links/models/link_picker_choice.dart';
+import 'package:knit/shared/links/models/link_target.dart';
+import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';
-import 'package:result_dart/result_dart.dart';
 
-/// A read port whose answers the test hands out one load at a time.
-class _FakeRead implements SearchReadRepository {
-  final List<Completer<Result<List<SearchDocument>, SearchFailure>>> pending =
-      [];
-
-  @override
-  Future<Result<List<SearchDocument>, SearchFailure>> loadDocuments() {
-    final c = Completer<Result<List<SearchDocument>, SearchFailure>>();
-    pending.add(c);
-    return c.future;
-  }
-}
-
-SearchDocument _doc(
-  String id,
-  SearchHitKind kind,
-  String text, {
-  String collection = 'col',
-  bool settled = false,
-  bool archived = false,
-  int updatedAtMs = 0,
-  Set<String> linksOut = const {},
-}) => SearchDocument(
-  kind: kind,
-  id: id,
-  collectionId: kind == SearchHitKind.card ? collection : id,
-  collectionTitle: 'Col',
-  texts: [
-    SearchText(
-      kind == SearchHitKind.card
-          ? SearchField.cardText
-          : SearchField.collectionTitle,
-      text,
-    ),
-  ],
-  updatedAtMs: updatedAtMs,
-  cardKind: kind == SearchHitKind.card ? 'text' : null,
-  settled: settled,
-  archived: archived,
-  linksOut: linksOut,
-);
-
-SearchHit _hit(String id, String collectionId) => SearchHit(
-  kind: SearchHitKind.card,
-  id: id,
-  collectionId: collectionId,
-  collectionTitle: 'Col',
-  field: SearchField.cardText,
-  snippet: 'tea',
-  ranges: const [],
-);
-
-final _docs = [
-  _doc('card-1', SearchHitKind.card, 'tea notes'),
-  _doc('col-1', SearchHitKind.collection, 'Tea'),
-  _doc('card-2', SearchHitKind.card, 'coffee'),
-];
-
+/// [SearchController] over the real [SearchRepository] and
+/// [CollectionsRepository] on an in-memory store. Each write gets the next
+/// wall-clock second, so "newest first" is fixed.
 void main() {
-  late _FakeRead read;
-  late InMemoryCollectionRouteArgsStore routeArgs;
-  late SearchController controller;
+  late SyncStore store;
+  late AppGraph graph;
+  late int clock;
+  final controllers = <SearchController>[];
 
-  setUp(() {
-    read = _FakeRead();
-    routeArgs = InMemoryCollectionRouteArgsStore();
-    controller = SearchController(
-      readRepository: read,
-      collectionRouteArgs: routeArgs,
-      logger: Logger('test.search'),
+  int tick() => clock += 1000;
+
+  Future<void> collection(String id, String title) => store.create(
+    EntityType.collection,
+    id,
+    {'title': title, 'cover_attachment_id': null},
+    physicalNowMs: tick(),
+  );
+
+  Future<void> card(String id, String collectionId, String text) =>
+      store.create(
+        EntityType.card,
+        id,
+        {'collection_id': collectionId, 'kind': 'text', 'text': text},
+        position: 'a0',
+        physicalNowMs: tick(),
+      );
+
+  Future<void> link(String id, String sourceId, String targetCollection) =>
+      store.create(EntityType.link, id, {
+        'source_type': 'card',
+        'source_id': sourceId,
+        'target_type': 'collection',
+        'target_id': targetCollection,
+        'label': null,
+      }, physicalNowMs: tick());
+
+  SearchController searching({String? scope, String? linked, AppGraph? over}) {
+    final g = over ?? graph;
+    final controller = SearchController(
+      search: SearchRepository(graph: g, logger: Logger('test')),
+      collections: CollectionsRepository(
+        graph: g,
+        attachments: SyncStoreAttachmentWriteRepository(
+          graph: g,
+          ids: const UuidIdGenerator(),
+        ),
+        logger: Logger('test'),
+      ),
+      scopeCollectionId: scope,
+      linkedCollectionId: linked,
     );
+    controllers.add(controller);
+    return controller;
+  }
+
+  List<String> hitIds(SearchController c) => switch (c.state) {
+    SearchReady(:final hits) => [for (final h in hits) h.id],
+    final other => fail('expected SearchReady, got $other'),
+  };
+
+  SearchHit hit(String id, String collectionId, {bool isCard = true}) =>
+      SearchHit(
+        kind: isCard ? SearchHitKind.card : SearchHitKind.collection,
+        id: id,
+        collectionId: collectionId,
+        collectionTitle: '',
+        field: SearchField.cardText,
+        snippet: '',
+        ranges: const [],
+      );
+
+  LinkTargetPicked pickCollection(String id) => LinkTargetPicked(
+    LinkTarget(kind: ConnectedEntityKind.collection, id: id, label: id),
+  );
+
+  setUp(() async {
+    clock = 1000000;
+    store = SyncStore.inMemory();
+    await store.open();
+    graph = AppGraph()
+      ..bindStore(store)
+      ..bindBlobStore(InMemoryAttachmentBlobStore());
+    await collection('col', 'Col');
+    await collection('tea-col', 'Tea');
+    await card('card-1', 'col', 'tea notes');
+    await card('card-2', 'col', 'coffee');
   });
 
-  tearDown(() => controller.dispose());
+  tearDown(() {
+    for (final c in controllers) {
+      c.dispose();
+    }
+    controllers.clear();
+  });
 
-  test('starts idle', () {
-    expect(controller.state.status, SearchStatus.idle);
-    expect(controller.state.hits, isEmpty);
+  test('starts idle; a blank query stays idle', () async {
+    final search = searching();
+    expect(search.state, isA<SearchIdle>());
+    await search.submit('  ');
+    expect(search.state, isA<SearchIdle>());
   });
 
   test('submit loads, then shows the ranked hits', () async {
-    final done = controller.submit('tea');
-    expect(controller.state.status, SearchStatus.loading);
-    expect(controller.state.query, 'tea');
-
-    read.pending.single.complete(Ok(_docs));
+    final search = searching();
+    final done = search.submit('tea');
+    expect(search.state, isA<SearchLoading>());
     await done;
-
-    expect(controller.state.status, SearchStatus.ready);
-    expect(controller.state.hits.map((h) => h.id), ['col-1', 'card-1']);
-  });
-
-  test('a blank query resets to idle without loading', () async {
-    await controller.submit('  ');
-    expect(controller.state.status, SearchStatus.idle);
-    expect(read.pending, isEmpty);
+    expect(hitIds(search), ['tea-col', 'card-1']);
   });
 
   test('a load failure shows the error; retry re-runs the query', () async {
-    final first = controller.submit('tea');
-    read.pending.single.complete(Failure(SearchLoadFailure('boom')));
-    await first;
-    expect(controller.state.status, SearchStatus.failed);
+    final unbound = AppGraph();
+    final search = searching(over: unbound);
+    await search.submit('tea');
+    expect(
+      search.state,
+      isA<SearchFailed>().having((s) => s.query, 'query', 'tea'),
+    );
 
-    final retry = controller.retry();
-    read.pending.last.complete(Ok(_docs));
-    await retry;
-    expect(controller.state.status, SearchStatus.ready);
-    expect(controller.state.hits, hasLength(2));
+    unbound
+      ..bindStore(store)
+      ..bindBlobStore(InMemoryAttachmentBlobStore());
+    await search.retry();
+    expect(hitIds(search), ['tea-col', 'card-1']);
   });
 
-  test('a slower, older search never overwrites a newer one', () async {
-    final older = controller.submit('coffee');
-    final newer = controller.submit('tea');
-    read.pending[1].complete(Ok(_docs));
-    await newer;
-    read.pending[0].complete(Ok(_docs));
-    await older;
-
-    expect(controller.state.query, 'tea');
-    expect(controller.state.hits.map((h) => h.id), ['col-1', 'card-1']);
+  test('the newest submit wins', () async {
+    final search = searching();
+    final older = search.submit('coffee');
+    final newer = search.submit('tea');
+    await Future.wait([older, newer]);
+    expect(
+      search.state,
+      isA<SearchReady>().having((s) => s.query, 'query', 'tea'),
+    );
+    expect(hitIds(search), ['tea-col', 'card-1']);
   });
 
-  test(
-    'a filter change re-ranks the held documents without a reload',
-    () async {
-      final done = controller.submit('tea');
-      read.pending.single.complete(Ok(_docs));
-      await done;
+  test('a filter change re-ranks the documents already read', () async {
+    final search = searching();
+    await search.submit('tea');
+    // Written after the read: a re-rank must not see it.
+    await card('card-late', 'col', 'tea later');
 
-      var notified = 0;
-      controller.state.addListener(() => notified++);
-      controller.setResultType(SearchResultType.cards);
-      expect(notified, greaterThan(0));
-      expect(controller.state.hits.map((h) => h.id), ['card-1']);
-
-      controller.setResultType(SearchResultType.collections);
-      expect(controller.state.hits.map((h) => h.id), ['col-1']);
-
-      controller.setResultType(SearchResultType.all);
-      controller.toggleKind(SearchCardKind.text);
-      // A kind chip hides collection hits.
-      expect(controller.state.hits.map((h) => h.id), ['card-1']);
-      controller.toggleKind(SearchCardKind.image);
-      controller.toggleKind(SearchCardKind.text);
-      expect(controller.state.hits, isEmpty);
-
-      expect(read.pending, hasLength(1));
-      expect(controller.state.query, 'tea');
-    },
-  );
+    await search.setResultType(SearchResultType.cards);
+    expect(hitIds(search), ['card-1']);
+    await search.setResultType(SearchResultType.collections);
+    expect(hitIds(search), ['tea-col']);
+    await search.setResultType(SearchResultType.all);
+    // A kind chip hides collection hits.
+    await search.toggleKind(SearchCardKind.text);
+    expect(hitIds(search), ['card-1']);
+    await search.toggleKind(SearchCardKind.image);
+    await search.toggleKind(SearchCardKind.text);
+    expect(hitIds(search), isEmpty);
+  });
 
   test('settled and archived filters narrow the hits', () async {
-    final done = controller.submit('tea');
-    read.pending.single.complete(
-      Ok([
-        _doc('card-live', SearchHitKind.card, 'tea live'),
-        _doc('card-settled', SearchHitKind.card, 'tea settled', settled: true),
-        _doc('card-old', SearchHitKind.card, 'tea old', archived: true),
-      ]),
-    );
-    await done;
-    expect(controller.state.hits, hasLength(3));
+    await collection('old', 'Old');
+    await card('card-old', 'old', 'tea old');
+    await store.setCollectionArchived('old', archived: true);
+    await store.setCardsSettled(['card-2'], settled: true);
+    await card('card-3', 'col', 'tea live');
+    await store.create(EntityType.card, 'card-settled', {
+      'collection_id': 'col',
+      'kind': 'text',
+      'text': 'tea settled',
+    }, position: 'a1');
+    await store.setCardsSettled(['card-settled'], settled: true);
+    final search = searching();
+    await search.submit('tea');
+    await search.setResultType(SearchResultType.cards);
 
-    controller.cycleSettled();
-    expect(controller.state.filter.settled, SettledFilter.live);
-    expect(
-      controller.state.hits.map((h) => h.id),
-      unorderedEquals(['card-live', 'card-old']),
-    );
-    controller.cycleSettled();
-    expect(controller.state.hits.map((h) => h.id), ['card-settled']);
-    controller.cycleSettled();
-    expect(controller.state.filter.settled, SettledFilter.any);
+    await search.cycleSettled();
+    expect(search.state.filter.settled, SettledFilter.live);
+    expect(hitIds(search), unorderedEquals(['card-1', 'card-3', 'card-old']));
+    await search.cycleSettled();
+    expect(hitIds(search), ['card-settled']);
+    await search.cycleSettled();
+    expect(search.state.filter.settled, SettledFilter.any);
 
-    controller.setIncludeArchived(false);
+    await search.setIncludeArchived(false);
     expect(
-      controller.state.hits.map((h) => h.id),
-      unorderedEquals(['card-live', 'card-settled']),
+      hitIds(search),
+      unorderedEquals(['card-1', 'card-3', 'card-settled']),
     );
   });
 
-  test('a filter change before any search runs nothing', () {
-    controller.toggleKind(SearchCardKind.link);
-    expect(read.pending, isEmpty);
-    expect(controller.state.status, SearchStatus.idle);
-    expect(controller.state.filter.kinds, {SearchCardKind.link});
+  test('a filter change before any search stays idle', () async {
+    final search = searching();
+    await search.toggleKind(SearchCardKind.link);
+    expect(search.state, isA<SearchIdle>());
+    expect(search.state.filter.kinds, {SearchCardKind.link});
   });
 
-  test('a filter change after a failure re-runs the query', () async {
-    final first = controller.submit('tea');
-    read.pending.single.complete(Failure(SearchLoadFailure('boom')));
-    await first;
+  test('a filter change after a failure runs the query again', () async {
+    final unbound = AppGraph();
+    final search = searching(over: unbound);
+    await search.submit('tea');
+    expect(search.state, isA<SearchFailed>());
 
-    controller.toggleKind(SearchCardKind.text);
-    expect(read.pending, hasLength(2));
-    expect(controller.state.status, SearchStatus.loading);
-    read.pending.last.complete(Ok(_docs));
-    await Future<void>.delayed(Duration.zero);
-    expect(controller.state.hits.map((h) => h.id), ['card-1']);
+    unbound
+      ..bindStore(store)
+      ..bindBlobStore(InMemoryAttachmentBlobStore());
+    await search.toggleKind(SearchCardKind.text);
+    expect(hitIds(search), ['card-1']);
   });
 
   group('scoped to a collection', () {
-    const scope = SearchScope(collectionId: 'col', title: 'Col');
-    final scopedDocs = [
-      ..._docs,
-      _doc('col', SearchHitKind.collection, 'tea col'),
-      _doc('card-other', SearchHitKind.card, 'tea elsewhere', collection: 'x'),
-    ];
-    late SearchController scoped;
-
-    setUp(() {
-      scoped = SearchController(
-        readRepository: read,
-        collectionRouteArgs: routeArgs,
-        scope: scope,
-        logger: Logger('test.search'),
-      );
+    setUp(() async {
+      await card('card-other', 'tea-col', 'tea elsewhere');
     });
 
-    tearDown(() => scoped.dispose());
-
-    Future<void> search(String query) async {
-      final done = scoped.submit(query);
-      read.pending.last.complete(Ok(scopedDocs));
-      await done;
-    }
-
-    test('ranks only its cards, with no collection hits', () async {
-      expect(scoped.state.scope, same(scope));
-      await search('tea');
-      expect(scoped.state.hits.map((h) => h.id), ['card-1']);
+    test('ranks only its cards; the chip shows its title', () async {
+      final search = searching(scope: 'col');
+      await search.start();
+      await search.submit('tea');
+      await pumpEventQueue();
+      expect(hitIds(search), ['card-1']);
+      expect(search.state.scope?.title, 'Col');
+      expect(search.state.offersCollectionFilters, isFalse);
     });
 
-    test('clearing the scope widens to everything without a reload', () async {
-      await search('tea');
-      scoped.clearScope();
-      expect(scoped.state.scope, isNull);
+    test('clearing the scope widens to the documents already read', () async {
+      final search = searching(scope: 'col');
+      await search.submit('tea');
+      await search.clearScope();
+      expect(search.state.scope, isNull);
+      expect(search.state.offersCollectionFilters, isTrue);
       expect(
-        scoped.state.hits.map((h) => h.id),
-        containsAll(['col-1', 'col', 'card-1', 'card-other']),
+        hitIds(search),
+        unorderedEquals(['tea-col', 'card-1', 'card-other']),
       );
-      expect(read.pending, hasLength(1));
     });
 
     test('a hit in the origin returns to it, revealing the card', () {
-      final destination = scoped.open(_hit('card-1', 'col'));
-      expect(destination, isA<ReturnToOrigin>());
-      expect((destination as ReturnToOrigin).focusCardId, 'card-1');
-      expect(routeArgs.collectionId, isEmpty);
+      final search = searching(scope: 'col');
+      expect(
+        search.open(hit('card-1', 'col')),
+        isA<ReturnToOrigin>().having((d) => d.focusCardId, 'card', 'card-1'),
+      );
     });
 
     test('after widening, a hit elsewhere opens its collection', () async {
-      await search('tea');
-      scoped.clearScope();
-      expect(scoped.open(_hit('card-other', 'x')), isA<OpenCollection>());
-      expect(routeArgs.collectionId, 'x');
-      expect(routeArgs.focusCardId, 'card-other');
-
+      final search = searching(scope: 'col');
+      await search.clearScope();
+      expect(
+        search.open(hit('card-other', 'tea-col')),
+        isA<OpenCollection>()
+            .having((d) => d.collectionId, 'collection', 'tea-col')
+            .having((d) => d.focusCardId, 'card', 'card-other'),
+      );
       // The origin stays the origin once widened.
-      expect(scoped.open(_hit('card-1', 'col')), isA<ReturnToOrigin>());
+      expect(search.open(hit('card-1', 'col')), isA<ReturnToOrigin>());
     });
   });
 
-  test('opening a card hit targets its collection and focuses the card', () {
-    expect(controller.open(_hit('card-1', 'col')), isA<OpenCollection>());
-    expect(routeArgs.collectionId, 'col');
-    expect(routeArgs.focusCardId, 'card-1');
-  });
-
-  test('opening a collection hit clears any previous focus', () {
-    routeArgs.open('other', focusCardId: 'stale');
-    controller.open(
-      const SearchHit(
-        kind: SearchHitKind.collection,
-        id: 'col-1',
-        collectionId: 'col-1',
-        collectionTitle: 'Tea',
-        field: SearchField.collectionTitle,
-        snippet: 'Tea',
-        ranges: [],
-      ),
+  test('a collection hit opens its collection with no card', () {
+    expect(
+      searching().open(hit('tea-col', 'tea-col', isCard: false)),
+      isA<OpenCollection>()
+          .having((d) => d.collectionId, 'collection', 'tea-col')
+          .having((d) => d.focusCardId, 'card', isNull),
     );
-    expect(routeArgs.collectionId, 'col-1');
-    expect(routeArgs.focusCardId, isNull);
   });
 
   group('linked to (§4.1)', () {
-    const veg = SearchLinkTarget(
-      kind: SearchHitKind.collection,
-      id: 'veg',
-      label: 'Vegetarian',
-    );
-    const quick = SearchLinkTarget(
-      kind: SearchHitKind.collection,
-      id: 'quick',
-      label: 'Quick',
-    );
-    final tagged = [
-      _doc(
-        'soup',
-        SearchHitKind.card,
-        'tea soup',
-        updatedAtMs: 1,
-        linksOut: {'veg', 'quick'},
-      ),
-      _doc(
-        'salad',
-        SearchHitKind.card,
-        'salad',
-        updatedAtMs: 3,
-        linksOut: {'veg'},
-      ),
-      _doc(
-        'steak',
-        SearchHitKind.card,
-        'tea steak',
-        updatedAtMs: 2,
-        linksOut: {'quick'},
-      ),
-      _doc(
-        'menus',
-        SearchHitKind.collection,
-        'Menus',
-        updatedAtMs: 4,
-        linksOut: {'veg'},
-      ),
-    ];
-    List<String> hitIds(SearchController c) =>
-        c.state.hits.map((h) => h.id).toList();
+    setUp(() async {
+      await collection('veg', 'Vegetarian');
+      await collection('quick', 'Quick');
+      await card('soup', 'col', 'tea soup');
+      await card('steak', 'col', 'tea steak');
+      await card('salad', 'col', 'salad');
+      await link('l1', 'soup', 'veg');
+      await link('l2', 'soup', 'quick');
+      await link('l3', 'salad', 'veg');
+      await link('l4', 'steak', 'quick');
+    });
 
-    test(
-      'an empty query browses what links to the target, newest first',
-      () async {
-        controller.toggleLinkedTo(veg);
-        expect(controller.state.status, SearchStatus.loading);
-        read.pending.single.complete(Ok(tagged));
-        await Future<void>.delayed(Duration.zero);
+    test('a picked target browses what links to it, newest first', () async {
+      final search = searching();
+      await search.toggleLinkedTo(pickCollection('veg'));
+      expect(
+        search.state,
+        isA<SearchReady>().having((s) => s.isBrowse, 'browse', isTrue),
+      );
+      expect(hitIds(search), ['salad', 'soup']);
+    });
 
-        expect(controller.state.status, SearchStatus.ready);
-        expect(controller.state.query, isEmpty);
-        expect(hitIds(controller), ['menus', 'salad', 'soup']);
-      },
-    );
+    test('a dismissed picker changes nothing', () async {
+      final search = searching();
+      await search.toggleLinkedTo(null);
+      await search.toggleLinkedTo(const LinkToNewCollection('New'));
+      expect(search.state, isA<SearchIdle>());
+      expect(search.state.filter.linkedTo, isEmpty);
+    });
 
-    test('adding and removing targets re-runs without re-reading', () async {
-      controller.toggleLinkedTo(veg);
-      read.pending.single.complete(Ok(tagged));
-      await Future<void>.delayed(Duration.zero);
+    test('targets narrow by AND; the last one gone goes idle', () async {
+      final search = searching();
+      await search.toggleLinkedTo(pickCollection('veg'));
+      await search.toggleLinkedTo(pickCollection('quick'));
+      expect(hitIds(search), ['soup']);
+      // Picking a chosen target again (the picker's ✓) removes it.
+      await search.toggleLinkedTo(pickCollection('veg'));
+      expect(hitIds(search), ['steak', 'soup']);
 
-      controller.toggleLinkedTo(quick);
-      expect(hitIds(controller), ['soup']);
-      controller.toggleLinkedTo(veg);
-      expect(hitIds(controller), ['steak', 'soup']);
-      expect(read.pending, hasLength(1));
-
-      // The last target gone, an empty query has nothing to show.
-      controller.toggleLinkedTo(quick);
-      expect(controller.state.status, SearchStatus.idle);
-      expect(controller.state.hits, isEmpty);
-
-      // ...and a target back browses the held documents again.
-      controller.toggleLinkedTo(quick);
-      expect(hitIds(controller), ['steak', 'soup']);
-      expect(read.pending, hasLength(1));
+      await search.removeLinkedTo(
+        const SearchLinkTarget(
+          kind: ConnectedEntityKind.collection,
+          id: 'quick',
+        ),
+      );
+      expect(search.state, isA<SearchIdle>());
     });
 
     test('with a query, the targets narrow the ranked hits', () async {
-      final done = controller.submit('tea');
-      read.pending.single.complete(Ok(tagged));
-      await done;
-      expect(hitIds(controller), unorderedEquals(['soup', 'steak']));
-
-      controller.toggleLinkedTo(veg);
-      expect(hitIds(controller), ['soup']);
-      expect(controller.state.query, 'tea');
-      expect(read.pending, hasLength(1));
+      final search = searching();
+      await search.submit('tea');
+      expect(hitIds(search), containsAll(['soup', 'steak']));
+      await search.toggleLinkedTo(pickCollection('veg'));
+      expect(hitIds(search), ['soup']);
     });
 
     test('clearing the query keeps browsing the targets', () async {
-      controller.toggleLinkedTo(veg);
-      read.pending.single.complete(Ok(tagged));
-      await Future<void>.delayed(Duration.zero);
-
-      final cleared = controller.submit('');
-      read.pending.last.complete(Ok(tagged));
-      await cleared;
-      expect(hitIds(controller), ['menus', 'salad', 'soup']);
+      final search = searching();
+      await search.toggleLinkedTo(pickCollection('veg'));
+      await search.submit('tea');
+      expect(hitIds(search), ['soup']);
+      await search.submit('');
+      expect(hitIds(search), ['salad', 'soup']);
     });
 
-    test(
-      'opened pre-filtered ("Find linked cards"), start browses at once',
-      () async {
-        final linked = SearchController(
-          readRepository: read,
-          collectionRouteArgs: routeArgs,
-          filter: SearchFilter(linkedTo: {veg}),
-          logger: Logger('test.search'),
-        );
-        addTearDown(linked.dispose);
-        final started = linked.start();
-        read.pending.single.complete(Ok(tagged));
-        await started;
-        expect(hitIds(linked), ['menus', 'salad', 'soup']);
-      },
-    );
+    test('opened with a linked collection, start browses at once and the '
+        'chip shows its title', () async {
+      final search = searching(linked: 'veg');
+      await search.start();
+      await pumpEventQueue();
+      expect(hitIds(search), ['salad', 'soup']);
+      expect(search.state.filter.linkedTo.single.label, 'Vegetarian');
+      expect(search.state.filter.linkPick.chosen, {
+        (ConnectedEntityKind.collection, 'veg'),
+      });
+    });
 
     test('start without a target waits for a query', () async {
-      await controller.start();
-      expect(read.pending, isEmpty);
-      expect(controller.state.status, SearchStatus.idle);
+      final search = searching();
+      await search.start();
+      expect(search.state, isA<SearchIdle>());
     });
   });
 }

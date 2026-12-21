@@ -1,6 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/features/search/domain/search_filter.dart';
-import 'package:knit/features/search/domain/search_models.dart';
+import 'package:knit/features/search/models/search_card_kind.dart';
+import 'package:knit/features/search/models/search_document.dart';
+import 'package:knit/features/search/models/search_field.dart';
+import 'package:knit/features/search/models/search_filter.dart';
+import 'package:knit/features/search/models/search_hit.dart';
+import 'package:knit/features/search/models/search_hit_kind.dart';
+import 'package:knit/features/search/models/search_link_target.dart';
+import 'package:knit/features/search/models/search_result_type.dart';
+import 'package:knit/features/search/models/search_scope.dart';
+import 'package:knit/features/search/models/settled_filter.dart';
+import 'package:knit/features/search/search_destination.dart';
+import 'package:knit/shared/links/models/connected_entity_kind.dart';
 
 SearchDocument _card(
   String id, {
@@ -38,12 +48,12 @@ SearchDocument _collection(
 );
 
 const _veg = SearchLinkTarget(
-  kind: SearchHitKind.collection,
+  kind: ConnectedEntityKind.collection,
   id: 'veg',
   label: 'Vegetarian',
 );
 const _quick = SearchLinkTarget(
-  kind: SearchHitKind.collection,
+  kind: ConnectedEntityKind.collection,
   id: 'quick',
   label: 'Quick',
 );
@@ -229,7 +239,7 @@ void main() {
           .toggleLinkedTo(_veg)
           .toggleLinkedTo(
             const SearchLinkTarget(
-              kind: SearchHitKind.collection,
+              kind: ConnectedEntityKind.collection,
               id: 'veg',
               label: 'renamed',
             ),
