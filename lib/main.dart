@@ -31,12 +31,6 @@ import 'package:knit/features/collection/infra/sync_store_collection_write_repos
 import 'package:knit/features/collection/infra/url_launcher_link_launcher.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
-import 'package:knit/features/collection_present/infra/shared_preferences_present_progress_repository.dart';
-import 'package:knit/features/collection_present/infra/shared_screen_awake.dart';
-import 'package:knit/features/collection_present/infra/sync_store_present_read_repository.dart';
-import 'package:knit/features/collection_present/infra/wakelock_plus_screen_awake.dart';
-import 'package:knit/features/collection_present/presentation/present_controller.dart';
-import 'package:knit/features/collection_present/presentation/present_route_args.dart';
 import 'package:knit/features/collection_share/infra/sync_store_collection_markdown_export_repository.dart';
 import 'package:knit/features/collection_share/infra/sync_store_collection_share_export_repository.dart';
 import 'package:knit/features/collection_share/infra/shared_preferences_local_archive_repository.dart';
@@ -322,28 +316,6 @@ void bootstrap(AppConfig config) {
   final playbackState = dependencies.playbackState;
   CollectionScope.setPlayback(playback, playbackState);
 
-  // Presenting a collection (§4.9), from the Collection app bar's ⋮ sheet: a
-  // carrier names the collection, and a fresh controller per page plans it
-  // into slides. The slide it was left on is device-local, like pins. A
-  // followed link presents its target on top through the same carrier; the
-  // stacked presentations share one screen-awake hold.
-  final presentRouteArgs = InMemoryPresentRouteArgsStore();
-  const presentProgress = SharedPreferencesPresentProgressRepository();
-  final presentAwake = SharedScreenAwake(const WakelockPlusScreenAwake());
-  PresentController createPresent() => PresentController(
-    routeArgs: presentRouteArgs,
-    routeArgsWriter: presentRouteArgs,
-    createOnTop: createPresent,
-    readRepository: SyncStorePresentReadRepository(graph: graph),
-    progressReadRepository: presentProgress,
-    progressWriteRepository: presentProgress,
-    imageCache: imageCache,
-    playback: playback,
-    urls: dependencies.urls,
-    screenAwake: presentAwake,
-  );
-  CollectionScope.setPresentRouteArgsWriter(presentRouteArgs);
-  CollectionScope.setPresentFactory(createPresent);
   // Collection share by file (docs/collection_share.md), from the same ⋮
   // sheet: the collection's signed ops (and media) as a .knitc, or as Markdown,
   // to send or save.

@@ -1,102 +1,115 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
-import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/domain/present_read_repository.dart';
-import 'package:knit/features/collection_present/infra/in_memory_present_progress_repository.dart';
-import 'package:knit/features/collection_present/presentation/present_controller.dart';
-import 'package:knit/features/collection_present/presentation/present_page.dart';
-import 'package:knit/features/collection_present/presentation/present_route_args.dart';
-import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/features/collection_present/collection_present_route.dart';
+import 'package:knit/features/collection_present/present_page.dart';
+import 'package:knit/features/collection_present/present_repository.dart';
+import 'package:knit/features/collection_present/present_screen_hold.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/sync/sync.dart';
+import 'package:logging/logging.dart';
 
 import '../../fakes/fake_audio_player.dart';
-import 'present_fakes.dart';
-
+import '../../fakes/fake_present_progress_store.dart';
+import '../../fakes/fake_present_screen.dart';
 import '../../fakes/fake_url_opener.dart';
+import 'present_support.dart';
 
-/// A smoke test of the presentation page: the title slide, the resume offer,
-/// turning slides with the keyboard, the overlay's position, and following a
-/// "See also" chip into another presentation on top.
+/// A smoke test of the presentation page, routed as in the app: the title
+/// slide, the resume offer, turning slides with the keyboard, the overlay's
+/// position, following a "See also" chip into another presentation on top,
+/// and the screen held while any presentation shows.
 void main() {
-  const source = PresentSource(
-    collectionId: 'col',
-    title: 'Old town',
-    description: 'A walk through it',
-    cards: [
-      PresentCard(id: 'intro', kind: CardKind.text, text: 'Start at the gate'),
-      PresentCard(
-        id: 'part',
-        kind: CardKind.text,
-        text: 'The square',
-        emphasized: true,
-      ),
-      PresentCard(
-        id: 'market',
-        kind: CardKind.text,
-        text: 'Market on Fridays',
-        links: [
-          PresentLink(
-            kind: PresentLinkKind.collection,
-            id: 'museums',
-            label: 'Museums',
-            collectionId: 'museums',
-            outgoing: false,
-          ),
-        ],
-      ),
-    ],
-  );
-  const museums = PresentSource(
-    collectionId: 'museums',
-    title: 'Museums',
-    cards: [
-      PresentCard(id: 'm1', kind: CardKind.text, text: 'The city museum'),
-    ],
-  );
+  late FakePresentProgressStore progress;
+  late FakePresentScreen screen;
 
-  late InMemoryPresentProgressRepository progress;
-
-  Future<void> pumpPage(WidgetTester tester) async {
-    final attachments = FakeAttachments();
-    final carrier = InMemoryPresentRouteArgsStore()..open('col');
-    final PresentReadRepository read = FakePresentSources({
-      'col': source,
-      'museums': museums,
+  Future<void> pumpApp(WidgetTester tester) async {
+    final opened = await tester.runAsync(openGraph);
+    final store = opened!.store;
+    await tester.runAsync(() async {
+      await addCollection(
+        store,
+        'col',
+        'Old town',
+        description: 'A walk through it',
+      );
+      await addCard(store, 'intro', 'col', 'a1', text: 'Start at the gate');
+      await addCard(store, 'part', 'col', 'a2', text: 'The square');
+      await addCard(store, 'market', 'col', 'a3', text: 'Market on Fridays');
+      await store.setCardsEmphasized(['part'], emphasized: true);
+      await addCollection(store, 'museums', 'Museums');
+      await addCard(store, 'm1', 'museums', 'b1', text: 'The city museum');
+      await store.create(EntityType.link, 'l1', {
+        'source_type': 'collection',
+        'source_id': 'museums',
+        'target_type': 'card',
+        'target_id': 'market',
+      });
     });
-    PresentController create() => PresentController(
-      routeArgs: carrier,
-      routeArgsWriter: carrier,
-      createOnTop: create,
-      readRepository: read,
-      progressReadRepository: progress,
-      progressWriteRepository: progress,
-      imageCache: AttachmentImageCache(attachmentReadRepository: attachments),
-      playback: AudioPlayback(
-        player: FakeAudioPlayer(),
-        attachments: attachments,
-      ),
-      urls: FakeUrlOpener(),
-      screenAwake: FakeAwake(),
+    final attachments = CountingAttachments();
+    final presentations = PresentRepository(
+      graph: opened.graph,
+      logger: Logger('test'),
+    );
+    final hold = PresentScreenHold(screen);
+    final images = AttachmentImageCache(attachmentReadRepository: attachments);
+    final playback = AudioPlayback(
+      player: FakeAudioPlayer(),
+      attachments: attachments,
+    );
+    final urls = FakeUrlOpener();
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: TextButton(
+              onPressed: () => context.push(PresentRoute.path('col')),
+              child: const Text('Present'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: PresentRoute.pattern,
+          builder: (context, state) => PresentPage(
+            collectionId: state.pathParameters['id'] ?? '',
+            focusCardId: PresentRoute.focusCardOf(state.uri.queryParameters),
+            presentedBelow: PresentRoute.presentedBelowOf(
+              state.uri.queryParameters,
+            ),
+            presentations: presentations,
+            progress: progress,
+            screen: hold,
+            images: images,
+            playback: playback,
+            urls: urls,
+          ),
+        ),
+      ],
     );
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp.router(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: PresentPage(controller: create()),
+        routerConfig: router,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('Present'));
+    await settle(tester);
   }
 
-  setUp(() => progress = InMemoryPresentProgressRepository());
+  setUp(() {
+    progress = FakePresentProgressStore();
+    screen = FakePresentScreen();
+  });
 
   testWidgets('opens on the title slide and turns with the keyboard', (
     tester,
   ) async {
-    await pumpPage(tester);
+    await pumpApp(tester);
     expect(find.text('Old town'), findsOneWidget);
     expect(find.text('A walk through it'), findsOneWidget);
     expect(find.text('Swipe up to start'), findsOneWidget);
@@ -115,7 +128,7 @@ void main() {
 
   testWidgets('continues from the remembered slide', (tester) async {
     progress.anchors['col'] = 'part';
-    await pumpPage(tester);
+    await pumpApp(tester);
 
     await tester.tap(find.text('Continue from slide 3'));
     await tester.pumpAndSettle();
@@ -127,8 +140,11 @@ void main() {
   });
 
   testWidgets('a See also chip presents its collection on top; closing it '
-      'returns to the slide', (tester) async {
-    await pumpPage(tester);
+      'returns to the slide, and the screen is let go after the last', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(screen.calls, ['enter']);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -136,7 +152,7 @@ void main() {
     expect(find.text('Market on Fridays'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ActionChip, 'Museums'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Swipe up to start'), findsOneWidget);
     expect(find.text('1 / 2'), findsOneWidget);
 
@@ -144,5 +160,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Market on Fridays'), findsOneWidget);
     expect(find.text('Swipe up to start'), findsNothing);
+    expect(screen.calls, ['enter']);
+
+    // The overlay hid on the way down; bring it back to close.
+    await tester.tapAt(const Offset(200, 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Present'), findsOneWidget);
+    expect(screen.calls, ['enter', 'leave']);
   });
+}
+
+/// Lets the store reads finish (real async), then the frames.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pumpAndSettle();
 }

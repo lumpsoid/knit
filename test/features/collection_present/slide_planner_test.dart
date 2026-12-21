@@ -1,7 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/domain/slide_planner.dart';
+import 'package:knit/features/collection_present/models/present_card.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
+import 'package:knit/features/collection_present/models/present_source.dart';
+import 'package:knit/features/collection_present/models/slide.dart';
+import 'package:knit/features/collection_present/models/slide_deck.dart';
+import 'package:knit/features/collection_present/slide_planner.dart';
 
 PresentCard _img(String id, {bool emphasized = false}) =>
     PresentCard(id: id, kind: CardKind.image, emphasized: emphasized);
@@ -225,8 +230,50 @@ void main() {
     });
   });
 
+  test("a slide's photos are each image of its cards, keyed by place", () {
+    const multi = PresentCard(
+      id: 'pair',
+      kind: CardKind.image,
+      text: 'two',
+      attachmentId: 'p1',
+      moreAttachmentIds: ['p2'],
+      links: [
+        PresentLink(
+          kind: PresentLinkKind.collection,
+          id: 'c',
+          label: 'C',
+          collectionId: 'c',
+        ),
+      ],
+    );
+    final slide = _plan([multi]).slides[1] as CardSlide;
+    expect(slide.photos.map((p) => (p.key, p.attachmentId, p.caption)), [
+      ('pair', 'p1', 'two'),
+      ('pair-1', 'p2', 'two'),
+    ]);
+    expect(slide.photoLinks.single.id, 'c');
+  });
+
   group('SlideDeck', () {
     final deck = _plan([_img('gate'), _txt('built'), _img('square')]);
+
+    test('keeps the images of the slides next to one decoded', () {
+      final deck = const SlidePlanner().plan(
+        const PresentSource(
+          collectionId: 'col',
+          title: 'Col',
+          coverAttachmentId: 'cover',
+          cards: [
+            PresentCard(id: 'a', kind: CardKind.image, attachmentId: 'a-att'),
+            PresentCard(id: 't', kind: CardKind.text, text: 't'),
+            PresentCard(id: 'b', kind: CardKind.image, attachmentId: 'b-att'),
+            PresentCard(id: 'c', kind: CardKind.image, attachmentId: 'c-att'),
+          ],
+        ),
+      );
+      expect(deck.imagesNear(0, reach: 1), ['cover', 'a-att']);
+      expect(deck.imagesNear(2, reach: 1), ['a-att', 'b-att', 'c-att']);
+    });
 
     test('finds the slide of a card', () {
       expect(deck.indexOfCard('built'), 1);

@@ -5,9 +5,9 @@ import 'package:knit/shared/url_opener/url_open_failure.dart';
 import 'package:knit/shared/url_opener/url_opener.dart';
 import 'package:result_dart/result_dart.dart';
 
-/// [LinkLauncher] over the shared [UrlOpener], for the features that still
-/// speak `result_dart`. Delete it once collection and collection_present
-/// take the [UrlOpener] themselves.
+/// [LinkLauncher] over the shared [UrlOpener], for the Collection feature,
+/// which still speaks `result_dart`. Delete it once it takes the [UrlOpener]
+/// itself (vc-arch 18).
 class UrlLauncherLinkLauncher implements LinkLauncher {
   const UrlLauncherLinkLauncher(this._urls);
 

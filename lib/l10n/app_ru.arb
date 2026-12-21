@@ -630,6 +630,7 @@
   "presentSwipeHint": "Проведите вверх, чтобы начать",
   "presentEmpty": "Пока нечего показать",
   "presentLoadFailed": "Не удалось открыть коллекцию",
+  "presentLinkOpenFailed": "Не удалось открыть ссылку",
   "presentSeeAlso": "См. также",
   "presentNextTooltip": "Следующий слайд",
   "presentPreviousTooltip": "Предыдущий слайд",

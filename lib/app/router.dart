@@ -13,6 +13,8 @@ import 'package:knit/features/collection_edit/collection_edit_page.dart';
 import 'package:knit/features/collection_edit/collection_edit_route.dart';
 import 'package:knit/features/collection_media/collection_media_page.dart';
 import 'package:knit/features/collection_media/collection_media_route.dart';
+import 'package:knit/features/collection_present/collection_present_route.dart';
+import 'package:knit/features/collection_present/present_page.dart';
 import 'package:knit/features/onboard/onboard_page.dart';
 import 'package:knit/features/onboard/onboard_route.dart';
 import 'package:knit/features/profile/profile_page.dart';
@@ -100,6 +102,22 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
         sharer: dependencies.cardSharer,
         urls: dependencies.urls,
         playback: dependencies.playback,
+      ),
+    ),
+    GoRoute(
+      path: PresentRoute.pattern,
+      builder: (context, state) => PresentPage(
+        collectionId: state.pathParameters['id'] ?? '',
+        focusCardId: PresentRoute.focusCardOf(state.uri.queryParameters),
+        presentedBelow: PresentRoute.presentedBelowOf(
+          state.uri.queryParameters,
+        ),
+        presentations: dependencies.presentations,
+        progress: dependencies.presentProgress,
+        screen: dependencies.presentScreen,
+        images: dependencies.images,
+        playback: dependencies.playback,
+        urls: dependencies.urls,
       ),
     ),
     GoRoute(

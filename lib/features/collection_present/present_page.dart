@@ -2,38 +2,65 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:knit/ui/image_gallery_page.dart';
-import 'package:knit/features/collection_present/domain/present_follow.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/presentation/present_controller.dart';
-import 'package:knit/features/collection_present/presentation/present_state.dart';
-import 'package:knit/features/collection_present/presentation/widgets/card_slide_view.dart';
-import 'package:knit/features/collection_present/presentation/widgets/link_slide_view.dart';
-import 'package:knit/features/collection_present/presentation/widgets/slide_photos.dart';
-import 'package:knit/features/collection_present/presentation/widgets/title_slide_view.dart';
+import 'package:go_router/go_router.dart';
+import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
+import 'package:knit/core/attachments/presentation/attachment_image_cache_state.dart';
 import 'package:knit/core/result.dart';
+import 'package:knit/features/collection_present/collection_present_route.dart';
+import 'package:knit/features/collection_present/models/present_card.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/slide.dart';
+import 'package:knit/features/collection_present/present_controller.dart';
+import 'package:knit/features/collection_present/present_follow.dart';
+import 'package:knit/features/collection_present/present_message_text.dart';
+import 'package:knit/features/collection_present/present_progress_store.dart';
+import 'package:knit/features/collection_present/present_repository.dart';
+import 'package:knit/features/collection_present/present_screen_hold.dart';
+import 'package:knit/features/collection_present/present_state.dart';
+import 'package:knit/features/collection_present/widgets/card_slide_view.dart';
+import 'package:knit/features/collection_present/widgets/link_slide_view.dart';
+import 'package:knit/features/collection_present/widgets/slide_photos.dart';
+import 'package:knit/features/collection_present/widgets/title_slide_view.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/audio_playback/audio_playback.dart';
+import 'package:knit/shared/url_opener/url_opener.dart';
+import 'package:knit/ui/image_gallery_page.dart';
 import 'package:knit/ui/playback_failure_text.dart';
 
 /// Presents a collection full screen (§4.9): its slides one above the next,
 /// swiped up and down, from the title slide on. A tap on a slide shows or
 /// hides the thin overlay (close, position, previous / next); arrow keys,
 /// Page Up / Down and Space turn slides too. The system bars stay hidden and
-/// the screen stays on while it shows.
+/// the screen stays on while it shows ([PresentScreenHold]).
 ///
-/// A followed link to another collection presents it on top; back returns to
-/// the slide it was followed from. Going back to a presentation further down
-/// closes the ones above it, each popping with the [ReturnToPresentation] the
-/// one below either takes (turning to its card) or passes on down.
+/// A followed link to another collection presents it on top, by path; back
+/// returns to the slide it was followed from. Going back to a presentation
+/// further down closes the ones above it, each popping with the
+/// [ReturnToPresentation] the one below either takes (turning to its card) or
+/// passes on down.
 class PresentPage extends StatefulWidget {
-  const PresentPage({super.key, required this.controller});
+  const PresentPage({
+    super.key,
+    required this.collectionId,
+    this.focusCardId,
+    this.presentedBelow = const [],
+    required this.presentations,
+    required this.progress,
+    required this.screen,
+    required this.images,
+    required this.playback,
+    required this.urls,
+  });
 
-  final PresentController controller;
-
-  static Route<ReturnToPresentation> route(PresentController controller) =>
-      MaterialPageRoute<ReturnToPresentation>(
-        builder: (_) => PresentPage(controller: controller),
-      );
+  final String collectionId;
+  final String? focusCardId;
+  final List<String> presentedBelow;
+  final PresentRepository presentations;
+  final PresentProgressStore progress;
+  final PresentScreenHold screen;
+  final AttachmentImageCache images;
+  final AudioPlayback playback;
+  final UrlOpener urls;
 
   @override
   State<PresentPage> createState() => _PresentPageState();
@@ -42,35 +69,31 @@ class PresentPage extends StatefulWidget {
 class _PresentPageState extends State<PresentPage> {
   static const Duration _turnDuration = Duration(milliseconds: 350);
 
-  /// How many presentations are open, stacked; the system bars come back only
-  /// when the last one closes.
-  static int _shown = 0;
+  late final PresentController _controller;
 
   /// Made once the deck shows, at the slide it opens at.
   PageController? _pages;
 
-  PresentController get _controller => widget.controller;
-
   @override
   void initState() {
     super.initState();
-    _shown++;
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+    unawaited(widget.screen.hold());
+    _controller = PresentController(
+      collectionId: widget.collectionId,
+      focusCardId: widget.focusCardId,
+      presentedBelow: widget.presentedBelow,
+      presentations: widget.presentations,
+      progress: widget.progress,
+      images: widget.images,
+      playback: widget.playback,
+      urls: widget.urls,
     );
     unawaited(_controller.load());
   }
 
   @override
   void dispose() {
-    if (--_shown == 0) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(
-          SystemUiMode.manual,
-          overlays: SystemUiOverlay.values,
-        ),
-      );
-    }
+    unawaited(widget.screen.release());
     _pages?.dispose();
     _controller.dispose();
     super.dispose();
@@ -79,9 +102,11 @@ class _PresentPageState extends State<PresentPage> {
   // --- navigation ------------------------------------------------------------
 
   void _goTo(int index) {
-    final deck = _controller.state.deck;
+    final ready = _controller.state;
     final pages = _pages;
-    if (deck == null || index < 0 || index >= deck.length) return;
+    if (ready is! PresentReady || index < 0 || index >= ready.deck.length) {
+      return;
+    }
     if (pages == null || !pages.hasClients) return;
     unawaited(
       pages.animateToPage(
@@ -92,20 +117,33 @@ class _PresentPageState extends State<PresentPage> {
     );
   }
 
-  void _next() => _goTo(_controller.state.index + 1);
-  void _previous() => _goTo(_controller.state.index - 1);
+  int get _index => switch (_controller.state) {
+    PresentReady(:final index) => index,
+    PresentLoading() || PresentFailed() => 0,
+  };
+
+  void _next() => _goTo(_index + 1);
+  void _previous() => _goTo(_index - 1);
 
   Future<void> _openLink(PresentLink link) async {
     switch (_controller.followLink(link)) {
       case JumpToSlide(:final index):
         _goTo(index);
-      case PresentOnTop():
-        final back = await Navigator.of(
-          context,
-        ).push(PresentPage.route(_controller.presentOnTop()));
+      case PresentOnTop(
+        :final collectionId,
+        :final focusCardId,
+        :final presentedBelow,
+      ):
+        final back = await context.push<ReturnToPresentation>(
+          PresentRoute.path(
+            collectionId,
+            focusCardId: focusCardId,
+            presentedBelow: presentedBelow,
+          ),
+        );
         if (back != null && mounted) _cameBack(back);
       case final ReturnToPresentation back:
-        Navigator.of(context).pop(back);
+        context.pop(back);
     }
   }
 
@@ -114,7 +152,7 @@ class _PresentPageState extends State<PresentPage> {
   void _cameBack(ReturnToPresentation back) {
     final index = _controller.returnedTo(back);
     if (index == null) {
-      Navigator.of(context).pop(back);
+      context.pop(back);
     } else {
       _goTo(index);
     }
@@ -122,12 +160,12 @@ class _PresentPageState extends State<PresentPage> {
 
   Future<void> _openUrl(String url) async {
     final opened = await _controller.openUrl(url);
-    if (opened || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context).collectionLinkOpenFailed),
-      ),
-    );
+    if (!mounted) return;
+    if (opened case Err(failure: final message)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message.text(context))));
+    }
   }
 
   Future<void> _toggleAudio(PresentCard card) async {
@@ -179,10 +217,7 @@ class _PresentPageState extends State<PresentPage> {
         autofocus: true,
         child: Scaffold(
           body: ListenableBuilder(
-            listenable: Listenable.merge([
-              _controller.state,
-              _controller.images,
-            ]),
+            listenable: Listenable.merge([_controller, widget.images.state]),
             builder: (context, _) => _body(_controller.state),
           ),
         ),
@@ -192,29 +227,29 @@ class _PresentPageState extends State<PresentPage> {
 
   Widget _body(PresentState state) {
     final l10n = AppLocalizations.of(context);
+    return switch (state) {
+      PresentLoading() => const Center(child: CircularProgressIndicator()),
+      PresentFailed() => SafeArea(
+        child: Stack(
+          children: [
+            Center(child: Text(l10n.presentLoadFailed)),
+            _closeButton(l10n),
+          ],
+        ),
+      ),
+      PresentReady() => _deck(l10n, state),
+    };
+  }
+
+  Widget _deck(AppLocalizations l10n, PresentReady state) {
     final deck = state.deck;
-    switch (state.status) {
-      case PresentStatus.loading:
-        return const Center(child: CircularProgressIndicator());
-      case PresentStatus.failed:
-        return SafeArea(
-          child: Stack(
-            children: [
-              Center(child: Text(l10n.presentLoadFailed)),
-              _closeButton(l10n),
-            ],
-          ),
-        );
-      case PresentStatus.ready:
-        break;
-    }
     return Stack(
       children: [
         Positioned.fill(
           child: PageView.builder(
             controller: _pages ??= PageController(initialPage: state.index),
             scrollDirection: Axis.vertical,
-            itemCount: deck!.length,
+            itemCount: deck.length,
             onPageChanged: _controller.pageChanged,
             itemBuilder: (context, i) => GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -237,8 +272,8 @@ class _PresentPageState extends State<PresentPage> {
     );
   }
 
-  Widget _slide(Slide slide, PresentState state) {
-    final images = _controller.images;
+  Widget _slide(Slide slide, PresentReady state) {
+    final AttachmentImageCacheState images = widget.images.state;
     switch (slide) {
       case TitleSlide(
         :final title,
@@ -257,7 +292,7 @@ class _PresentPageState extends State<PresentPage> {
           description: description,
           cover: cover,
           resumeSlideNumber: resume == null ? null : resume + 1,
-          hasSlides: (state.deck?.length ?? 0) > 1,
+          hasSlides: state.deck.length > 1,
           onResume: () {
             if (resume != null) _goTo(resume);
           },
@@ -267,22 +302,24 @@ class _PresentPageState extends State<PresentPage> {
           onNext: _next,
           onPrevious: _previous,
         );
-      case CardSlide(images: final imageCards, :final notes):
-        // A card with several images (§4.2) gives the carousel each of them.
+      case CardSlide(
+        photos: final slideImages,
+        :final notes,
+        :final photoLinks,
+      ):
         final photos = [
-          for (final c in imageCards)
-            for (final (i, id) in c.imageIds.indexed)
-              SlidePhoto(
-                id: i == 0 ? c.id : '${c.id}-$i',
-                bytes: images.of(id),
-                caption: c.text,
-              ),
+          for (final p in slideImages)
+            SlidePhoto(
+              id: p.key,
+              bytes: images.of(p.attachmentId),
+              caption: p.caption,
+            ),
         ];
         return CardSlideView(
           photos: photos,
           notes: notes,
-          photoLinks: [for (final c in imageCards) ...c.links],
-          playback: _controller.playback,
+          photoLinks: photoLinks,
+          playback: widget.playback,
           onOpenPhoto: (i) => _openPhotos(photos, i),
           onOpenUrl: (url) => unawaited(_openUrl(url)),
           onToggleAudio: (card) => unawaited(_toggleAudio(card)),

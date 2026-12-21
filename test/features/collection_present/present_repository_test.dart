@@ -1,23 +1,28 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/result.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
+import 'package:knit/features/collection_present/models/present_source.dart';
+import 'package:knit/features/collection_present/present_load_failure.dart';
+import 'package:knit/features/collection_present/present_repository.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_present/domain/present_failure.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
-import 'package:knit/features/collection_present/infra/in_memory_present_progress_repository.dart';
-import 'package:knit/features/collection_present/infra/sync_store_present_read_repository.dart';
 import 'package:knit/sync/sync.dart';
-import 'package:result_dart/result_dart.dart';
+import 'package:logging/logging.dart';
 
-/// [SyncStorePresentReadRepository] over a real in-memory [SyncStore], and the
-/// in-memory progress store.
+import '../../support/links.dart' show valueOf;
+
+/// [PresentRepository] over a real in-memory [SyncStore].
 void main() {
   late SyncStore store;
-  late SyncStorePresentReadRepository repo;
+  late PresentRepository repo;
 
   setUp(() async {
     store = SyncStore.inMemory();
     await store.open();
-    repo = SyncStorePresentReadRepository(graph: AppGraph()..bindStore(store));
+    repo = PresentRepository(
+      graph: AppGraph()..bindStore(store),
+      logger: Logger('test'),
+    );
   });
 
   Future<void> addCollection(String id, String title) => store.create(
@@ -53,7 +58,7 @@ void main() {
   });
 
   Future<PresentSource> load([String id = 'col']) async =>
-      (await repo.loadSource(id)).getOrThrow();
+      valueOf(await repo.read(id));
 
   test('reads the header and the live cards in feed order', () async {
     await addCollection('col', 'Old town');
@@ -171,16 +176,25 @@ void main() {
   });
 
   test('a missing collection fails to load', () async {
-    final result = await repo.loadSource('nope');
-    expect(result, isA<Failure<PresentSource, PresentFailure>>());
+    expect(
+      await repo.read('nope'),
+      isA<Err<PresentSource, PresentLoadFailure>>().having(
+        (e) => e.failure,
+        'failure',
+        PresentLoadFailure.missing,
+      ),
+    );
   });
 
-  test('the in-memory progress store remembers and forgets', () async {
-    final progress = InMemoryPresentProgressRepository();
-    expect((await progress.loadAnchor('col')).getOrThrow(), isNull);
-    await progress.saveAnchor('col', 'card');
-    expect((await progress.loadAnchor('col')).getOrThrow(), 'card');
-    await progress.saveAnchor('col', null);
-    expect((await progress.loadAnchor('col')).getOrThrow(), isNull);
+  test('a store that is not up fails to load, as storage', () async {
+    final unbound = PresentRepository(graph: AppGraph(), logger: Logger('t'));
+    expect(
+      await unbound.read('col'),
+      isA<Err<PresentSource, PresentLoadFailure>>().having(
+        (e) => e.failure,
+        'failure',
+        PresentLoadFailure.storage,
+      ),
+    );
   });
 }

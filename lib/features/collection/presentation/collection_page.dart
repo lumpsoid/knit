@@ -65,7 +65,7 @@ import 'package:knit/features/collection/presentation/widgets/selectable_card_ro
 import 'package:knit/features/collection/presentation/widgets/selection_action_bar.dart';
 import 'package:knit/features/collection/presentation/widgets/split_card_sheet.dart';
 import 'package:knit/features/collection/presentation/widgets/title_morph.dart';
-import 'package:knit/features/collection_present/presentation/present_page.dart';
+import 'package:knit/features/collection_present/collection_present_route.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_controller.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_export_sheet.dart';
 import 'package:knit/shared/links/models/connected_entity_kind.dart';
@@ -822,13 +822,9 @@ class _CollectionPageState extends State<CollectionPage> {
     _controller.dispatch(const CollectionDeleteRequested());
   }
 
-  /// Hand the collection to the presentation carrier (cross_feature.md §2),
-  /// then present it full screen from its start (§4.9).
+  /// Present the collection full screen from its start (§4.9).
   Future<void> _openPresent(String collectionId) async {
-    CollectionScope.presentRouteArgsWriter.open(collectionId);
-    await Navigator.of(
-      context,
-    ).push(PresentPage.route(CollectionScope.createPresent()));
+    await context.push(PresentRoute.path(collectionId));
   }
 
   /// Put the selection's [text] on the clipboard, leave selection mode and

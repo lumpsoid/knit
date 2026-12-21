@@ -12,6 +12,14 @@ import 'package:knit/features/collection/presentation/widgets/settled_roots.dart
 import 'package:knit/l10n/app_localizations.dart';
 import 'package:knit/ui/audio_card_chip.dart';
 import 'package:knit/ui/file_card_chip.dart';
+import 'package:knit/shared/audio_playback/models/playback_source.dart';
+import 'package:knit/shared/audio_playback/models/playback_state.dart';
+
+/// The shared player's [state] and the [clip] an audio card plays.
+typedef AudioChipPlayback = ({
+  ValueListenable<PlaybackState> state,
+  PlaybackSource clip,
+});
 
 /// A card's chat bubble in the feed: a note, a link, an image, an audio clip,
 /// or a file, with its caption where it has one — or a Connection card's tile.
@@ -307,11 +315,21 @@ class CardBubble extends StatelessWidget {
         );
       case CardKind.audio:
         final audioCaption = text?.trim();
-        final chip = AudioCardChip(
-          name: fileName?.trim(),
-          playback: playback,
-          onToggle: onToggleAudio,
-        );
+        final playback = this.playback;
+        final chip = playback == null
+            ? AudioCardChip(
+                name: fileName?.trim(),
+                phase: null,
+                onToggle: onToggleAudio,
+              )
+            : ValueListenableBuilder<PlaybackState>(
+                valueListenable: playback.state,
+                builder: (context, state, _) => AudioCardChip(
+                  name: fileName?.trim(),
+                  phase: state.phaseOf(playback.clip),
+                  onToggle: onToggleAudio,
+                ),
+              );
         if (audioCaption == null || audioCaption.isEmpty) return chip;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

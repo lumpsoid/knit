@@ -731,6 +731,7 @@
   "presentSwipeHint": "Swipe up to start",
   "presentEmpty": "Nothing to present yet",
   "presentLoadFailed": "Couldn't open this collection",
+  "presentLinkOpenFailed": "Couldn't open this link",
   "presentSeeAlso": "See also",
   "presentNextTooltip": "Next slide",
   "presentPreviousTooltip": "Previous slide",

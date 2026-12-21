@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:knit/features/collection_present/domain/present_models.dart';
+import 'package:knit/features/collection_present/models/present_link.dart';
+import 'package:knit/features/collection_present/models/present_link_kind.dart';
 import 'package:knit/l10n/app_localizations.dart';
 
 /// A card's live links on a slide (§4.9): "See also", then a chip per link —

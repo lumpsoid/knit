@@ -19,6 +19,11 @@ import 'package:knit/core/recents/infra/infra.dart';
 import 'package:knit/features/card_reader/card_reader_repository.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/card_edit/infra/card_edit_target_repository.dart';
+import 'package:knit/features/collection_present/platform_present_screen.dart';
+import 'package:knit/features/collection_present/present_progress_store.dart';
+import 'package:knit/features/collection_present/present_repository.dart';
+import 'package:knit/features/collection_present/present_screen_hold.dart';
+import 'package:knit/features/collection_present/shared_preferences_present_progress_store.dart';
 import 'package:knit/features/collection_widget/collection_widget_targets_repository.dart';
 import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/share_capture/share_capture_repository.dart';
@@ -71,6 +76,9 @@ final class Dependencies {
     required this.collectionMedia,
     required this.cardSharer,
     required this.cardEditTargets,
+    required this.presentations,
+    required this.presentProgress,
+    required this.presentScreen,
     required this.playback,
     required this.playbackState,
     required this.urls,
@@ -137,6 +145,9 @@ final class Dependencies {
       collectionMedia: CollectionMediaRepository(graph: graph),
       cardSharer: SharePlusCardSharer(),
       cardEditTargets: CardEditTargetRepository(graph: graph),
+      presentations: PresentRepository(graph: graph),
+      presentProgress: SharedPreferencesPresentProgressStore(),
+      presentScreen: PresentScreenHold(PlatformPresentScreen()),
       playback: playback,
       playbackState: AudioPlaybackMirror(playback),
       urls: UrlLauncherUrlOpener(),
@@ -219,10 +230,19 @@ final class Dependencies {
   /// (vc-arch 17).
   final CardEditTargetRepository cardEditTargets;
 
+  /// What a presentation is planned from (§4.9).
+  final PresentRepository presentations;
+
+  /// Where each presentation was left, on this device.
+  final PresentProgressStore presentProgress;
+
+  /// The screen while presentations show: kept on, bars hidden.
+  final PresentScreenHold presentScreen;
+
   /// The app's one audio player.
   final AudioPlayback playback;
 
-  /// [playback] for the Collection and Present pages, not migrated yet.
+  /// [playback] for the Collection page, not migrated yet.
   final AudioPlaybackMirror playbackState;
 
   /// Opens URLs in the platform browser.
