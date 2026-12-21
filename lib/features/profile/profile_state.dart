@@ -1,4 +1,4 @@
-import 'package:knit/features/profile/models/profile.dart';
+import 'package:knit/shared/identity/models/profile.dart';
 import 'package:knit/features/profile/profile_message.dart';
 
 /// What the Profile screen shows.

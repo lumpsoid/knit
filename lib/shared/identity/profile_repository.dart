@@ -1,8 +1,8 @@
 import 'package:knit/app/app_graph.dart';
 import 'package:knit/core/result.dart';
-import 'package:knit/features/profile/models/nickname.dart';
-import 'package:knit/features/profile/models/profile.dart';
-import 'package:knit/features/profile/profile_failure.dart';
+import 'package:knit/shared/identity/models/nickname.dart';
+import 'package:knit/shared/identity/models/profile.dart';
+import 'package:knit/shared/identity/profile_failure.dart';
 import 'package:knit/sync/sync.dart';
 import 'package:logging/logging.dart';
 
@@ -12,7 +12,7 @@ import 'package:logging/logging.dart';
 final class ProfileRepository {
   ProfileRepository({required AppGraph graph, Logger? logger})
     : _graph = graph,
-      _log = logger ?? Logger('knit.profile');
+      _log = logger ?? Logger('knit.identity');
 
   /// Read lazily: the store is bound by App Launch, after this is built.
   final AppGraph _graph;
@@ -37,6 +37,29 @@ final class ProfileRepository {
       );
     } catch (e, st) {
       _log.severe('Profile load failed', e, st);
+      return const Err(ProfileFailure.storage);
+    }
+  }
+
+  /// Gives this device its identity (§5/§6.5): provisions the keypair, then
+  /// publishes the signed `profile` record carrying [nickname] (§7.4.7).
+  /// Safe to rerun after a failure: an existing keypair is kept.
+  Future<Result<Profile, ProfileFailure>> create(Nickname nickname) async {
+    try {
+      final store = _graph.store;
+      final pubkey = await store.provisionIdentity();
+      await store.create(EntityType.profile, pubkey, {
+        'nickname': nickname.value,
+      });
+      return Ok(
+        Profile(
+          nickname: nickname.value,
+          publicKeyHex: pubkey,
+          fingerprint: await store.signer.fingerprintOf(pubkey),
+        ),
+      );
+    } catch (e, st) {
+      _log.severe('Identity creation failed', e, st);
       return const Err(ProfileFailure.storage);
     }
   }

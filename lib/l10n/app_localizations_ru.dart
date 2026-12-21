@@ -1050,6 +1050,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileNicknameBlank => 'Никнейм не может быть пустым.';
 
   @override
+  String nicknameTooLong(int max) {
+    return 'Никнейм может быть не длиннее $max символов.';
+  }
+
+  @override
   String get profilePublicKeyLabel => 'Публичный ключ';
 
   @override

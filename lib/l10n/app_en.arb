@@ -461,6 +461,12 @@
   "profileRenameHint": "e.g. mira",
   "profileRenameFailed": "Couldn't update your nickname. Please try again.",
   "profileNicknameBlank": "A nickname can't be blank.",
+  "nicknameTooLong": "A nickname can be at most {max} characters.",
+  "@nicknameTooLong": {
+    "placeholders": {
+      "max": { "type": "int" }
+    }
+  },
   "profilePublicKeyLabel": "Public key",
   "profileCopyKey": "Copy public key",
   "profileKeyCopied": "Public key copied",
