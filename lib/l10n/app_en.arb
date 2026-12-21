@@ -332,6 +332,9 @@
   "collectionMediaTabLinks": "Links",
   "collectionMediaEmptyTab": "Nothing here yet",
   "collectionMediaLoadFailed": "Couldn't load media",
+  "collectionMediaLinkOpenFailed": "Couldn't open this link",
+  "collectionMediaFileMissing": "This file isn't on this device",
+  "collectionMediaShareFailed": "Couldn't share this file",
   "collectionMediaPhotoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
   "@collectionMediaPhotoCount": {
     "placeholders": {
@@ -380,6 +383,8 @@
   "cardEditBrokenLink": "Broken link",
   "cardEditBrokenLinkSubtitle": "The linked item was deleted",
   "cardEditSaveFailed": "That didn't save. Please try again.",
+  "cardEditGone": "This card is gone",
+  "cardEditLoadFailed": "Couldn't open this card",
   "cardEditSettled": "Settled",
   "cardEditSettledSubtitle": "Kept for history, no longer current",
   "cardEditEmphasized": "Emphasized",

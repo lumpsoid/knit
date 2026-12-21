@@ -3,30 +3,26 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/features/collection_edit/media_summary_state.dart';
-import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
-import 'package:logging/logging.dart';
-import 'package:result_dart/result_dart.dart' as rd;
+import 'package:knit/core/result.dart';
+import 'package:knit/shared/media/collection_media_repository.dart';
 
 /// The Collection Edit page's Media row (§4.2): one collection's media counts
 /// and its newest photos.
 final class MediaSummaryController extends ChangeNotifier {
   MediaSummaryController({
     required String collectionId,
-    required CollectionMediaReadRepository media,
+    required CollectionMediaRepository media,
     required AttachmentImageCache images,
-    Logger? logger,
   }) : _collectionId = collectionId,
        _media = media,
-       _images = images,
-       _log = logger ?? Logger('knit.collection_edit');
+       _images = images;
 
   /// How many of the newest photos the row previews.
   static const previewCount = 4;
 
   final String _collectionId;
-  final CollectionMediaReadRepository _media;
+  final CollectionMediaRepository _media;
   final AttachmentImageCache _images;
-  final Logger _log;
   Future<void>? _loading;
   bool _disposed = false;
 
@@ -47,16 +43,17 @@ final class MediaSummaryController extends ChangeNotifier {
   });
 
   Future<void> _load() async {
-    switch (await _media.loadMedia(_collectionId)) {
-      case rd.Ok(:final value):
+    switch (await _media.read(_collectionId)) {
+      case Ok(:final value):
         final previewIds = [
           for (final photo in value.recentPhotos(previewCount))
             photo.attachmentId,
         ];
         _emit(MediaSummaryLoaded(counts: value.counts, previewIds: previewIds));
         if (!_disposed) unawaited(_images.show(this, previewIds));
-      case rd.Failure(:final error):
-        _log.severe('Media summary read failed', error.error, error.stackTrace);
+      case Err():
+        // The repository logged why; the row stays hidden.
+        break;
     }
   }
 

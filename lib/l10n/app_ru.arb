@@ -288,6 +288,9 @@
   "collectionMediaTabLinks": "Ссылки",
   "collectionMediaEmptyTab": "Здесь пока пусто",
   "collectionMediaLoadFailed": "Не удалось загрузить медиа",
+  "collectionMediaLinkOpenFailed": "Не удалось открыть ссылку",
+  "collectionMediaFileMissing": "Этого файла нет на устройстве",
+  "collectionMediaShareFailed": "Не удалось поделиться файлом",
   "collectionMediaPhotoCount": "{count, plural, one{{count} фото} few{{count} фото} many{{count} фото} other{{count} фото}}",
   "@collectionMediaPhotoCount": {
     "placeholders": {
@@ -330,6 +333,8 @@
   "cardEditBrokenLink": "Битая связь",
   "cardEditBrokenLinkSubtitle": "Связанный элемент был удалён",
   "cardEditSaveFailed": "Не удалось сохранить. Попробуйте ещё раз.",
+  "cardEditGone": "Этой карточки больше нет",
+  "cardEditLoadFailed": "Не удалось открыть эту карточку",
   "cardEditSettled": "Приглушена",
   "cardEditSettledSubtitle": "Остаётся в истории, но уже не актуальна",
   "cardEditEmphasized": "Выделена",

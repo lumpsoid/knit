@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/collection_media/domain/collection_media_models.dart';
+import 'package:knit/shared/media/models/collection_media.dart';
+import 'package:knit/shared/media/models/media_item.dart';
+import 'package:knit/shared/media/models/media_kind.dart';
 
 void main() {
   MediaItem item(
@@ -67,11 +69,11 @@ void main() {
       expect(link.attachmentId, isNull);
     });
 
-    test('maps card kinds to tabs and back', () {
+    test('maps card kinds to media kinds', () {
       expect(item('c', CardKind.image, DateTime(2026)).kind, MediaKind.photo);
-      for (final kind in MediaKind.values) {
-        expect(MediaKind.fromCardKind(kind.cardKind), kind);
-      }
+      expect(MediaKind.fromCardKind(CardKind.audio), MediaKind.audio);
+      expect(MediaKind.fromCardKind(CardKind.file), MediaKind.file);
+      expect(MediaKind.fromCardKind(CardKind.link), MediaKind.link);
     });
 
     test('a blank caption reads as null', () {
@@ -104,7 +106,7 @@ void main() {
       expect(counts.audio, 0);
       expect(counts.total, 5);
       expect(counts.of(MediaKind.photo), 3);
-      expect(CollectionMedia.empty.counts.isEmpty, isTrue);
+      expect(CollectionMedia(const []).counts.isEmpty, isTrue);
     });
 
     test('recentPhotos takes the newest photos only', () {
@@ -135,17 +137,6 @@ void main() {
     test('byCardId finds an item or returns null', () {
       expect(media.byCardId('d')!.kind, MediaKind.link);
       expect(media.byCardId('zz'), isNull);
-    });
-
-    test('byMonth groups under month headers, newest month first', () {
-      final months = CollectionMedia.byMonth(media.ofKind(MediaKind.photo));
-      expect(months.map((m) => m.month), [
-        DateTime(2026, 5),
-        DateTime(2026, 3),
-      ]);
-      expect(months.first.items.map((i) => i.cardId), ['e', 'c']);
-      expect(months.last.items.map((i) => i.cardId), ['a']);
-      expect(CollectionMedia.byMonth(const []), isEmpty);
     });
   });
 }

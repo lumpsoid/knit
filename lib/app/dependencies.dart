@@ -5,6 +5,7 @@ import 'package:knit/app/app_graph.dart';
 import 'package:knit/app/composition.dart';
 import 'package:knit/app/device_eraser.dart';
 import 'package:knit/app/startup/app_startup.dart';
+import 'package:knit/core/attachments/domain/attachment_read_repository.dart';
 import 'package:knit/core/attachments/domain/attachment_write_repository.dart';
 import 'package:knit/core/attachments/domain/image_picker_port.dart';
 import 'package:knit/core/attachments/infra/image_picker_adapter.dart';
@@ -17,8 +18,7 @@ import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/core/recents/infra/infra.dart';
 import 'package:knit/features/card_reader/card_reader_repository.dart';
 import 'package:knit/features/collection/presentation/collection_route_args.dart';
-import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
-import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
+import 'package:knit/features/card_edit/infra/card_edit_target_repository.dart';
 import 'package:knit/features/collection_widget/collection_widget_targets_repository.dart';
 import 'package:knit/shared/identity/profile_repository.dart';
 import 'package:knit/features/share_capture/share_capture_repository.dart';
@@ -27,6 +27,8 @@ import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/audio_playback/audio_playback_mirror.dart';
 import 'package:knit/shared/audio_playback/audioplayers_audio_player.dart';
 import 'package:knit/shared/backup/argon2_identity_key_cipher.dart';
+import 'package:knit/shared/cards/card_sharer.dart';
+import 'package:knit/shared/cards/share_plus_card_sharer.dart';
 import 'package:knit/shared/backup/backup_import_repository.dart';
 import 'package:knit/shared/backup/identity_key_cipher.dart';
 import 'package:knit/shared/collection_widgets/collection_widget_host.dart';
@@ -38,6 +40,7 @@ import 'package:knit/shared/incoming_share/incoming_share_source.dart';
 import 'package:knit/shared/incoming_share/incoming_shares.dart';
 import 'package:knit/shared/incoming_share/receive_sharing_intent_share_source.dart';
 import 'package:knit/shared/links/links_repository.dart';
+import 'package:knit/shared/media/collection_media_repository.dart';
 import 'package:knit/shared/sync_status/sync_status_mirror.dart';
 import 'package:knit/shared/sync_status/sync_status_repository.dart';
 import 'package:knit/shared/url_opener/url_launcher_url_opener.dart';
@@ -63,8 +66,11 @@ final class Dependencies {
     required this.collectionHeaders,
     required this.images,
     required this.attachments,
+    required this.attachmentReads,
     required this.imagePicker,
     required this.collectionMedia,
+    required this.cardSharer,
+    required this.cardEditTargets,
     required this.playback,
     required this.playbackState,
     required this.urls,
@@ -126,8 +132,11 @@ final class Dependencies {
       collectionHeaders: CollectionHeadersMirror(collections),
       images: AttachmentImageCache(attachmentReadRepository: attachmentReads),
       attachments: attachments,
+      attachmentReads: attachmentReads,
       imagePicker: ImagePickerAdapter(),
-      collectionMedia: SyncStoreCollectionMediaReadRepository(graph: graph),
+      collectionMedia: CollectionMediaRepository(graph: graph),
+      cardSharer: SharePlusCardSharer(),
+      cardEditTargets: CardEditTargetRepository(graph: graph),
       playback: playback,
       playbackState: AudioPlaybackMirror(playback),
       urls: UrlLauncherUrlOpener(),
@@ -194,16 +203,26 @@ final class Dependencies {
   /// Stores picked images, audio and files as attachments.
   final AttachmentWriteRepository attachments;
 
+  /// Reads an attachment's bytes back.
+  final AttachmentReadRepository attachmentReads;
+
   /// The platform image picker.
   final ImagePickerPort imagePicker;
 
   /// A collection's media cards (the Media overview and its summary row).
-  final CollectionMediaReadRepository collectionMedia;
+  final CollectionMediaRepository collectionMedia;
+
+  /// The platform share sheet, for a card and its files.
+  final CardSharer cardSharer;
+
+  /// Reads a card Card Edit opens by id, until Card Edit reads its own
+  /// (vc-arch 17).
+  final CardEditTargetRepository cardEditTargets;
 
   /// The app's one audio player.
   final AudioPlayback playback;
 
-  /// [playback] for the Collection, Media and Present pages, not migrated yet.
+  /// [playback] for the Collection and Present pages, not migrated yet.
   final AudioPlaybackMirror playbackState;
 
   /// Opens URLs in the platform browser.

@@ -1,4 +1,4 @@
-import 'package:knit/features/collection_media/domain/collection_media_models.dart';
+import 'package:knit/shared/media/models/media_counts.dart';
 
 /// The Collection Edit page's Media row: how much media the collection holds
 /// and its newest photos.

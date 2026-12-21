@@ -1388,6 +1388,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load media'**
   String get collectionMediaLoadFailed;
 
+  /// No description provided for @collectionMediaLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this link'**
+  String get collectionMediaLinkOpenFailed;
+
+  /// No description provided for @collectionMediaFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This file isn\'t on this device'**
+  String get collectionMediaFileMissing;
+
+  /// No description provided for @collectionMediaShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share this file'**
+  String get collectionMediaShareFailed;
+
   /// No description provided for @collectionMediaPhotoCount.
   ///
   /// In en, this message translates to:
@@ -1513,6 +1531,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That didn\'t save. Please try again.'**
   String get cardEditSaveFailed;
+
+  /// No description provided for @cardEditGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This card is gone'**
+  String get cardEditGone;
+
+  /// No description provided for @cardEditLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this card'**
+  String get cardEditLoadFailed;
 
   /// No description provided for @cardEditSettled.
   ///

@@ -23,7 +23,6 @@ import 'package:knit/features/card_edit/infra/sync_store_card_edit_timeline_prev
 import 'package:knit/features/card_edit/presentation/card_edit_module.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_route_args.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';
-import 'package:knit/shared/cards/share_plus_card_sharer.dart';
 import 'package:knit/features/collection/infra/sync_store_card_move_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_outline_read_repository.dart';
 import 'package:knit/features/collection/infra/sync_store_recent_files_read_repository.dart';
@@ -32,7 +31,6 @@ import 'package:knit/features/collection/infra/sync_store_collection_write_repos
 import 'package:knit/features/collection/infra/url_launcher_link_launcher.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
-import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/collection_present/infra/shared_preferences_present_progress_repository.dart';
 import 'package:knit/features/collection_present/infra/shared_screen_awake.dart';
 import 'package:knit/features/collection_present/infra/sync_store_present_read_repository.dart';
@@ -48,8 +46,6 @@ import 'package:knit/features/collection_share/presentation/collection_share_imp
 import 'package:knit/features/collection_share/infra/sync_store_collection_copy_repositories.dart';
 import 'package:knit/features/collection_share/presentation/collection_share_scope.dart';
 import 'package:knit/features/collection_share/presentation/imported_collection_controller.dart';
-import 'package:knit/features/collection_media/presentation/collection_media_module.dart';
-import 'package:knit/features/collection_media/presentation/collection_media_scope.dart';
 import 'package:knit/features/connections/infra/sync_store_connections_read_repository.dart';
 import 'package:knit/features/connections/infra/sync_store_mention_read_repository.dart';
 import 'package:knit/features/connections/presentation/connections_controller.dart';
@@ -215,10 +211,6 @@ void bootstrap(AppConfig config) {
   CollectionScope.setCardEditRouteArgsWriter(cardEditRouteArgs);
   CardEditScope.setRouteArgs(cardEditRouteArgs);
 
-  // The Collection Media overview (§4.2): a long-press there opens the item's
-  // card through the Card Edit carrier.
-  CollectionMediaScope.setCardEditRouteArgsWriter(cardEditRouteArgs);
-
   // Id minting behind the IdGenerator port (spec §6.1).
   const ids = UuidIdGenerator();
 
@@ -227,7 +219,6 @@ void bootstrap(AppConfig config) {
   final imageCache = dependencies.images;
   TimelineScope.setImages(imageCache.state);
   CollectionScope.setImages(imageCache.state);
-  CollectionMediaScope.setImages(imageCache.state);
   CardEditScope.setImages(imageCache.state);
   ConnectionsScope.setImages(imageCache.state);
 
@@ -317,7 +308,7 @@ void bootstrap(AppConfig config) {
       recentFilesReadRepository: SyncStoreRecentFilesReadRepository(
         graph: graph,
       ),
-      sharer: SharePlusCardSharer(),
+      sharer: dependencies.cardSharer,
       linkLauncher: UrlLauncherLinkLauncher(dependencies.urls),
       collections: collections,
       cardLinks: cardLinks,
@@ -330,7 +321,6 @@ void bootstrap(AppConfig config) {
   final playback = dependencies.playback;
   final playbackState = dependencies.playbackState;
   CollectionScope.setPlayback(playback, playbackState);
-  CollectionMediaScope.setPlayback(playback, playbackState);
 
   // Presenting a collection (§4.9), from the Collection app bar's ⋮ sheet: a
   // carrier names the collection, and a fresh controller per page plans it
@@ -409,15 +399,6 @@ void bootstrap(AppConfig config) {
       imagePicker: ImagePickerAdapter(),
       imageOptimizer: imageOptimizer,
       filePicker: const FilePickerAdapter(),
-    ).controller,
-  );
-  CollectionMediaScope.setFactory(
-    () => CollectionMediaModule(
-      readRepository: SyncStoreCollectionMediaReadRepository(graph: graph),
-      attachmentReadRepository: SyncStoreAttachmentReadRepository(graph: graph),
-      imageCache: imageCache,
-      sharer: SharePlusCardSharer(),
-      urls: dependencies.urls,
     ).controller,
   );
 
