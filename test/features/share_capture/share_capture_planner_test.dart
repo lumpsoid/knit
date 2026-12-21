@@ -1,17 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/core/ordering/fractional_index.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/share_capture/domain/share_capture_planner.dart';
-import 'package:knit/features/share_capture/domain/shared_item.dart';
+import 'package:knit/features/share_capture/share_capture_planner.dart';
+import 'package:knit/shared/incoming_share/models/shared_item.dart';
 
 void main() {
-  const planner = ShareCapturePlanner();
-
   SharedFile file(String name, String mime) =>
       SharedFile(path: '/cache/$name', mime: mime, name: name);
 
   test('one card per item, in the order shared', () {
-    final cards = planner.plan([
+    final cards = ShareCapturePlanner.plan([
       const SharedText('hello'),
       file('a.jpg', 'image/jpeg'),
       file('b.m4a', 'audio/mp4'),
@@ -30,7 +28,7 @@ void main() {
   });
 
   test('positions start at first() in an empty collection and ascend', () {
-    final cards = planner.plan([
+    final cards = ShareCapturePlanner.plan([
       const SharedText('a'),
       const SharedText('b'),
       const SharedText('c'),
@@ -43,7 +41,7 @@ void main() {
 
   test('cards are appended after the last position', () {
     const last = 'a5';
-    final cards = planner.plan([
+    final cards = ShareCapturePlanner.plan([
       const SharedText('a'),
       const SharedText('b'),
     ], lastPosition: last);
@@ -52,7 +50,7 @@ void main() {
   });
 
   test('a bare http(s) URL becomes a link card', () {
-    final cards = planner.plan([
+    final cards = ShareCapturePlanner.plan([
       const SharedText('  https://example.com/a?b=1 \n'),
       const SharedText('http://example.org'),
     ]);
@@ -61,7 +59,7 @@ void main() {
   });
 
   test('text around a URL, or a non-web scheme, stays a text card', () {
-    final cards = planner.plan([
+    final cards = ShareCapturePlanner.plan([
       const SharedText('Read this https://example.com'),
       const SharedText('mailto:a@b.c'),
       const SharedText('example.com'),
@@ -70,7 +68,7 @@ void main() {
   });
 
   test('blank text is dropped', () {
-    final cards = planner.plan([
+    final cards = ShareCapturePlanner.plan([
       const SharedText('   '),
       const SharedText('kept'),
     ]);

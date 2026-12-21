@@ -1484,7 +1484,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get shareCaptureTitle => 'Сохранить в Knit';
 
   @override
-  String get shareCaptureSearchHint => 'Найти коллекцию';
+  String get collectionPickerSearchHint => 'Найти коллекцию';
 
   @override
   String get shareCaptureNewCollection => 'Новая коллекция';
@@ -1493,10 +1493,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get shareCaptureEmpty => 'Коллекций пока нет — создайте новую';
 
   @override
-  String get shareCaptureNoMatches => 'Подходящих коллекций нет';
+  String get collectionPickerNoMatches => 'Подходящих коллекций нет';
 
   @override
-  String get shareCaptureLoadError => 'Не удалось загрузить коллекции';
+  String get collectionPickerLoadError => 'Не удалось загрузить коллекции';
 
   @override
   String get shareCaptureSaveError =>

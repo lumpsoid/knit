@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:knit/app/dependencies.dart';
+import 'package:knit/app/incoming/onboard_requests_gate.dart';
+import 'package:knit/app/incoming/timeline_requests_gate.dart';
 import 'package:knit/app/startup/launch_destination.dart';
 import 'package:knit/app/startup/launch_page.dart';
 import 'package:knit/app/startup/startup_state.dart';
@@ -47,11 +49,25 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
     ),
     GoRoute(
       path: OnboardRoute.path,
-      builder: (context, state) => const OnboardPage(),
+      // No identity yet: shares and widget taps are refused.
+      builder: (context, state) => OnboardRequestsGate(
+        shares: dependencies.incomingShares,
+        widgets: dependencies.collectionWidgets,
+        child: const OnboardPage(),
+      ),
     ),
     GoRoute(
       path: TimelineRoute.path,
-      builder: (context, state) => const TimelinePage(),
+      // Shares and widget taps open over the Timeline.
+      builder: (context, state) => TimelineRequestsGate(
+        shares: dependencies.incomingShares,
+        widgets: dependencies.collectionWidgets,
+        shareCapture: dependencies.shareCapture,
+        widgetTargets: dependencies.collectionWidgetTargets,
+        collectionRouteArgs: dependencies.collectionRouteArgs,
+        timeline: dependencies.timelineChannel,
+        child: const TimelinePage(),
+      ),
     ),
     GoRoute(
       path: ProfileRoute.path,

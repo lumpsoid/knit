@@ -1450,7 +1450,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareCaptureTitle => 'Save to Knit';
 
   @override
-  String get shareCaptureSearchHint => 'Find a collection';
+  String get collectionPickerSearchHint => 'Find a collection';
 
   @override
   String get shareCaptureNewCollection => 'New collection';
@@ -1460,10 +1460,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No collections yet — create one to save into';
 
   @override
-  String get shareCaptureNoMatches => 'No matching collections';
+  String get collectionPickerNoMatches => 'No matching collections';
 
   @override
-  String get shareCaptureLoadError => 'Couldn\'t load your collections';
+  String get collectionPickerLoadError => 'Couldn\'t load your collections';
 
   @override
   String get shareCaptureSaveError => 'Couldn\'t save everything — try again';

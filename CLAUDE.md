@@ -205,7 +205,12 @@ is up to the principles. `profile` moved first (`lib/features/profile/`:
 flat files, `models/`, a concrete `ProfileRepository` over the `AppGraph`,
 controller tests over `SyncStore.inMemory()`); later migrations build on it.
 `collection_edit` followed, with the first shared module, `lib/shared/collections/`
-(`CollectionsRepository`, below).
+(`CollectionsRepository`, below). `share_capture` and `collection_widget`
+moved their processes to `lib/shared/incoming_share/` and
+`lib/shared/collection_widgets/` and their gates to `lib/app/incoming/`.
+`Dependencies.collectionRouteArgs` and `Dependencies.timelineChannel` are
+temporary: the gates reach the unmigrated Collection and Timeline through
+them until those migrate (vc-arch 18, 15).
 
 The scaffolding migrated features use: `lib/core/result.dart` (the plain
 sealed `Result`/`Ok`/`Err`; `result_dart` stays until nothing uses it),
@@ -654,15 +659,30 @@ a migrated one opens gets a route too (the Media overview,
   collection). The manifest lists them in `included` (version 2; a
   single-collection file stays version 1); the policy validates each one
   against its own owner and scope, and the import opens the primary.
-- `share_capture` (§4.7, lightweight, **Android only**) takes text, photos and
+- `share_capture` (§4.7, migrated, **Android only**) takes text, photos and
   files shared from other apps (`receive_sharing_intent`; `ACTION_SEND` /
-  `SEND_MULTIPLE` filters, activity `singleTask`). The app-wide
-  `IncomingShareController` holds the pending share. An `IncomingShareGate`
-  wraps the Timeline page, which opens `ShareCapturePage` (pick or create a
-  collection), and the Onboard page, which drops the share with "Set up Knit
-  first". The pure `ShareCapturePlanner` makes one card per item, appended
-  after the tail: a bare http(s) URL becomes a link card, other text a text
-  card, and a file an image, audio or file card by its mime.
+  `SEND_MULTIPLE` filters, activity `singleTask`). The pending share is the
+  long-lived `IncomingShares` (`lib/shared/incoming_share/`, in `Dependencies`:
+  `start` / `watch` / `take`) over the `IncomingShareSource` boundary
+  (`ReceiveSharingIntentShareSource`, `NoIncomingShareSource` off Android).
+  The feature is flat: `ShareCapturePage` over `ShareCaptureController`
+  (sealed `ShareCaptureState`; `saveTo` / `saveToNew` return a sealed
+  `SaveOutcome`) and the concrete `ShareCaptureRepository`. The pure
+  `ShareCapturePlanner` makes one card per item, appended after the tail: a
+  bare http(s) URL becomes a link card, other text a text card, and a file an
+  image, audio or file card by its mime. Each card is its own write, so a
+  failed save keeps the cards before it.
+- Requests from outside the app are routed in `lib/app/incoming/`
+  (composition, like `router.dart`, since they reach several features).
+  `router.dart` wraps the Timeline route in `TimelineRequestsGate` and the
+  Onboard route in `OnboardRequestsGate`. The Timeline gate shows one request
+  at a time: a share goes where the pure `IncomingSharePlan` says (a `.knitc`
+  file → the collection_share import, else `ShareCapturePage`), and the
+  Timeline is refreshed whenever the capture page closes; a widget tap goes
+  where `CollectionWidgets.resolve` says. The Onboard gate takes each request
+  and refuses it ("Set up Knit first" for a share or a widget being set up).
+  Both pickers (capture, widget) render the shared `lib/ui/collection_picker.dart`
+  over `CollectionTitle`s, filtered by `CollectionTitle.matches`.
 - `lib/shared/audio_playback/` is the app's one audio player, a long-lived
   process (in `Dependencies`): `AudioPlayback.watch()` streams the sealed
   `PlaybackState` (`PlaybackIdle | PlaybackActive`), and `toggle(source)` /
@@ -792,20 +812,27 @@ a migrated one opens gets a route too (the Media overview,
   `SharedScreenAwake` refcounts the wakelock, and the page counts its stacked
   instances before it restores the system bars.
 
-- `collection_widget` (lightweight, **Android only**) is the home-screen widget
+- `collection_widget` (migrated, **Android only**) is the home-screen widget
   that opens Knit on one collection. Native side (`android/.../knit/`):
   `CollectionWidgetProvider` draws a title tile from SharedPreferences
   (`CollectionWidgetStore`). `CollectionWidgetConfigureActivity` accepts a
   newly placed widget right away and hands the pick to MainActivity. The
   `knit/collection_widget` method channel (`CollectionWidgetChannel`) carries
-  requests in and bindings and tiles out. Dart side: the app-wide
-  `CollectionWidgetController` holds the pending request, and a
-  `CollectionWidgetGate` handles it. The Timeline's gate opens the collection,
-  or the `CollectionWidgetPickerPage` for a widget being set up; the Onboard
-  gate refuses setup. While attached, the controller republishes tiles through
-  the pure `CollectionWidgetTilePlanner` on every
-  `CollectionsRepository.watchAll` event and whenever the app is hidden. A deleted collection's widget shows
-  "removed" and taps through to the picker.
+  requests in and bindings and tiles out. Dart side: the long-lived
+  `CollectionWidgets` (`lib/shared/collection_widgets/`, in `Dependencies`)
+  over the `CollectionWidgetHost` boundary
+  (`MethodChannelCollectionWidgetHost`, `NoCollectionWidgetHost` off
+  Android) holds the pending request (`start` / `watch` / `take`).
+  `resolve(request)` turns it into a sealed `CollectionWidgetTap`
+  (`OpenBoundCollection` / `BoundCollectionRemoved`, which redraws the tiles /
+  `ChooseWidgetCollection`), which `TimelineRequestsGate` shows: the
+  collection, or the feature's `CollectionWidgetPickerPage` (its controller's
+  `choose` returns a `BindOutcome`). `keepTilesCurrent()` returns a
+  `TileKeeping` handle (the Timeline gate holds it, refreshes it on hide and
+  stops it on dispose): tiles are redrawn through the pure
+  `CollectionWidgetTilePlanner` on every `CollectionsRepository.watchAll`
+  event, coalesced, and an unchanged plan isn't re-sent. A deleted
+  collection's widget shows "removed" and taps through to the picker.
   A live tile also has a ✎ quick-input button (`QuickInputRequest`): the gate
   opens the collection with `CollectionRouteArgs.quickInput`, so the composer
   autofocuses, a bare URL is sent as a link card (`CardKind.forText`), and the

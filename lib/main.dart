@@ -35,7 +35,6 @@ import 'package:knit/features/collection/infra/sync_store_collection_read_reposi
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
 import 'package:knit/features/collection/infra/url_launcher_link_launcher.dart';
 import 'package:knit/features/collection/presentation/collection_controller.dart';
-import 'package:knit/features/collection/presentation/collection_route_args.dart';
 import 'package:knit/features/collection/presentation/collection_scope.dart';
 import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/collection_present/infra/shared_preferences_present_progress_repository.dart';
@@ -55,10 +54,6 @@ import 'package:knit/features/collection_share/presentation/collection_share_sco
 import 'package:knit/features/collection_share/presentation/imported_collection_controller.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_module.dart';
 import 'package:knit/features/collection_media/presentation/collection_media_scope.dart';
-import 'package:knit/features/collection_widget/infra/infra.dart';
-import 'package:knit/features/collection_widget/presentation/collection_widget_controller.dart';
-import 'package:knit/features/collection_widget/presentation/collection_widget_picker_controller.dart';
-import 'package:knit/features/collection_widget/presentation/collection_widget_scope.dart';
 import 'package:knit/features/connections/infra/sync_store_connections_read_repository.dart';
 import 'package:knit/features/connections/infra/sync_store_mention_read_repository.dart';
 import 'package:knit/features/connections/presentation/connections_controller.dart';
@@ -72,10 +67,6 @@ import 'package:knit/features/search/domain/search_filter.dart';
 import 'package:knit/features/search/infra/sync_store_search_read_repository.dart';
 import 'package:knit/features/search/presentation/search_controller.dart';
 import 'package:knit/features/settings/domain/app_preferences.dart';
-import 'package:knit/features/share_capture/infra/infra.dart';
-import 'package:knit/features/share_capture/presentation/incoming_share_controller.dart';
-import 'package:knit/features/share_capture/presentation/share_capture_controller.dart';
-import 'package:knit/features/share_capture/presentation/share_capture_scope.dart';
 import 'package:knit/features/settings/infra/shared_preferences_settings_repository.dart';
 import 'package:knit/features/settings/infra/sync_store_settings_identity_repository.dart';
 import 'package:knit/features/settings/infra/sync_store_settings_wipe_repository.dart';
@@ -89,7 +80,6 @@ import 'package:knit/features/timeline/infra/sync_store_timeline_hub_repository.
 import 'package:knit/features/timeline/infra/sync_store_timeline_owner_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
-import 'package:knit/features/timeline/infra/timeline_channel_notifier.dart';
 import 'package:knit/features/timeline/presentation/timeline_module.dart';
 import 'package:knit/features/timeline/presentation/timeline_scope.dart';
 
@@ -184,7 +174,7 @@ void bootstrap(AppConfig config) {
   // Collection and Settings (and any future feature) emit a RefreshChannelEvent
   // after a write/restore/wipe; the Timeline observes it and re-reads the home
   // feed. The producer gets the emitter half, the consumer the reader half.
-  final timelineChannel = TimelineChannelNotifier();
+  final timelineChannel = dependencies.timelineChannel;
 
   const settingsRepository = SharedPreferencesSettingsRepository();
   SettingsScope.setFactory(
@@ -230,7 +220,7 @@ void bootstrap(AppConfig config) {
 
   // The route-args carrier (cross_feature.md §2): Timeline writes the target
   // collection, the Collection page reads it on entry.
-  final routeArgs = InMemoryCollectionRouteArgsStore();
+  final routeArgs = dependencies.collectionRouteArgs;
   TimelineScope.setRouteArgsWriter(routeArgs);
   CollectionScope.setRouteArgs(routeArgs);
   // ...and writes it itself to open the collection a selection moved into.
@@ -472,52 +462,11 @@ void bootstrap(AppConfig config) {
     ),
   );
 
-  // Share-sheet capture (§4.7): one app-wide receiver collects what other apps
-  // share into Knit (Android only — other platforms have no share target); the
-  // Timeline's gate opens a capture screen per share, which appends the items
-  // to a picked or new collection and refreshes the home feed.
-  final incomingShares = IncomingShareController(
-    source: ReceiveSharingIntentShareSource(),
-  );
-  if (Platform.isAndroid) incomingShares.start();
-  ShareCaptureScope.setIncoming(incomingShares);
-  ShareCaptureScope.setCollectionRouteArgsWriter(routeArgs);
-  ShareCaptureScope.setFactory(
-    (items) => ShareCaptureController(
-      items: items,
-      readRepository: SyncStoreShareCaptureReadRepository(graph: graph),
-      writeRepository: SyncStoreShareCaptureWriteRepository(
-        graph: graph,
-        ids: ids,
-        attachments: SyncStoreAttachmentWriteRepository(graph: graph, ids: ids),
-      ),
-      timelineChannel: timelineChannel,
-    ),
-  );
-
-  // Home-screen collection widgets (Android only): a tap opens its collection,
-  // a newly placed (or orphaned) widget opens a picker; the Timeline's gate
-  // handles both and keeps every widget's title current after renames and
-  // deletes.
-  if (Platform.isAndroid) {
-    final widgetHost = MethodChannelCollectionWidgetHost();
-    final widgetRead = SyncStoreCollectionWidgetReadRepository(graph: graph);
-    final collectionWidgets = CollectionWidgetController(
-      source: widgetHost,
-      host: widgetHost,
-      readRepository: widgetRead,
-      collections: collections,
-    )..start();
-    CollectionWidgetScope.setController(collectionWidgets);
-    CollectionWidgetScope.setCollectionRouteArgsWriter(routeArgs);
-    CollectionWidgetScope.setPickerFactory(
-      (widgetId) => CollectionWidgetPickerController(
-        widgetId: widgetId,
-        readRepository: widgetRead,
-        host: widgetHost,
-      ),
-    );
-  }
+  // Shares from other apps (§4.7) and home-screen widget taps: received from
+  // launch on (Android only; elsewhere nothing arrives). The Timeline's gate
+  // hands each to its feature; the Onboard gate refuses them.
+  unawaited(dependencies.incomingShares.start());
+  unawaited(dependencies.collectionWidgets.start());
 
   runApp(KnitApp(config: config, dependencies: dependencies));
 }

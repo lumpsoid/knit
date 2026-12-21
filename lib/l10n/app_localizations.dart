@@ -2504,11 +2504,11 @@ abstract class AppLocalizations {
   /// **'Save to Knit'**
   String get shareCaptureTitle;
 
-  /// No description provided for @shareCaptureSearchHint.
+  /// No description provided for @collectionPickerSearchHint.
   ///
   /// In en, this message translates to:
   /// **'Find a collection'**
-  String get shareCaptureSearchHint;
+  String get collectionPickerSearchHint;
 
   /// No description provided for @shareCaptureNewCollection.
   ///
@@ -2522,17 +2522,17 @@ abstract class AppLocalizations {
   /// **'No collections yet — create one to save into'**
   String get shareCaptureEmpty;
 
-  /// No description provided for @shareCaptureNoMatches.
+  /// No description provided for @collectionPickerNoMatches.
   ///
   /// In en, this message translates to:
   /// **'No matching collections'**
-  String get shareCaptureNoMatches;
+  String get collectionPickerNoMatches;
 
-  /// No description provided for @shareCaptureLoadError.
+  /// No description provided for @collectionPickerLoadError.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load your collections'**
-  String get shareCaptureLoadError;
+  String get collectionPickerLoadError;
 
   /// No description provided for @shareCaptureSaveError.
   ///

@@ -1,173 +1,176 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knit/shared/cards/models/card_kind.dart';
-import 'package:knit/features/share_capture/domain/share_capture_failure.dart';
-import 'package:knit/features/share_capture/domain/share_capture_models.dart';
-import 'package:knit/features/share_capture/domain/share_capture_read_repository.dart';
-import 'package:knit/features/share_capture/domain/share_capture_write_repository.dart';
-import 'package:knit/features/share_capture/domain/shared_item.dart';
-import 'package:knit/features/share_capture/presentation/share_capture_controller.dart';
-import 'package:knit/features/share_capture/presentation/share_capture_state.dart';
-import 'package:knit/features/timeline/domain/timeline_channel.dart';
-import 'package:logging/logging.dart';
-import 'package:result_dart/result_dart.dart';
+import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/attachments/attachments.dart';
+import 'package:knit/core/ids/uuid_id_generator.dart';
+import 'package:knit/features/share_capture/share_capture_controller.dart';
+import 'package:knit/features/share_capture/share_capture_message.dart';
+import 'package:knit/features/share_capture/share_capture_outcomes.dart';
+import 'package:knit/features/share_capture/share_capture_repository.dart';
+import 'package:knit/features/share_capture/share_capture_state.dart';
+import 'package:knit/shared/collections/models/collection_title.dart';
+import 'package:knit/shared/incoming_share/models/shared_item.dart';
+import 'package:knit/sync/sync.dart';
 
-class _FakeRead implements ShareCaptureReadRepository {
-  Result<List<ShareTarget>, ShareCaptureFailure> targets = const Ok([
-    ShareTarget(collectionId: 'c1', title: 'Coffee'),
-    ShareTarget(collectionId: 'c2', title: 'Travel plans'),
-  ]);
-  Result<String?, ShareCaptureFailure> tail = const Ok('a3');
+import '../../support/links.dart';
 
-  @override
-  Future<Result<List<ShareTarget>, ShareCaptureFailure>> loadTargets() async =>
-      targets;
-
-  @override
-  Future<Result<String?, ShareCaptureFailure>> lastCardPosition(
-    String collectionId,
-  ) async => tail;
-}
-
-class _FakeWrite implements ShareCaptureWriteRepository {
-  final List<String> created = [];
-  final Map<String, List<PlannedCard>> saved = {};
-  bool failSave = false;
-  bool failCreate = false;
-
-  @override
-  Future<Result<String, ShareCaptureFailure>> createCollection(
-    String title,
-  ) async {
-    if (failCreate) return Failure(ShareCaptureWriteFailure('boom'));
-    created.add(title);
-    return Ok('new-${created.length}');
-  }
-
-  @override
-  Future<Result<int, ShareCaptureFailure>> saveCards(
-    String collectionId,
-    List<PlannedCard> cards,
-  ) async {
-    if (failSave) return Failure(ShareCaptureWriteFailure('boom'));
-    saved[collectionId] = cards;
-    return Ok(cards.length);
-  }
-}
-
-class _FakeChannel implements TimelineChannelEmitter {
-  final List<TimelineChannelEvent> events = [];
-
-  @override
-  void emit(TimelineChannelEvent event) => events.add(event);
-}
-
+/// The capture controller over the real [ShareCaptureRepository] and an
+/// in-memory [SyncStore]; a failing store is an unbound [AppGraph].
 void main() {
-  late _FakeRead read;
-  late _FakeWrite write;
-  late _FakeChannel channel;
-  late ShareCaptureController controller;
-
   const items = <SharedItem>[
     SharedText('https://example.com'),
     SharedFile(path: '/c/p.jpg', mime: 'image/jpeg', name: 'p.jpg'),
   ];
 
-  setUp(() {
-    read = _FakeRead();
-    write = _FakeWrite();
-    channel = _FakeChannel();
-    controller = ShareCaptureController(
-      items: items,
-      readRepository: read,
-      writeRepository: write,
-      timelineChannel: channel,
-      logger: Logger('test.share_capture'),
+  late SyncStore store;
+  late AppGraph graph;
+  late Map<String, Uint8List> files;
+
+  ShareCaptureRepository repositoryOver(
+    AppGraph graph, {
+    Future<Uint8List> Function(String path)? readBytes,
+  }) {
+    const ids = UuidIdGenerator();
+    return ShareCaptureRepository(
+      graph: graph,
+      ids: ids,
+      attachments: SyncStoreAttachmentWriteRepository(graph: graph, ids: ids),
+      readBytes:
+          readBytes ??
+          (path) async => files[path] ?? (throw StateError('no $path')),
     );
+  }
+
+  ShareCaptureController controllerOver(
+    ShareCaptureRepository repository, {
+    List<SharedItem> shared = items,
+  }) {
+    final controller = ShareCaptureController(
+      items: shared,
+      repository: repository,
+    );
+    addTearDown(controller.dispose);
+    return controller;
+  }
+
+  List<CollectionTitle> targetsOf(ShareCaptureController controller) =>
+      switch (controller.state) {
+        ShareCaptureReady(:final targets) => targets,
+        final other => throw StateError('not ready: $other'),
+      };
+
+  setUp(() async {
+    store = SyncStore.inMemory();
+    await store.open();
+    graph = AppGraph()
+      ..bindStore(store)
+      ..bindBlobStore(InMemoryAttachmentBlobStore());
+    files = {
+      '/c/p.jpg': Uint8List.fromList([1, 2, 3]),
+    };
+    await seedCollection(store, 'c1', 'Coffee');
+    await seedCollection(store, 'c2', 'Travel plans');
   });
 
   test('load lists the targets, filter narrows them', () async {
+    final controller = controllerOver(repositoryOver(graph));
     await controller.load();
-    expect(controller.state.status, ShareCaptureStatus.ready);
-    expect(controller.state.visibleTargets, hasLength(2));
+    expect(targetsOf(controller), hasLength(2));
 
     controller.filter('TRAVEL');
-    expect(controller.state.visibleTargets.map((t) => t.collectionId), ['c2']);
+    final state = controller.state;
+    expect(state, isA<ShareCaptureReady>());
+    expect((state as ShareCaptureReady).visible.map((t) => t.collectionId), [
+      'c2',
+    ]);
   });
 
-  test('a failed load shows the failure', () async {
-    read.targets = Failure(ShareCaptureLoadFailure('db'));
+  test('a failed load is the load-failed state', () async {
+    final controller = controllerOver(repositoryOver(AppGraph()));
     await controller.load();
-    expect(controller.state.status, ShareCaptureStatus.failed);
+    expect(controller.state, isA<ShareCaptureLoadFailed>());
   });
 
   test('saveTo appends the planned cards after the tail', () async {
+    await seedCard(store, 'k1', 'c1', 'old', 'a3');
+    final controller = controllerOver(repositoryOver(graph));
     await controller.load();
-    final saved = await controller.saveTo(controller.state.targets.first);
+    final coffee = targetsOf(
+      controller,
+    ).firstWhere((t) => t.collectionId == 'c1');
 
-    expect(saved?.collectionId, 'c1');
-    expect(saved?.title, 'Coffee');
-    expect(saved?.cardCount, 2);
-    final cards = write.saved['c1']!;
-    expect(cards.map((c) => c.kind), [CardKind.link, CardKind.image]);
-    expect(cards.first.position.compareTo('a3'), greaterThan(0));
-    expect(channel.events.single, isA<RefreshChannelEvent>());
-    expect(controller.state.saving, isFalse);
-    expect(controller.state.saveFailed, isFalse);
-  });
+    final outcome = await controller.saveTo(coffee);
 
-  test('saveToNew creates the collection and starts it at first()', () async {
-    final saved = await controller.saveToNew('  Inbox  ');
-    expect(write.created, ['Inbox']);
-    expect(saved?.collectionId, 'new-1');
-    expect(saved?.title, 'Inbox');
-    expect(write.saved['new-1']!.first.position, 'a0');
-  });
-
-  test('saveToNew ignores a blank title', () async {
-    expect(await controller.saveToNew('   '), isNull);
-    expect(write.created, isEmpty);
-    expect(controller.state.saveFailed, isFalse);
-  });
-
-  test('a failed write reports saveFailed and still refreshes', () async {
-    write.failSave = true;
-    final saved = await controller.saveTo(
-      const ShareTarget(collectionId: 'c1', title: 'Coffee'),
+    expect(
+      outcome,
+      isA<SharedItemsSaved>()
+          .having((o) => o.collectionId, 'collectionId', 'c1')
+          .having((o) => o.title, 'title', 'Coffee')
+          .having((o) => o.cardCount, 'cardCount', 2),
     );
-    expect(saved, isNull);
-    expect(controller.state.saveFailed, isTrue);
-    expect(controller.state.saving, isFalse);
-    expect(channel.events, hasLength(1));
+    final feed = await store.feed('c1');
+    expect(feed.map((c) => c.content['kind']), ['text', 'link', 'image']);
+    expect(feed[1].position?.compareTo('a3'), greaterThan(0));
+    expect((controller.state as ShareCaptureReady).saving, isFalse);
   });
 
-  test('a failed tail read writes nothing', () async {
-    read.tail = Failure(ShareCaptureLoadFailure('db'));
-    final saved = await controller.saveTo(
-      const ShareTarget(collectionId: 'c1', title: 'Coffee'),
+  test('saveToNew trims the title and starts the feed at a0', () async {
+    final controller = controllerOver(repositoryOver(graph));
+    await controller.load();
+
+    final outcome = await controller.saveToNew('  Inbox  ');
+
+    expect(outcome, isA<SharedItemsSaved>());
+    final saved = outcome as SharedItemsSaved;
+    expect(saved.title, 'Inbox');
+    final created = await store.get(EntityType.collection, saved.collectionId);
+    expect(created?.content['title'], 'Inbox');
+    final feed = await store.feed(saved.collectionId);
+    expect(feed.first.position, 'a0');
+  });
+
+  test('a blank new title is refused and creates nothing', () async {
+    final controller = controllerOver(repositoryOver(graph));
+    await controller.load();
+
+    expect(await controller.saveToNew('   '), isA<SaveRefused>());
+    expect(await store.homeTimeline(), hasLength(2));
+  });
+
+  test('a failed write is SaveFailed and ends the save', () async {
+    files.clear();
+    final controller = controllerOver(repositoryOver(graph));
+    await controller.load();
+
+    final outcome = await controller.saveTo(targetsOf(controller).first);
+
+    expect(
+      outcome,
+      isA<SaveFailed>().having(
+        (o) => o.message,
+        'message',
+        ShareCaptureMessage.saveFailed,
+      ),
     );
-    expect(saved, isNull);
-    expect(write.saved, isEmpty);
-    expect(controller.state.saveFailed, isTrue);
+    expect((controller.state as ShareCaptureReady).saving, isFalse);
   });
 
-  test('a failed create writes no cards', () async {
-    write.failCreate = true;
-    expect(await controller.saveToNew('Inbox'), isNull);
-    expect(write.saved, isEmpty);
-    expect(controller.state.saveFailed, isTrue);
-  });
-
-  test('a second save while one runs is ignored', () async {
-    final first = controller.saveTo(
-      const ShareTarget(collectionId: 'c1', title: 'Coffee'),
+  test('a second save while one runs is refused', () async {
+    final release = Completer<Uint8List>();
+    final controller = controllerOver(
+      repositoryOver(graph, readBytes: (_) => release.future),
     );
-    final second = await controller.saveTo(
-      const ShareTarget(collectionId: 'c2', title: 'Travel plans'),
-    );
-    expect(second, isNull);
-    await first;
-    expect(write.saved.keys, ['c1']);
-  });
+    await controller.load();
+    final targets = targetsOf(controller);
 
-  tearDown(() => controller.dispose());
+    final first = controller.saveTo(targets.first);
+    final second = await controller.saveTo(targets.last);
+    release.complete(Uint8List.fromList([1]));
+
+    expect(second, isA<SaveRefused>());
+    expect(await first, isA<SharedItemsSaved>());
+    expect(await store.feed(targets.last.collectionId), isEmpty);
+  });
 }
