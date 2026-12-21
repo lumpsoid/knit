@@ -4,9 +4,8 @@ import 'package:knit/core/attachments/infra/sync_store_attachment_read_repositor
 import 'package:knit/core/attachments/presentation/attachment_image_cache.dart';
 import 'package:knit/features/collection_edit/media_summary_controller.dart';
 import 'package:knit/features/collection_edit/media_summary_state.dart';
-import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
+import 'package:knit/shared/media/collection_media_repository.dart';
 import 'package:knit/sync/sync.dart';
-import 'package:logging/logging.dart';
 
 /// The Media row over the real media read over an in-memory [SyncStore].
 void main() {
@@ -20,13 +19,12 @@ void main() {
     final graph = AppGraph()..bindStore(store);
     controller = MediaSummaryController(
       collectionId: 'coffee',
-      media: SyncStoreCollectionMediaReadRepository(graph: graph),
+      media: CollectionMediaRepository(graph: graph),
       images: AttachmentImageCache(
         attachmentReadRepository: SyncStoreAttachmentReadRepository(
           graph: graph,
         ),
       ),
-      logger: Logger('test'),
     );
   });
 

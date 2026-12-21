@@ -11,10 +11,10 @@ import 'package:knit/features/collection_edit/collection_edit_outcomes.dart';
 import 'package:knit/features/collection_edit/collection_edit_state.dart';
 import 'package:knit/features/collection_edit/media_summary_controller.dart';
 import 'package:knit/features/collection_edit/media_summary_state.dart';
-import 'package:knit/features/collection_media/domain/collection_media_models.dart';
-import 'package:knit/features/collection_media/domain/collection_media_read_repository.dart';
-import 'package:knit/features/collection_media/presentation/collection_media_route.dart';
+import 'package:knit/features/collection_media/collection_media_route.dart';
 import 'package:knit/l10n/app_localizations.dart';
+import 'package:knit/shared/media/collection_media_repository.dart';
+import 'package:knit/shared/media/models/media_counts.dart';
 import 'package:knit/shared/collections/collections_repository.dart';
 
 /// The Collection Edit page (§4.2/§4.3): a collection's title, description
@@ -36,7 +36,7 @@ final class CollectionEditPage extends StatefulWidget {
   final AttachmentWriteRepository attachments;
   final ImagePickerPort picker;
   final AttachmentImageCache images;
-  final CollectionMediaReadRepository media;
+  final CollectionMediaRepository media;
 
   @override
   State<CollectionEditPage> createState() => _CollectionEditPageState();

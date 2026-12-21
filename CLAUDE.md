@@ -228,8 +228,10 @@ root swap goes through `context.go`: a path pushed over a root that
 pushed from a `Navigator` page lands above it and pops back to it
 (`test/app/router_mixed_navigation_test.dart`). Another feature reaches a
 migrated page through its `<Feature>Route.path` file only. An unmigrated page
-a migrated one opens gets a route too (the Media overview,
-`CollectionMediaRoute`), taking its id from the path.
+a migrated one opens gets a route too, taking its id from the path: Card
+Edit's `/cards/:id/edit` (`CardEditRoute`, which the Media overview opens) reads
+the card through `CardEditTargetRepository` into the same input the Collection
+page still writes to its carrier, until Card Edit reads its own (vc-arch 17).
 
 ## Conventions
 
@@ -693,9 +695,11 @@ a migrated one opens gets a route too (the Media overview,
   (by attachment id) or an `UnsavedClip` (a staged recording, the same bytes
   object); `state.phaseOf(source)` is that clip's phase, or null. The
   boundary is `AudioPlayerPort` (`AudioPlayersAudioPlayer`, which catches
-  and logs). The Collection and Media pages read it through the temporary
+  and logs). The Collection page reads it through the temporary
   `AudioPlaybackMirror` (`Dependencies.playbackState`); a `PresentController`
-  holds its own. `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`,
+  holds its own, and the Media page watches it directly (one `StreamBuilder`
+  for the mini player, and one per audio row that rebuilds only on its clip's
+  phase). `lib/ui/` holds the shared view pieces: `AudioMiniPlayer`,
   `PlaybackFailureText`, the feed's `AudioCardChip` / `FileCardChip` (slides draw them
   too), `CardSelectableText` (links in card text via `shared/cards`' `TextLinks`; the
   feed passes a `CardTextSelection` so a tap first clears a showing selection,
@@ -713,7 +717,15 @@ a migrated one opens gets a route too (the Media overview,
   (`/collections/:id/edit`, opened from the Collection page) is two
   controllers over it: `CollectionEditController` (details, guarded save and
   cover pick/remove, returned outcomes) and `MediaSummaryController` (the
-  Media row, still over collection_media's read port).
+  Media row, over `lib/shared/media/`).
+- `lib/shared/media/` is a collection's media: the concrete
+  `CollectionMediaRepository.read(id)` → `CollectionMedia` (photo, audio, file
+  and link cards newest first, `MediaItem.fromCard` decides what is media;
+  counts, photos). `collection_media` (`/collections/:id/media`, migrated,
+  flat) is the overview over it: `CollectionMediaController` (sealed state;
+  `CollectionMediaReady` groups each kind by `MediaMonth`), `shareFile` /
+  `openLink` returning a `MediaOpenOutcome`, one open at a time; a failure is
+  a snackbar. A long-press opens the card at `CardEditRoute.path`.
 - Decoded attachment images go through one shared `AttachmentImageCache`
   (`lib/core/attachments/presentation/`): shells `show(owner, ids)` /
   `release(owner)`, pages read `AttachmentImageCacheState` via their scope.

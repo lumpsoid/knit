@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knit/app/app_graph.dart';
+import 'package:knit/core/result.dart';
 import 'package:knit/core/attachments/domain/picked_file.dart';
 import 'package:knit/core/attachments/domain/picked_image.dart';
 import 'package:knit/core/attachments/infra/in_memory_attachment_blob_store.dart';
@@ -9,18 +10,21 @@ import 'package:knit/core/attachments/infra/sync_store_attachment_write_reposito
 import 'package:knit/core/ids/uuid_id_generator.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/collection/infra/sync_store_collection_write_repository.dart';
-import 'package:knit/features/collection_media/infra/sync_store_collection_media_read_repository.dart';
 import 'package:knit/features/timeline/infra/sync_store_timeline_write_repository.dart';
+import 'package:knit/shared/media/collection_media_failure.dart';
+import 'package:knit/shared/media/collection_media_repository.dart';
+import 'package:knit/shared/media/models/collection_media.dart';
 import 'package:knit/sync/sync.dart';
+import 'package:logging/logging.dart';
 
-/// The media read over a real in-memory [SyncStore]: only media cards of the
+/// [CollectionMediaRepository] over a real in-memory [SyncStore]: only media cards of the
 /// target collection come back, with file metadata resolved and deleted cards
 /// dropped.
 void main() {
   late SyncStoreTimelineWriteRepository timelineWrite;
   late SyncStoreCollectionWriteRepository cards;
   late SyncStoreAttachmentWriteRepository attachments;
-  late SyncStoreCollectionMediaReadRepository read;
+  late CollectionMediaRepository media;
 
   setUp(() async {
     final graph = AppGraph();
@@ -32,8 +36,14 @@ void main() {
     timelineWrite = SyncStoreTimelineWriteRepository(graph: graph, ids: ids);
     cards = SyncStoreCollectionWriteRepository(graph: graph, ids: ids);
     attachments = SyncStoreAttachmentWriteRepository(graph: graph, ids: ids);
-    read = SyncStoreCollectionMediaReadRepository(graph: graph);
+    media = CollectionMediaRepository(graph: graph);
   });
+
+  Future<CollectionMedia> readOk(String collectionId) async =>
+      switch (await media.read(collectionId)) {
+        Ok(:final value) => value,
+        Err(:final failure) => fail('read failed: $failure'),
+      };
 
   Future<String> addCard(
     String collectionId,
@@ -83,20 +93,36 @@ void main() {
     await cards.deleteCard(gone);
     await addCard(other, CardKind.link, 'a0', text: 'elsewhere.io');
 
-    final media = (await read.loadMedia(colId)).getOrThrow();
+    final read = await readOk(colId);
 
-    expect(media.items.map((i) => i.cardId).toSet(), {photo, file, link});
-    expect(media.counts.photos, 1);
-    expect(media.counts.files, 1);
-    expect(media.counts.links, 1);
-    final fileItem = media.byCardId(file)!;
+    expect(read.items.map((i) => i.cardId).toSet(), {photo, file, link});
+    expect(read.counts.photos, 1);
+    expect(read.counts.files, 1);
+    expect(read.counts.links, 1);
+    final fileItem = read.byCardId(file)!;
     expect(fileItem.fileName, 'ticket.pdf');
     expect(fileItem.fileSize, 3);
-    expect(media.byCardId(photo)!.attachmentId, photoAtt);
+    expect(read.byCardId(photo)!.attachmentId, photoAtt);
   });
 
   test('an empty collection has no media', () async {
     final colId = (await timelineWrite.createCollection('Empty')).getOrThrow();
-    expect((await read.loadMedia(colId)).getOrThrow().isEmpty, isTrue);
+    expect((await readOk(colId)).isEmpty, isTrue);
+  });
+
+  test('a store error is a storage failure', () async {
+    final unbound = CollectionMediaRepository(
+      graph: AppGraph(),
+      logger: Logger('test'),
+    );
+
+    expect(
+      await unbound.read('any'),
+      isA<Err<CollectionMedia, CollectionMediaFailure>>().having(
+        (e) => e.failure,
+        'failure',
+        CollectionMediaFailure.storage,
+      ),
+    );
   });
 }

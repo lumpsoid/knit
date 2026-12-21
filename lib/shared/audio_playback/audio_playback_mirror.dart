@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:knit/shared/audio_playback/audio_playback.dart';
 import 'package:knit/shared/audio_playback/models/playback_state.dart';
 
-/// [AudioPlayback.watch] as a [ValueListenable], for the Collection, Media
-/// overview and Present pages, which read playback inside their builders and
-/// are not migrated yet. Delete it once all three are (vc-arch
-/// collection-media, collection-present and collection tasks).
+/// [AudioPlayback.watch] as a [ValueListenable], for the Collection and
+/// Present pages, which read playback inside their builders and are not
+/// migrated yet. Delete it once both are (vc-arch collection-present and
+/// collection tasks).
 ///
 /// App-wide, like the player: never disposed in the app.
 final class AudioPlaybackMirror extends ValueNotifier<PlaybackState> {

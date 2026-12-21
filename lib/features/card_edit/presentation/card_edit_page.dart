@@ -7,6 +7,7 @@ import 'package:knit/core/text_editor/text_editor.dart';
 import 'package:knit/shared/cards/models/card_kind.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_action.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_controller.dart';
+import 'package:knit/features/card_edit/presentation/card_edit_route_args.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_scope.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_state.dart';
 import 'package:knit/features/card_edit/presentation/card_edit_ui_effect.dart';
@@ -22,7 +23,11 @@ import 'package:knit/shared/links/models/connection_item.dart';
 /// carrier (cross_feature.md §2); on text-save the page pops and the Collection
 /// screen resyncs from the projection. Image/link edits are applied in place.
 class CardEditPage extends StatefulWidget {
-  const CardEditPage({super.key});
+  const CardEditPage({super.key, this.args});
+
+  /// The card to edit, when it was read by id (`CardEditRoute`); otherwise the
+  /// carrier's.
+  final CardEditRouteArgs? args;
 
   static Route<void> route() =>
       MaterialPageRoute<void>(builder: (_) => const CardEditPage());
@@ -34,11 +39,12 @@ class CardEditPage extends StatefulWidget {
 class _CardEditPageState extends State<CardEditPage> {
   CardEditController get _controller => CardEditScope.controller;
   late final TextEditingController _field;
+  late final CardEditRouteArgs _args;
 
   @override
   void initState() {
     super.initState();
-    final args = CardEditScope.routeArgs;
+    final args = _args = widget.args ?? CardEditScope.routeArgs;
     _field = TextEditingController(text: args.initialText);
     _controller
       ..onAttach(_onUiEffect)
@@ -99,7 +105,7 @@ class _CardEditPageState extends State<CardEditPage> {
   void _save() => _controller.dispatch(SaveRequested(_field.text));
 
   Future<void> _addLink() async {
-    final args = CardEditScope.routeArgs;
+    final args = _args;
     final option = await LinkPickerSheet.show(
       context,
       links: CardEditScope.cardLinks,

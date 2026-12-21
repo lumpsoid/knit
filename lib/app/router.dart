@@ -5,12 +5,14 @@ import 'package:knit/app/incoming/timeline_requests_gate.dart';
 import 'package:knit/app/startup/launch_destination.dart';
 import 'package:knit/app/startup/launch_page.dart';
 import 'package:knit/app/startup/startup_state.dart';
+import 'package:knit/features/card_edit/presentation/card_edit_by_id_page.dart';
+import 'package:knit/features/card_edit/presentation/card_edit_route.dart';
 import 'package:knit/features/card_reader/card_reader_page.dart';
 import 'package:knit/features/card_reader/card_reader_route.dart';
 import 'package:knit/features/collection_edit/collection_edit_page.dart';
 import 'package:knit/features/collection_edit/collection_edit_route.dart';
-import 'package:knit/features/collection_media/presentation/collection_media_page.dart';
-import 'package:knit/features/collection_media/presentation/collection_media_route.dart';
+import 'package:knit/features/collection_media/collection_media_page.dart';
+import 'package:knit/features/collection_media/collection_media_route.dart';
 import 'package:knit/features/onboard/onboard_page.dart';
 import 'package:knit/features/onboard/onboard_route.dart';
 import 'package:knit/features/profile/profile_page.dart';
@@ -90,8 +92,22 @@ GoRouter buildRouter(Dependencies dependencies) => GoRouter(
     ),
     GoRoute(
       path: CollectionMediaRoute.pattern,
-      builder: (context, state) =>
-          CollectionMediaPage(collectionId: state.pathParameters['id'] ?? ''),
+      builder: (context, state) => CollectionMediaPage(
+        collectionId: state.pathParameters['id'] ?? '',
+        media: dependencies.collectionMedia,
+        attachments: dependencies.attachmentReads,
+        images: dependencies.images,
+        sharer: dependencies.cardSharer,
+        urls: dependencies.urls,
+        playback: dependencies.playback,
+      ),
+    ),
+    GoRoute(
+      path: CardEditRoute.pattern,
+      builder: (context, state) => CardEditByIdPage(
+        cardId: state.pathParameters['id'] ?? '',
+        targets: dependencies.cardEditTargets,
+      ),
     ),
     GoRoute(
       path: CardReaderRoute.pattern,

@@ -759,6 +759,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionMediaLoadFailed => 'Couldn\'t load media';
 
   @override
+  String get collectionMediaLinkOpenFailed => 'Couldn\'t open this link';
+
+  @override
+  String get collectionMediaFileMissing => 'This file isn\'t on this device';
+
+  @override
+  String get collectionMediaShareFailed => 'Couldn\'t share this file';
+
+  @override
   String collectionMediaPhotoCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -854,6 +863,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardEditSaveFailed => 'That didn\'t save. Please try again.';
+
+  @override
+  String get cardEditGone => 'This card is gone';
+
+  @override
+  String get cardEditLoadFailed => 'Couldn\'t open this card';
 
   @override
   String get cardEditSettled => 'Settled';

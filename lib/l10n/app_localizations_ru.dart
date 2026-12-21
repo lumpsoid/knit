@@ -771,6 +771,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get collectionMediaLoadFailed => 'Не удалось загрузить медиа';
 
   @override
+  String get collectionMediaLinkOpenFailed => 'Не удалось открыть ссылку';
+
+  @override
+  String get collectionMediaFileMissing => 'Этого файла нет на устройстве';
+
+  @override
+  String get collectionMediaShareFailed => 'Не удалось поделиться файлом';
+
+  @override
   String collectionMediaPhotoCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -874,6 +883,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cardEditSaveFailed => 'Не удалось сохранить. Попробуйте ещё раз.';
+
+  @override
+  String get cardEditGone => 'Этой карточки больше нет';
+
+  @override
+  String get cardEditLoadFailed => 'Не удалось открыть эту карточку';
 
   @override
   String get cardEditSettled => 'Приглушена';
